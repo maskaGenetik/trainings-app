@@ -29,7 +29,7 @@
     const click = async s => { const b = $(s); if (!b) throw new Error('fehlt: ' + s); b.click(); await wait(30); };
     const type = (s, v) => { const i = $(s); i.value = v; i.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); };
     const store = () => JSON.parse(localStorage.getItem('trainings-app:v1'));
-    await open();
+    await open(); is('startet mit Übersicht', $('#tabs [aria-current]').textContent.trim(), 'Übersicht');
     await click('[data-a=newW]'); type('#wname', '<b>Ober</b>'); await click('[data-a=pick]'); type('#q', 'bankdr'); await click('[data-a=take][data-id=bankdruecken]');
     await click('[data-a=pick]'); await click('[data-a=take][data-id=latzug]');
     is('Name bleibt', $('#wname').value, '<b>Ober</b>'); type('#i0weight', '40'); await click('[data-a=up][data-k="1"]');
@@ -43,14 +43,35 @@
     await click('[data-a=finish]'); is('fragt nach offenen Sätzen', $('#dlg').open, true); await click('#dlg button[value=ja]'); await wait(50);
     is('Training gespeichert', [store().sessions.length, store().active, store().sessions[0].items.length], [1, null, 1]);
     is('Kurve', !!$('#chart path'), true); is('Bestwert', $('.figs b').textContent, '50,7');
-    await click('[data-a=tab][data-id=train]'); await click('[data-a=start]'); is('schlägt 42,5 vor', [$('#w0-0').value, $('.hint.up') !== null], ['42,5', true]);
+    await click('#tabs [data-id=train]'); await click('[data-a=start]'); is('schlägt 42,5 vor', [$('#w0-0').value, $('.hint.up') !== null], ['42,5', true]);
     type('#w0-0', '41'); is('Gewicht für Folgesätze', $('#w0-2').value, '41'); type('#w0-0', 'x'); is('Fehler markiert', $('#w0-0').getAttribute('aria-invalid'), 'true');
     await click('[data-a=discard]'); await click('#dlg button[value=ja]'); await wait(50); is('verworfen', store().active, null);
-    await click('[data-a=tab][data-id=body]'); type('#bkg', '90,4'); await click('[data-a=addB]'); is('Körpergewicht', store().body.map(b => b.kg), [90.4]);
-    await click('[data-a=tab][data-id=fort]'); await click('[data-a=past]'); type('#r0-0', '7'); is('Vergangenes ändern', store().sessions[0].items[0].sets[0].r, 7);
+    await click('#tabs [data-id=prof]'); type('#bkg', '90,4'); await click('[data-a=addB]'); is('Körpergewicht', store().body.map(b => b.kg), [90.4]);
+    await click('#tabs [data-id=train]'); await click('[data-a=fort]'); await click('[data-a=past]'); type('#r0-0', '7'); is('Vergangenes ändern', store().sessions[0].items[0].sets[0].r, 7);
     const before = JSON.stringify(store()); const c = L.clean(JSON.parse(before)); is('Sicherung vollständig', JSON.stringify(c), before);
     is('Zusammenführen ohne Dubletten', L.merge(c, c).sessions.length, 1);
-    await click('[data-a=tab][data-id=more]'); await click('[data-a=exList]'); await click('[data-a=take][data-id=latzug]'); type('#estep', '5'); await click('[data-a=saveEx]'); is('Stufe ändern', store().exercises.map(x => [x.id, x.step]), [['latzug', 5]]);
+    await click('#tabs [data-id=prof]'); await click('[data-a=exList]'); await click('[data-a=take][data-id=latzug]'); type('#estep', '5'); await click('[data-a=saveEx]'); is('Stufe ändern', store().exercises.map(x => [x.id, x.step]), [['latzug', 5]]);
+    // Ernährung
+    const near = (a, b) => Math.abs(a - b) < .06;
+    is('Portion', L.portion({ kcal: 200, p: 10, c: 20, f: 5, unit: 'g' }, 150), { kcal: 300, p: 15, c: 30, f: 7.5 }); is('Portion Stück', L.portion({ kcal: 80, p: 7, c: .5, f: 5.5, unit: 'Stück' }, 2).kcal, 160);
+    is('Monatswechsel', [L.shift('2026-12-31', 1), L.shift('2027-03-01', -1), L.shift('2026-03-28', 2)], ['2027-01-01', '2027-02-28', '2026-03-30']);
+    is('Zielvorschlag', L.goals({ kg: 90, height: 190, birth: 1990, sex: 'm', act: 1.6, aim: 'hold' }, 2026).kcal, 3050);
+    is('Grundnahrungsmittel plausibel', L.BASE.filter(b => Math.abs(b.p * 4 + b.c * 4 + b.f * 9 - b.kcal) > Math.max(25, b.kcal * .15)).map(b => b.name), []);
+    await click('#tabs [data-id=food]'); await click('[data-a=addFood][data-n="0"]'); type('#fq', 'hafer'); await click('[data-a=takeFood]'); type('#amt', '50'); await click('[data-a=saveAmt]');
+    is('Essen eingetragen', [store().log[0].name, store().log[0].kcal, store().log[0].meal], ['Haferflocken', 185, 0]);
+    await click('[data-a=entry]'); type('#famt', '100'); await click('[data-a=saveFood]'); is('Menge ändern rechnet um', store().log[0].kcal, 370);
+    await click('[data-a=addFood][data-n="2"]'); await click('[data-a=newFood]'); type('#fn', '<i>Suppe</i>'); type('#fkcal', '60'); type('#fp', '200'); await click('[data-a=saveFood]'); is('unmögliche Nährwerte abgelehnt', store().foods.length, 0);
+    type('#fp', '3'); await click('[data-a=saveFood]'); type('#amt', '300'); await click('[data-a=saveAmt]'); is('eigenes Lebensmittel', [store().foods[0].name, store().log[1].kcal], ['<i>Suppe</i>', 180]); is('kein HTML aus Lebensmittel', !!$('#v i:not([style])'), false);
+    await click('[data-a=addFood][data-n="3"]'); await click('[data-a=quick]'); type('#fkcal', '250'); await click('[data-a=saveFood]'); is('Schnelleintrag', store().log[2].name, 'Schnelleintrag');
+    localStorage.setItem('trainings-app:v1', JSON.stringify({ ...store(), log: store().log.map(e => ({ ...e, d: L.shift(e.d, -1) })) })); await open(); await click('#tabs [data-id=food]'); await click('[data-a=copy][data-n="0"]'); is('wie am Vortag', store().log.filter(e => e.d === L.day()).map(e => e.name), ['Haferflocken']);
+    await click('#tabs [data-id=prof]'); await click('[data-a=suggest]'); is('Vorschlag braucht Angaben', store().profile.kcal, null);
+    type('#pheight', '190'); type('#pbirth', '1990'); $('#psex').value = 'm'; $('#psex').dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=suggest]'); is('Vorschlag übernommen', store().profile.kcal > 2000, true);
+    type('#pheight', '19'); is('unmögliche Größe abgelehnt', store().profile.height, 190);
+    is('Sicherung mit Ernährung vollständig', JSON.stringify(L.clean(store())), JSON.stringify(store()));
+    const v1 = { app: 'trainings-app', v: 1, exercises: [], workouts: [{ id: 'a', name: 'Alt', items: [{ ex: 'latzug', sets: 3, lo: 5, hi: 8, weight: 40 }] }], sessions: [], active: null, body: [{ d: '2026-01-01', kg: 90 }], backup: null };
+    localStorage.setItem('trainings-app:v1', JSON.stringify(v1)); await open(); is('Daten aus Version 1.0.0 lesbar', [text().includes('Alt'), text().includes('90 kg')], [true, true]);
+    is('Workout-Reihenfolge', [L.next([{ id: 'a', items: [1] }, { id: 'b', items: [1] }], [{ wid: 'a', start: 1 }]).id, L.next([{ id: 'a', items: [1] }, { id: 'b', items: [1] }], [{ wid: 'b', start: 1 }]).id], ['b', 'a']);
+    await click('[data-a=tab][data-id=train]'); await click('[data-a=editW]'); type('#wname', 'Neu'); await click('#tabs [data-id=food]'); is('warnt vor verlorenen Änderungen', $('#dlg').open, true); await click('#dlg button[value=""]');
     localStorage.setItem('trainings-app:v1', '{kaputt'); await open(); await click('[data-a=newW]'); is('defekte Daten bleiben', localStorage.getItem('trainings-app:v1'), '{kaputt');
     const fremd = performance.getEntriesByType('resource').concat(f.contentWindow.performance.getEntriesByType('resource')).filter(r => !r.name.startsWith(location.origin)); is('keine fremden Server', fremd.length, 0);
   } catch (x) { fail++; log.push('ABBRUCH ' + x.stack); }

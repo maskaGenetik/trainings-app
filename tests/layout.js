@@ -1,0 +1,40 @@
+'use strict';
+// Prüft jede Ansicht auf vielen Bildschirmgrößen: nichts ragt heraus, nichts ist abgeschnitten, Tasten sind groß genug.
+(async () => {
+  const out = document.getElementById('out'), log = [];
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) { out.textContent = 'Läuft nur lokal.'; return; }
+  const now = Date.now(), D = 864e5, ids = ['schulterdruecken-kurzhantel', 'langhantelrudern-untergriff', 'reverse-butterfly-maschine'];
+  const plan = { sets: 3, lo: 8, hi: 12, weight: 112.5 }, data = L.empty();
+  data.workouts = [{ id: 'a', name: 'Oberkörper mit Schwerpunkt Schulterstabilisation', items: ids.map(ex => ({ ex, ...plan })) }, { id: 'b', name: 'Unterkörper', items: [{ ex: 'kniebeuge', ...plan }] }];
+  data.sessions = [9, 5, 1].map((n, k) => ({ id: 's' + k, wid: 'b', name: 'Unterkörper', start: now - n * D, end: now - n * D + 5e6, items: ['kniebeuge', ...ids].map(ex => ({ ex, name: ex, plan, sets: [0, 1, 2].map(() => ({ w: 112.5 + k * 2.5, r: 12, done: true })) })) }));
+  data.body = [40, 20, 1].map((n, k) => ({ d: L.day(now - n * D), kg: 101.25 + k }));
+  data.log = L.BASE.slice(0, 5).map((b, k) => ({ id: 'l' + k, d: L.day(), meal: k % 4, food: b.id, name: b.name + ' Donaudampfschifffahrtsgesellschaft', amount: 1250, unit: b.unit, ...L.portion(b, 1250) }));
+  Object.assign(data.profile, { name: 'Maximiliane-Alexandra', kcal: 3250, p: 165, c: 420, f: 95 });
+  const views = { Übersicht: [], Ernährung: ['#tabs [data-id=food]'], Lebensmittel: ['#tabs [data-id=food]', '[data-a=addFood]'], Menge: ['#tabs [data-id=food]', '[data-a=addFood]', '[data-a=takeFood]'], Eintrag: ['#tabs [data-id=food]', '[data-a=entry]'], Training: ['#tabs [data-id=train]'], Fortschritt: ['#tabs [data-id=train]', '[data-a=fort]'], Bearbeiten: ['#tabs [data-id=train]', '[data-a=editW]'], Satzliste: ['[data-a=start]'], Profil: ['#tabs [data-id=prof]'] };
+  const sizes = [[320, 568], [344, 882], [360, 640], [375, 667], [393, 852], [412, 915], [440, 956], [844, 390], [768, 1024]];
+  const wait = ms => new Promise(r => setTimeout(r, ms)); let n = 0;
+  for (const [w, h] of sizes) for (const px of [16, 23]) {
+    const f = document.createElement('iframe'); f.style.cssText = `width:${w}px;height:${h}px;border:0`; document.body.append(f);
+    for (const [name, steps] of Object.entries(views)) {
+      localStorage.setItem('trainings-app:v1', JSON.stringify(data)); await new Promise(r => { f.onload = r; f.src = '../index.html?' + n; });
+      const d = f.contentDocument, W = f.contentWindow; d.documentElement.style.fontSize = px + 'px';
+      for (const s of steps) { d.querySelector(s).click(); await wait(5); }
+      await wait(25); n++;
+      const bad = new Set(), at = `${w}×${h} Schrift ${px} ${name}: `, cw = d.documentElement.clientWidth;
+      if (d.documentElement.scrollWidth > cw) bad.add('Seite zu breit');
+      d.querySelectorAll('main *, nav *').forEach(e => {
+        if (e.closest('svg') && e.tagName !== 'svg') return;
+        const r = e.getBoundingClientRect(); if (!r.width) return; const t = `${e.tagName.toLowerCase()} „${(e.textContent || e.id).trim().slice(0, 24)}“`;
+        if (r.right > cw + 1 || r.left < -1) bad.add('ragt heraus: ' + t);
+        if (!['SELECT', 'INPUT', 'I'].includes(e.tagName) && e.scrollWidth > e.clientWidth + 1 && W.getComputedStyle(e).display !== 'inline') bad.add('abgeschnitten: ' + t);
+        if (e.tagName === 'INPUT' && !['date', 'text'].includes(e.type === 'text' && !e.inputMode ? 'text' : e.type === 'date' ? 'date' : '') && e.scrollWidth > e.clientWidth + 1) bad.add('Zahl passt nicht: ' + e.id);
+        if (e.matches('button,input,select') && (r.height < 43.5 || r.width < 43.5)) bad.add(`zu klein (${Math.round(r.width)}×${Math.round(r.height)}): ` + t);
+      });
+      bad.forEach(b => log.push(at + b));
+    }
+    f.remove();
+  }
+  localStorage.clear();
+  out.textContent = [...log.slice(0, 40), log.length ? `${log.length} PROBLEME in ${n} Ansichten` : `ALLES PASST (${n} Ansichten)`].join('\n');
+  if (location.search === '?melden') fetch('/ergebnis', { method: 'POST', body: out.textContent });
+})();

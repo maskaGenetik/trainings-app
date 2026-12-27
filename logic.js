@@ -55,7 +55,34 @@ const L = (() => {
     return [{ t: s.start, w: Math.max(...d.map(x => x.w)), e: e || null, r: Math.max(...d.map(x => x.r)) }];
   });
 
-  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], backup: null });
+  // Grundnahrungsmittel: gerundete Richtwerte je 100 g oder ml, bei Stück je Stück: kcal, Eiweiß, Kohlenhydrate, Fett.
+  const BASE = [
+    ['Haferflocken', 370, 13, 59, 7, 'g', 60], ['Magerquark', 67, 12, 4, 0.2, 'g', 250], ['Skyr natur', 63, 11, 4, 0.2, 'g', 200], ['Joghurt natur 3,5 %', 65, 3.5, 4.5, 3.5, 'g', 150], ['Milch 1,5 %', 47, 3.4, 4.9, 1.5, 'ml', 200], ['Körniger Frischkäse', 98, 12, 3, 4, 'g', 200], ['Gouda', 356, 25, 0, 28, 'g', 30],
+    ['Ei (Größe M)', 80, 7, 0.5, 5.5, 'Stück', 1], ['Hähnchenbrust, roh', 106, 23, 0, 1.5, 'g', 200], ['Rinderhack, roh', 220, 20, 0, 15, 'g', 150], ['Lachs, roh', 200, 20, 0, 13, 'g', 150], ['Thunfisch im eigenen Saft', 110, 25, 0, 1, 'g', 130], ['Tofu', 130, 14, 2, 8, 'g', 150],
+    ['Reis, roh', 350, 7, 78, 0.8, 'g', 80], ['Nudeln, roh', 355, 12, 71, 1.5, 'g', 100], ['Kartoffeln', 76, 2, 16, 0.1, 'g', 250], ['Vollkornbrot', 210, 7, 39, 1.3, 'g', 50], ['Brötchen', 160, 5, 32, 1, 'Stück', 1], ['Linsen, trocken', 330, 24, 50, 1.5, 'g', 70], ['Kidneybohnen, Dose', 105, 8, 15, 0.6, 'g', 120],
+    ['Banane', 110, 1.3, 25, 0.3, 'Stück', 1], ['Apfel', 80, 0.5, 18, 0.2, 'Stück', 1], ['Beeren, gemischt', 45, 1, 8, 0.4, 'g', 125], ['Brokkoli', 34, 3.5, 3, 0.4, 'g', 200], ['Tomaten', 18, 1, 2.6, 0.2, 'g', 150], ['Avocado', 160, 2, 2, 15, 'g', 80],
+    ['Mandeln', 600, 21, 6, 52, 'g', 30], ['Erdnussmus', 610, 26, 12, 50, 'g', 20], ['Olivenöl', 880, 0, 0, 100, 'ml', 10], ['Molkeneiweiß-Pulver', 385, 78, 6, 6, 'g', 30]
+  ].map(([name, kcal, p, c, f, unit, portion]) => ({ id: 'b-' + slug(name), name, kcal, p, c, f, unit, portion }));
+  const MACROS = ['kcal', 'p', 'c', 'f'];
+  const portion = (food, amount) => Object.fromEntries(MACROS.map(k => [k, Math.round(food[k] * amount / (food.unit === 'Stück' ? 1 : 100) * 10) / 10]));
+  const total = list => Object.fromEntries(MACROS.map(k => [k, Math.round(list.reduce((a, x) => a + x[k], 0) * 10) / 10]));
+  const shift = (d, n) => { const [y, m, t] = d.split('-').map(Number); return day(new Date(y, m - 1, t + n, 12).getTime()); };
+
+  // Zielvorschlag: Grundumsatz nach Mifflin-St Jeor mal Aktivität, plus Zuschlag oder Abzug.
+  const goals = ({ kg, height, birth, sex, act, aim }, year = new Date().getFullYear()) => {
+    const base = 10 * kg + 6.25 * height - 5 * (year - birth) + (sex === 'm' ? 5 : -161);
+    const kcal = Math.round((base * act + { hold: 0, gain: 250, lose: -400 }[aim]) / 50) * 50, p = Math.round(kg * 1.8 / 5) * 5, f = Math.round(kcal * .28 / 9 / 5) * 5;
+    return { kcal, p, f, c: Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4 / 5) * 5) };
+  };
+
+  // Nächstes Workout: das in der Liste folgende nach dem zuletzt trainierten.
+  const next = (workouts, sessions) => {
+    const w = workouts.filter(x => x.items.length), l = [...sessions].sort((a, b) => b.start - a.start).find(s => w.some(x => x.id === s.wid));
+    return w.length ? w[l ? (w.findIndex(x => x.id === l.wid) + 1) % w.length : 0] : null;
+  };
+
+  const PROFILE = { name: '', height: null, birth: null, sex: '', act: 1.6, aim: 'hold', kcal: null, p: null, c: null, f: null };
+  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
 
   // Prüft fremde oder gespeicherte Daten und übernimmt nur bekannte Felder.
   const clean = x => {
@@ -67,6 +94,8 @@ const L = (() => {
     const int = (v, w) => Number.isInteger(v) && v > 0 && v < 1000 ? v : bad(w);
     const opt = (v, w) => v == null ? null : n(v, w);
     const date = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : bad('Datum');
+    const UNITS = ['g', 'ml', 'Stück'], pr = x.profile && typeof x.profile === 'object' ? x.profile : {};
+    const mac = o => Object.fromEntries(MACROS.map(k => [k, n(o[k], 'Nährwerte')]));
     const session = s => ({
       id: str(s.id, 'Training'), wid: str(s.wid, 'Training'), name: str(s.name, 'Training'), start: n(s.start, 'Zeit'), end: opt(s.end, 'Zeit'),
       items: arr(s.items, 'Training').map(i => ({
@@ -80,6 +109,9 @@ const L = (() => {
       workouts: arr(x.workouts, 'Workouts').map(w => ({ id: str(w.id, 'Workout'), name: str(w.name, 'Workout'), items: arr(w.items, 'Workout').map(i => ({ ex: str(i.ex, 'Übung'), sets: int(i.sets, 'Sätze'), lo: int(i.lo, 'Bereich'), hi: int(i.hi, 'Bereich'), weight: opt(i.weight, 'Gewicht') })) })),
       sessions: arr(x.sessions, 'Trainings').map(session),
       active: x.active ? session(x.active) : null,
+      foods: arr(x.foods, 'Lebensmittel').map(o => ({ id: str(o.id, 'Lebensmittel'), name: str(o.name, 'Lebensmittel'), ...mac(o), unit: UNITS.includes(o.unit) ? o.unit : 'g', portion: n(o.portion, 'Portion') || 100 })),
+      log: arr(x.log, 'Ernährung').map(o => ({ id: str(o.id, 'Ernährung'), d: date(o.d), meal: [0, 1, 2, 3].includes(o.meal) ? o.meal : 3, food: o.food == null ? null : str(o.food, 'Ernährung'), name: str(o.name, 'Ernährung'), amount: opt(o.amount, 'Menge'), unit: UNITS.includes(o.unit) ? o.unit : 'g', ...mac(o) })),
+      profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', height: opt(pr.height, 'Größe'), birth: opt(pr.birth, 'Geburtsjahr'), sex: ['m', 'w'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : 'hold', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
       backup: opt(x.backup, 'Sicherung')
     };
@@ -88,8 +120,8 @@ const L = (() => {
   // Führt zwei Stände zusammen; bei gleicher Kennung gewinnt die geladene Datei.
   const merge = (a, b) => {
     const by = (x, y, k) => [...new Map([...x, ...y].map(o => [o[k], o])).values()];
-    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), active: a.active || b.active };
+    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, goals, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
 })();

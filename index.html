@@ -19,15 +19,16 @@
 <body>
 <main id="v" tabindex="-1"><p>Die App wird geladen …</p></main>
 <nav id="tabs" aria-label="Bereiche">
-  <button data-a="tab" data-id="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20M6 6v12M3.5 9v6M18 6v12M20.5 9v6"/></svg>Training</button>
-  <button data-a="tab" data-id="fort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 15l5-5 4 3 7-8"/></svg>Fortschritt</button>
-  <button data-a="tab" data-id="body"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9a5.5 5.5 0 0 1 8 0l-2 2h-4z"/></svg>Körper</button>
-  <button data-a="tab" data-id="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Mehr</button>
+  <button data-a="tab" data-id="over"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Übersicht</span></button>
+  <button data-a="tab" data-id="food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 21v-7M17 14c-2.5 0-3.5-2-3.5-5S15 3 17 3z"/></svg><span>Ernährung</span></button>
+  <button data-a="tab" data-id="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20M6 6v12M3.5 9v6M18 6v12M20.5 9v6"/></svg><span>Training</span></button>
+  <button data-a="tab" data-id="prof"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21c.6-4 3.8-6 8-6s7.400 2 8 6"/></svg><span>Profil</span></button>
 </nav>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <script src="logic.js"></script>
 <script src="app.js"></script>
+<script src="pages.js"></script>
 </body>
 </html>
