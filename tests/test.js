@@ -74,7 +74,7 @@
     await click('[data-a=addFood][data-n="3"]'); await click('[data-a=quick]'); type('#fkcal', '250'); await click('[data-a=saveFood]'); is('Schnelleintrag', store().log[2].name, 'Schnelleintrag');
     localStorage.setItem('trainings-app:v1', JSON.stringify({ ...store(), log: store().log.map(e => ({ ...e, d: L.shift(e.d, -1) })) })); await open(); await click('#tabs [data-id=food]'); await click('[data-a=copy][data-n="0"]'); is('wie am Vortag', store().log.filter(e => e.d === L.day()).map(e => e.name), ['Haferflocken']);
     await click('#tabs [data-id=prof]'); await click('[data-a=suggest]'); is('Vorschlag braucht Ziel', store().profile.kcal, null);
-    $('#paim').value = 'gain'; $('#paim').dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=suggest]'); is('Ziel im Steckbrief', $('.id dl').textContent.includes('Aufbauen'), true); is('Vorschlag übernommen', store().profile.kcal > 2000, true);
+    $('#paim').value = 'gain'; $('#paim').dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); is('Ziel sofort im Steckbrief', $('.id dl').textContent.includes('Aufbauen'), true); await click('[data-a=suggest]'); is('Vorschlag übernommen', store().profile.kcal > 2000, true);
     type('#gkcal', '50'); is('unmögliches Ziel abgelehnt', store().profile.kcal > 2000, true);
     is('Sicherung mit Ernährung vollständig', JSON.stringify(L.clean(store())), JSON.stringify(store()));
     const v1 = { app: 'trainings-app', v: 1, exercises: [], workouts: [{ id: 'a', name: 'Alt', items: [{ ex: 'latzug', sets: 3, lo: 5, hi: 8, weight: 40 }] }], sessions: [], active: null, body: [{ d: '2026-01-01', kg: 90 }], backup: null };

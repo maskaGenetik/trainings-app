@@ -165,7 +165,7 @@ document.addEventListener('input', e => {
     let v = el.value; const lim = LIMITS[d.n];
     if (d.n === 'act') v = Number(v);
     if (lim) { v = v.trim() ? num(v) : null; const ok = v == null ? !el.value.trim() : v >= lim[0] && v <= lim[1]; ok ? el.removeAttribute('aria-invalid') : el.setAttribute('aria-invalid', 'true'); if (!ok) return; }
-    S.profile[d.n] = v; save();
+    S.profile[d.n] = v; save(); if (d.n === 'aim') { render(true); $('#paim').focus({ preventScroll: true }); }
   }
 });
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
