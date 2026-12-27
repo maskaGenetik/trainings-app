@@ -13,11 +13,13 @@ const bars = (t, g, keys = L.MACROS) => keys.map(k => bar(k, t[k], g[k], k === '
 
 const SEX = { m: 'Männlich', w: 'Weiblich', d: 'Divers oder keine Angabe' };
 const lastKg = () => [...S.body].sort((a, b) => b.d.localeCompare(a.d))[0];
+const face = p => `<span class="face">${p.photo ? `<img src="${esc(p.photo)}" alt="Profilbild">` : `<span aria-hidden="true">${esc([...(p.name || '').trim()][0]?.toUpperCase() || '?')}</span>`}</span>`;
 function profileForm(first) {
   const p = S.profile;
-  draft ||= { name: p.name, bday: p.bday || '', height: fmt(p.height), sex: p.sex, ...(first ? { kg: fmt(lastKg()?.kg) } : {}) };
+  draft ||= { name: p.name, photo: p.photo, bday: p.bday || '', height: fmt(p.height), sex: p.sex, ...(first ? { kg: fmt(lastKg()?.kg) } : {}) };
   const f = (n, label, attr) => `<label for="d${n}">${label}</label><input id="d${n}" data-f="draft" data-n="${n}" value="${esc(draft[n])}" aria-describedby="e${n}" ${attr}><p class="err" id="e${n}"></p>`;
-  return f('name', 'Nutzername', 'maxlength="40" autocomplete="off"') + f('bday', 'Geburtstag', `type="date" min="1900-01-01" max="${L.day()}"`)
+  return `<div class="photo">${face(draft)}<div><button data-a="pickPic">${draft.photo ? 'Anderes Bild wählen' : 'Profilbild wählen'}</button>${draft.photo ? '<button class="text" data-a="rmPic">Entfernen</button>' : ''}</div></div>`
+    + f('name', 'Nutzername', 'maxlength="40" autocomplete="off"') + f('bday', 'Geburtstag', `type="date" min="1900-01-01" max="${L.day()}"`)
     + `<fieldset><legend>Geschlecht</legend><div class="pick">${Object.entries(SEX).map(([v, t]) => `<label><input type="radio" name="sex" data-f="draft" data-n="sex" value="${v}" ${draft.sex === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div><p class="err" id="esex"></p></fieldset>`
     + `<div class="grid two tops"><div>${f('height', 'Körpergröße in cm', 'inputmode="decimal" autocomplete="off"')}</div>${first ? `<div>${f('kg', 'Aktuelles Gewicht in kg', 'inputmode="decimal" autocomplete="off"')}</div>` : ''}</div>`;
 }
@@ -78,9 +80,7 @@ Object.assign(views, {
     V.chart = b.length ? { pts: b.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht' } : null;
     const list = b.reverse(), few = V.allB ? list : list.slice(0, 5);
     return `<h1>Profil</h1>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
-      ${ready() ? `<section class="card id"><div class="who"><span class="face" aria-hidden="true">${esc([...p.name.trim()][0].toUpperCase())}</span><div><h2>${esc(p.name)}</h2><p>${L.age(p.bday)} Jahre</p></div></div>
-        <dl><div><dt>Geburtstag</dt><dd>${dstr(noon(p.bday))}</dd></div><div><dt>Geschlecht</dt><dd>${p.sex === 'd' ? 'Divers / k. A.' : SEX[p.sex]}</dd></div><div><dt>Größe</dt><dd>${fmt(p.height)} cm</dd></div><div><dt>Gewicht</dt><dd>${lastKg() ? fmt(lastKg().kg) + ' kg' : 'Kein Eintrag'}</dd></div>${p.aim ? `<div><dt>Ziel</dt><dd>${{ hold: 'Gewicht halten', gain: 'Aufbauen', lose: 'Abnehmen' }[p.aim]}</dd></div>` : ''}<div><dt>Trainings</dt><dd>${S.sessions.length}</dd></div></dl>
-        <button class="wide" data-a="editProf">Profil bearbeiten</button></section>` : ''}<div class="cols">
+      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${L.age(p.bday)} Jahre · ${p.sex === 'd' ? 'Divers / k. A.' : SEX[p.sex]}</p><p>${fmt(p.height)} cm${lastKg() ? ` · ${fmt(lastKg().kg)} kg` : ''}</p></div></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
       <section class="card"><h2>Körpergewicht</h2><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${L.day()}" max="${L.day()}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
         ${b.length ? `<svg class="chart" id="chart" role="img"></svg>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>
       <section class="card"><h2>Tagesziele</h2>
@@ -136,13 +136,15 @@ Object.assign(actions, {
   async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); save(); actions.toPick(); },
   copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); render(true); },
   editProf() { draft = null; go({ tab: 'prof', view: 'profEdit' }); },
+  pickPic() { $('#pic').value = ''; $('#pic').click(); },
+  rmPic() { draft.photo = ''; render(true); },
   toProf() { draft = null; go({ tab: 'prof' }); },
   saveProf() {
     const e = L.check(draft), first = 'kg' in draft;
     ['name', 'bday', 'sex', 'height', 'kg'].forEach(n => { const m = $('#e' + n), i = $('#d' + n); if (m) m.textContent = e[n] || ''; if (i) e[n] ? i.setAttribute('aria-invalid', 'true') : i.removeAttribute('aria-invalid'); });
     const bad = ['name', 'bday', 'sex', 'height', 'kg'].find(n => e[n]);
     if (bad) return (bad === 'sex' ? $('input[name=sex]') : $('#d' + bad)).focus();
-    Object.assign(S.profile, { name: draft.name.trim(), bday: draft.bday, height: num(draft.height), sex: draft.sex });
+    Object.assign(S.profile, { name: draft.name.trim(), photo: draft.photo, bday: draft.bday, height: num(draft.height), sex: draft.sex });
     if (first) S.body = [...S.body.filter(x => x.d !== L.day()), { d: L.day(), kg: num(draft.kg) }];
     draft = null; save(); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
   },
@@ -155,6 +157,23 @@ Object.assign(actions, {
   }
 });
 
+// Schneidet die Bildmitte quadratisch zu und verkleinert sie. Das neue Bild enthält keine Zusatzdaten wie den Aufnahmeort.
+async function shrink(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    const n = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 320;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 320, 320);
+    x.drawImage(img, (img.naturalWidth - n) / 2, (img.naturalHeight - n) / 2, n, n, 0, 0, 320, 320);
+    return c.toDataURL('image/jpeg', .85);
+  } finally { URL.revokeObjectURL(url); }
+}
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'pic' || !e.target.files[0]) return;
+  try { const photo = await shrink(e.target.files[0]); if (draft) { draft.photo = photo; render(true); } }
+  catch (x) { toast('Dieses Bild kann ich nicht öffnen. Versuch es mit einem JPG oder PNG.'); }
+});
+
 const LIMITS = { kcal: [500, 9000], p: [1, 900], c: [0, 1500], f: [1, 600] };
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
@@ -165,7 +184,7 @@ document.addEventListener('input', e => {
     let v = el.value; const lim = LIMITS[d.n];
     if (d.n === 'act') v = Number(v);
     if (lim) { v = v.trim() ? num(v) : null; const ok = v == null ? !el.value.trim() : v >= lim[0] && v <= lim[1]; ok ? el.removeAttribute('aria-invalid') : el.setAttribute('aria-invalid', 'true'); if (!ok) return; }
-    S.profile[d.n] = v; save(); if (d.n === 'aim') { render(true); $('#paim').focus({ preventScroll: true }); }
+    S.profile[d.n] = v; save();
   }
 });
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
