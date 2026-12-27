@@ -9,15 +9,16 @@
   data.sessions = [9, 5, 1].map((n, k) => ({ id: 's' + k, wid: 'b', name: 'Unterkörper', start: now - n * D, end: now - n * D + 5e6, items: ['kniebeuge', ...ids].map(ex => ({ ex, name: ex, plan, sets: [0, 1, 2].map(() => ({ w: 112.5 + k * 2.5, r: 12, done: true })) })) }));
   data.body = [40, 20, 1].map((n, k) => ({ d: L.day(now - n * D), kg: 101.25 + k }));
   data.log = L.BASE.slice(0, 5).map((b, k) => ({ id: 'l' + k, d: L.day(), meal: k % 4, food: b.id, name: b.name + ' Donaudampfschifffahrtsgesellschaft', amount: 1250, unit: b.unit, ...L.portion(b, 1250) }));
-  Object.assign(data.profile, { name: 'Maximiliane-Alexandra', kcal: 3250, p: 165, c: 420, f: 95 });
-  const views = { Übersicht: [], Ernährung: ['#tabs [data-id=food]'], Lebensmittel: ['#tabs [data-id=food]', '[data-a=addFood]'], Menge: ['#tabs [data-id=food]', '[data-a=addFood]', '[data-a=takeFood]'], Eintrag: ['#tabs [data-id=food]', '[data-a=entry]'], Training: ['#tabs [data-id=train]'], Fortschritt: ['#tabs [data-id=train]', '[data-a=fort]'], Bearbeiten: ['#tabs [data-id=train]', '[data-a=editW]'], Satzliste: ['[data-a=start]'], Profil: ['#tabs [data-id=prof]'] };
+  Object.assign(data.profile, { name: 'Maximiliane-Alexandra', bday: '1990-12-30', height: 191.5, sex: 'd', kcal: 3250, p: 165, c: 420, f: 95 });
+  const views = { Übersicht: [], Ernährung: ['#tabs [data-id=food]'], Lebensmittel: ['#tabs [data-id=food]', '[data-a=addFood]'], Menge: ['#tabs [data-id=food]', '[data-a=addFood]', '[data-a=takeFood]'], Eintrag: ['#tabs [data-id=food]', '[data-a=entry]'], Training: ['#tabs [data-id=train]'], Fortschritt: ['#tabs [data-id=train]', '[data-a=fort]'], Bearbeiten: ['#tabs [data-id=train]', '[data-a=editW]'], Satzliste: ['[data-a=start]'], Profil: ['#tabs [data-id=prof]'], 'Profil bearbeiten': ['#tabs [data-id=prof]', '[data-a=editProf]'], 'Profil anlegen': [] };
   const sizes = [[320, 568], [344, 882], [360, 640], [375, 667], [393, 852], [412, 915], [440, 956], [844, 390], [768, 1024]];
   const wait = ms => new Promise(r => setTimeout(r, ms)); let n = 0;
   for (const [w, h] of sizes) for (const px of [16, 23]) {
     const f = document.createElement('iframe'); f.style.cssText = `width:${w}px;height:${h}px;border:0`; document.body.append(f);
-    for (const [name, steps] of Object.entries(views)) {
-      localStorage.setItem('trainings-app:v1', JSON.stringify(data)); await new Promise(r => { f.onload = r; f.src = '../index.html?' + n; });
+    for (let [name, steps] of Object.entries(views)) {
+      localStorage.setItem('trainings-app:v1', JSON.stringify(name === 'Profil anlegen' ? { ...data, profile: {} } : data)); await new Promise(r => { f.onload = r; f.src = '../index.html?' + n; });
       const d = f.contentDocument, W = f.contentWindow; d.documentElement.style.fontSize = px + 'px';
+      if (name === 'Profil anlegen') steps = ['[data-a=saveProf]'];
       for (const s of steps) { d.querySelector(s).click(); await wait(5); }
       await wait(25); n++;
       const bad = new Set(), at = `${w}×${h} Schrift ${px} ${name}: `, cw = d.documentElement.clientWidth;

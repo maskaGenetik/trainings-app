@@ -68,9 +68,24 @@ const L = (() => {
   const total = list => Object.fromEntries(MACROS.map(k => [k, Math.round(list.reduce((a, x) => a + x[k], 0) * 10) / 10]));
   const shift = (d, n) => { const [y, m, t] = d.split('-').map(Number); return day(new Date(y, m - 1, t + n, 12).getTime()); };
 
+  const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && shift(v, 0) === v;
+  const age = (b, today = day()) => today.slice(0, 4) - b.slice(0, 4) - (today.slice(5) < b.slice(5) ? 1 : 0);
+
+  // Prüft die Angaben zum Profil und nennt je Feld den Fehler.
+  const check = (o, today = day()) => {
+    const e = {}, a = isDate(o.bday) ? age(o.bday, today) : null;
+    if (!o.name.trim()) e.name = 'Wie soll die App dich nennen?';
+    if (a == null || a < 10 || a > 110) e.bday = 'Bitte prüfe deinen Geburtstag.';
+    if (!(num(o.height) >= 100 && num(o.height) <= 250)) e.height = 'Bitte gib deine Größe zwischen 100 und 250 cm ein.';
+    if (!['m', 'w', 'd'].includes(o.sex)) e.sex = 'Bitte wähle etwas aus.';
+    if ('kg' in o && !(num(o.kg) >= 20 && num(o.kg) <= 400)) e.kg = 'Bitte gib dein Gewicht zwischen 20 und 400 kg ein.';
+    return e;
+  };
+
   // Zielvorschlag: Grundumsatz nach Mifflin-St Jeor mal Aktivität, plus Zuschlag oder Abzug.
-  const goals = ({ kg, height, birth, sex, act, aim }, year = new Date().getFullYear()) => {
-    const base = 10 * kg + 6.25 * height - 5 * (year - birth) + (sex === 'm' ? 5 : -161);
+  // Ohne Zuordnung zu männlich oder weiblich gilt der Mittelwert der beiden Formeln.
+  const goals = ({ kg, height, bday, sex, act, aim }, today = day()) => {
+    const base = 10 * kg + 6.25 * height - 5 * age(bday, today) + { m: 5, w: -161, d: -78 }[sex];
     const kcal = Math.round((base * act + { hold: 0, gain: 250, lose: -400 }[aim]) / 50) * 50, p = Math.round(kg * 1.8 / 5) * 5, f = Math.round(kcal * .28 / 9 / 5) * 5;
     return { kcal, p, f, c: Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4 / 5) * 5) };
   };
@@ -81,7 +96,7 @@ const L = (() => {
     return w.length ? w[l ? (w.findIndex(x => x.id === l.wid) + 1) % w.length : 0] : null;
   };
 
-  const PROFILE = { name: '', height: null, birth: null, sex: '', act: 1.6, aim: 'hold', kcal: null, p: null, c: null, f: null };
+  const PROFILE = { name: '', height: null, bday: null, sex: '', act: 1.6, aim: 'hold', kcal: null, p: null, c: null, f: null };
   const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
 
   // Prüft fremde oder gespeicherte Daten und übernimmt nur bekannte Felder.
@@ -111,7 +126,7 @@ const L = (() => {
       active: x.active ? session(x.active) : null,
       foods: arr(x.foods, 'Lebensmittel').map(o => ({ id: str(o.id, 'Lebensmittel'), name: str(o.name, 'Lebensmittel'), ...mac(o), unit: UNITS.includes(o.unit) ? o.unit : 'g', portion: n(o.portion, 'Portion') || 100 })),
       log: arr(x.log, 'Ernährung').map(o => ({ id: str(o.id, 'Ernährung'), d: date(o.d), meal: [0, 1, 2, 3].includes(o.meal) ? o.meal : 3, food: o.food == null ? null : str(o.food, 'Ernährung'), name: str(o.name, 'Ernährung'), amount: opt(o.amount, 'Menge'), unit: UNITS.includes(o.unit) ? o.unit : 'g', ...mac(o) })),
-      profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', height: opt(pr.height, 'Größe'), birth: opt(pr.birth, 'Geburtsjahr'), sex: ['m', 'w'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : 'hold', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
+      profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : 'hold', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
       backup: opt(x.backup, 'Sicherung')
     };
@@ -123,5 +138,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, goals, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, check, goals, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
 })();

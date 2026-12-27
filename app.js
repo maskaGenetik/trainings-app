@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.1.0';
+const KEY = 'trainings-app:v1', VERSION = '1.2.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -10,6 +10,7 @@ const noon = d => new Date(d + 'T12:00').getTime();
 let S = L.empty(), broken = false;
 try { const raw = localStorage.getItem(KEY); if (raw) S = L.clean(JSON.parse(raw)); }
 catch (e) { broken = true; }
+let draft = null; // Eingaben im Profilformular, bis sie gespeichert sind
 let V = { tab: 'over' }; // aktuelle Ansicht: Bereich und darin geöffnete Seite
 
 function save() {
@@ -127,11 +128,14 @@ function draw() {
     + (pts.length > 1 ? `<text x="${l}" y="${H - 6}">${dstr(t0, { day: '2-digit', month: '2-digit', year: '2-digit' })}</text>` : '') + `<text x="${W - r}" y="${H - 6}" text-anchor="end">${dstr(t1, { day: '2-digit', month: '2-digit', year: '2-digit' })}</text>`;
 }
 function render(keep) {
+  if (!broken && !ready()) V = { tab: 'prof', view: 'setup' };
+  $('#tabs').hidden = V.view === 'setup';
   const y = scrollY; V.chart = null;
   $('#v').innerHTML = views[V.view || V.tab]();
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.id === V.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   draw(); scrollTo(0, keep ? y : 0);
 }
+const ready = () => { const p = S.profile; return !!(p.name && p.bday && p.height && p.sex); };
 const go = v => { V = v; render(); };
 const newItem = (e, weight = null) => ({ ex: e.id, sets: 3, lo: e.unit === 'Sek.' ? 30 : 5, hi: e.unit === 'Sek.' ? 60 : 8, weight });
 function sessionItem(i, wid) {
@@ -219,14 +223,14 @@ const actions = {
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Sicherung-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Sicherung sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Sicherung sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }
   const has = S.workouts.length || S.sessions.length || S.body.length || S.log.length || S.foods.length || S.active;
   const how = has ? await ask('Datei laden', `Die Datei enthält ${d.workouts.length} Workouts, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
   if (!how) return;
-  S = how === 'merge' ? L.merge(S, d) : d; save(); toast('Datei geladen'); go({ tab: 'over' });
+  S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; draft = null; save(); toast('Datei geladen'); go({ tab: 'over' });
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) actions[b.dataset.a](b.dataset); });
