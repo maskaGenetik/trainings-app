@@ -96,7 +96,7 @@ const L = (() => {
     return w.length ? w[l ? (w.findIndex(x => x.id === l.wid) + 1) % w.length : 0] : null;
   };
 
-  const PROFILE = { name: '', height: null, bday: null, sex: '', act: 1.6, aim: 'hold', kcal: null, p: null, c: null, f: null };
+  const PROFILE = { name: '', height: null, bday: null, sex: '', act: 1.6, aim: '', kcal: null, p: null, c: null, f: null };
   const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
 
   // Prüft fremde oder gespeicherte Daten und übernimmt nur bekannte Felder.
@@ -126,7 +126,7 @@ const L = (() => {
       active: x.active ? session(x.active) : null,
       foods: arr(x.foods, 'Lebensmittel').map(o => ({ id: str(o.id, 'Lebensmittel'), name: str(o.name, 'Lebensmittel'), ...mac(o), unit: UNITS.includes(o.unit) ? o.unit : 'g', portion: n(o.portion, 'Portion') || 100 })),
       log: arr(x.log, 'Ernährung').map(o => ({ id: str(o.id, 'Ernährung'), d: date(o.d), meal: [0, 1, 2, 3].includes(o.meal) ? o.meal : 3, food: o.food == null ? null : str(o.food, 'Ernährung'), name: str(o.name, 'Ernährung'), amount: opt(o.amount, 'Menge'), unit: UNITS.includes(o.unit) ? o.unit : 'g', ...mac(o) })),
-      profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : 'hold', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
+      profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : '', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
       backup: opt(x.backup, 'Sicherung')
     };

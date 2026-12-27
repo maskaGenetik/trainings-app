@@ -34,6 +34,7 @@
     type('#dname', '<u>Alex</u>'); type('#dbday', '1990-06-15'); type('#dheight', '190'); type('#dkg', '88,5'); const m = $('input[name=sex][value=m]'); m.checked = true; m.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=saveProf]');
     is('Profil gespeichert', [store().profile.name, store().profile.bday, store().profile.height, store().profile.sex, store().body[0].kg], ['<u>Alex</u>', '1990-06-15', 190, 'm', 88.5]);
     is('Steckbrief', [$('.id h2').textContent, $('.id dl').textContent.includes('88,5 kg'), !!$('.id u'), $('#tabs').hidden], ['<u>Alex</u>', true, false, false]);
+    is('Ziel erst nach Auswahl', [store().profile.aim, $('.id dl').textContent.includes('Ziel')], ['', false]);
     is('Alter', [L.age('1990-06-15', '2026-06-14'), L.age('1990-06-15', '2026-06-15'), L.age('2000-02-29', '2026-02-28')], [35, 36, 25]);
     await click('[data-a=editProf]'); type('#dheight', '191'); await click('[data-a=toProf]'); is('Abbrechen ändert nichts', store().profile.height, 190); await click('[data-a=editProf]'); is('Entwurf verworfen', $('#dheight').value, '190'); type('#dheight', '191,5'); await click('[data-a=saveProf]'); is('Profil geändert', [store().profile.height, store().body.length], [191.5, 1]);
     const prof = store().profile;
@@ -72,7 +73,8 @@
     type('#fp', '3'); await click('[data-a=saveFood]'); type('#amt', '300'); await click('[data-a=saveAmt]'); is('eigenes Lebensmittel', [store().foods[0].name, store().log[1].kcal], ['<i>Suppe</i>', 180]); is('kein HTML aus Lebensmittel', !!$('#v i:not([style])'), false);
     await click('[data-a=addFood][data-n="3"]'); await click('[data-a=quick]'); type('#fkcal', '250'); await click('[data-a=saveFood]'); is('Schnelleintrag', store().log[2].name, 'Schnelleintrag');
     localStorage.setItem('trainings-app:v1', JSON.stringify({ ...store(), log: store().log.map(e => ({ ...e, d: L.shift(e.d, -1) })) })); await open(); await click('#tabs [data-id=food]'); await click('[data-a=copy][data-n="0"]'); is('wie am Vortag', store().log.filter(e => e.d === L.day()).map(e => e.name), ['Haferflocken']);
-    await click('#tabs [data-id=prof]'); await click('[data-a=suggest]'); is('Vorschlag übernommen', store().profile.kcal > 2000, true);
+    await click('#tabs [data-id=prof]'); await click('[data-a=suggest]'); is('Vorschlag braucht Ziel', store().profile.kcal, null);
+    $('#paim').value = 'gain'; $('#paim').dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=suggest]'); is('Ziel im Steckbrief', $('.id dl').textContent.includes('Aufbauen'), true); is('Vorschlag übernommen', store().profile.kcal > 2000, true);
     type('#gkcal', '50'); is('unmögliches Ziel abgelehnt', store().profile.kcal > 2000, true);
     is('Sicherung mit Ernährung vollständig', JSON.stringify(L.clean(store())), JSON.stringify(store()));
     const v1 = { app: 'trainings-app', v: 1, exercises: [], workouts: [{ id: 'a', name: 'Alt', items: [{ ex: 'latzug', sets: 3, lo: 5, hi: 8, weight: 40 }] }], sessions: [], active: null, body: [{ d: '2026-01-01', kg: 90 }], backup: null };
