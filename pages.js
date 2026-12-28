@@ -220,7 +220,7 @@ function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
   return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
-      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.done(i).length; return `<li>${exPic(i.ex)}<span>${n} ${n === 1 ? 'Satz' : 'Sätze'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
+      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.work(i).length; return `<li>${exPic(i.ex)}<span>${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
 }
 // Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
 views.look = () => {

@@ -23,7 +23,7 @@ const L = (() => {
   const day = (t = Date.now()) => { const d = new Date(t); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
   const e1rm = (w, r) => !(w > 0 && r > 0) ? null : r === 1 ? w : w * (1 + r / 30); // Epley
   const done = item => item.sets.filter(s => s.done);
-  // Satzarten: warm = Aufwärmsatz (zählt nicht für Volumen, Rekorde und Empfehlung), fail = Failure-Satz, drop = Dropsatz (zählt nicht für die Empfehlung); ohne Angabe normal
+  // Satzarten: warm = Aufwärmsatz (zählt nicht für Satzzahl, Volumen, Rekorde und Empfehlung), fail = Failure-Satz, drop = Dropsatz (zählt nicht für die Empfehlung); ohne Angabe normal
   const KINDS = ['warm', 'fail', 'drop'], work = item => done(item).filter(s => s.kind !== 'warm');
   const plain = s => s.kind !== 'warm' && s.kind !== 'drop', main = item => { const w = work(item), m = w.filter(plain); return m.length ? m : w; };
   const labels = sets => { let n = 0; return sets.map(s => { if (s.kind !== 'warm') n++; return { warm: 'W', fail: 'F', drop: 'D' }[s.kind] || String(n); }); };
@@ -162,7 +162,7 @@ const L = (() => {
   // Ohne Körpergewicht oder ab 4 Stunden (vermutlich vergessen zu beenden) keine Angabe.
   const MET = 5, summary = (x, kg, timed = () => false) => {
     const h = x.end ? (x.end - x.start) / 36e5 : 0, kcal = kg && h > 0 && h < 4 ? Math.round(MET * kg * h) : 0;
-    return { sets: x.items.reduce((a, i) => a + done(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(work).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
+    return { sets: x.items.reduce((a, i) => a + work(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(work).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
   };
   // Rekorde eines Trainings: Zahl der Übungen, deren bester Satz alle früheren übertrifft (mit Gewicht: geschätztes Maximum nach Epley, sonst Wiederholungen; auf Zeit: Gewicht, dann Sekunden). Beim ersten Mal zählt nichts.
   const records = (sessions, x, timed = () => false) => [...new Set(x.items.map(i => i.ex))].filter(ex => {
@@ -259,5 +259,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, main, plain, labels, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinMin, skinDrop, moved, week, spans, trend, empty, clean, merge };
+  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, labels, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinMin, skinDrop, moved, week, spans, trend, empty, clean, merge };
 })();

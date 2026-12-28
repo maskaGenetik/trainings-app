@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.33.0';
+const KEY = 'trainings-app:v1', VERSION = '2.33.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -268,7 +268,7 @@ const actions = {
     const end = Date.now(), known = places();
     if (await sheet(`<h2 tabindex="-1" autofocus>Training speichern</h2>${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}${nameField(s, 'fn')}<label>Ort<input id="op" data-f="op" maxlength="60" autocomplete="off" value="${esc(s.place || '')}"></label>${known.length ? `<div class="pick orte" role="radiogroup" aria-label="Bisherige Orte">${known.map(o => `<label><input type="radio" name="fp" data-f="pickOrt" value="${esc(o)}" ${o === s.place ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>` : ''}<button class="main" value="ja">Speichern</button><button value="">Weiter trainieren</button>`,
       () => { s.name = $('#fn').value.trim() || baseName(s); s.place = $('#op').value.trim(); return true; }) !== 'ja') return;
-    s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = end; S.sessions.push(s); S.active = null; save(); toast(`Training gespeichert: ${n} Sätze`); go({ tab: 'over', view: 'look', id: s.id });
+    s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = end; S.sessions.push(s); S.active = null; save(); const z = L.summary(s, null).sets; toast(`Training gespeichert${z ? `: ${z} ${z === 1 ? 'Satz' : 'Sätze'}` : ''}`); go({ tab: 'over', view: 'look', id: s.id });
   },
   async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
   past: d => go({ tab: 'train', view: 'session', past: d.id }),
