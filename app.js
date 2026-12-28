@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.34.0';
+const KEY = 'trainings-app:v1', VERSION = '2.35.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -131,7 +131,7 @@ const views = {
       ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
       ${s.items.map((it, i) => {
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), tip = live && a.text && S.workouts.some(w => w.id === s.wid && w.items.some(x => x.ex === it.ex)); let n = -1;
-        return `<section class="card"><h2>${esc(ex.name)}</h2>
+        return `<section class="exs"><h2>${esc(ex.name)}</h2>${ex.group && ex.group !== 'Sonstiges' ? `<p class="soft grp">${esc(ex.group)}</p>` : ''}
           ${tip ? `<p class="hint ${a.kind}">${esc(a.text)}</p>` : ''}
           <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
           ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
@@ -249,7 +249,7 @@ const actions = {
   },
   addSet(d) { const a = cur().items[d.i].sets; a.push({ w: (a.filter(L.plain).pop() || a[a.length - 1])?.w ?? null, r: null, done: false }); save(); render(true); },
   async kind(d) {
-    const t = cur().items[d.i].sets[d.j], k = await lowSheet(`<h2 tabindex="-1" autofocus>Art des Satzes</h2>${Object.entries(KIND).map(([v, n]) => `<button value="${v}" aria-pressed="${v === (t.kind || 'norm')}">${n}</button>`).join('')}<button class="text" value="weg">Satz löschen</button>`);
+    const t = cur().items[d.i].sets[d.j], k = await lowSheet(`<div class="kinds" tabindex="-1" autofocus role="group" aria-label="Art des Satzes">${Object.entries(KIND).map(([v, n]) => `<button value="${v}" aria-pressed="${v === (t.kind || 'norm')}">${v === 'norm' ? '' : `<span class="sn ${v}" aria-hidden="true">${L.labels([{ kind: v }])[0]}</span>`}${n}</button>`).join('')}</div><button class="text" value="weg">Satz löschen</button>`);
     if (!k) return; if (k === 'weg') return actions.dropSet(`${d.i}-${d.j}`);
     if (k === 'norm') delete t.kind; else t.kind = k;
     save(); render(true); $(`[data-s="${d.i}-${d.j}"] .sn`)?.focus({ preventScroll: true });

@@ -23,7 +23,7 @@ const L = (() => {
   const day = (t = Date.now()) => { const d = new Date(t); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
   const e1rm = (w, r) => !(w > 0 && r > 0) ? null : r === 1 ? w : w * (1 + r / 30); // Epley
   const done = item => item.sets.filter(s => s.done);
-  // Satzarten: warm = Aufwärmsatz (zählt nicht für Satzzahl, Volumen, Rekorde und Empfehlung), fail = Failure-Satz, drop = Dropsatz (zählt nicht für die Empfehlung); ohne Angabe normal
+  // Satzarten: warm = Aufwärmsatz (zählt nicht für Satzzahl, Rekorde und Empfehlung), fail = Failure-Satz, drop = Dropsatz (zählt nicht für die Empfehlung); ohne Angabe normal
   const KINDS = ['warm', 'fail', 'drop'], work = item => done(item).filter(s => s.kind !== 'warm');
   const plain = s => s.kind !== 'warm' && s.kind !== 'drop', main = item => { const w = work(item), m = w.filter(plain); return m.length ? m : w; };
   // Zu jedem Satz der passende vom letzten Mal: Aufwärmsätze zu Aufwärmsätzen, die übrigen der Reihe nach
@@ -164,7 +164,7 @@ const L = (() => {
   // Ohne Körpergewicht oder ab 4 Stunden (vermutlich vergessen zu beenden) keine Angabe.
   const MET = 5, summary = (x, kg, timed = () => false) => {
     const h = x.end ? (x.end - x.start) / 36e5 : 0, kcal = kg && h > 0 && h < 4 ? Math.round(MET * kg * h) : 0;
-    return { sets: x.items.reduce((a, i) => a + work(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(work).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
+    return { sets: x.items.reduce((a, i) => a + work(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(done).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
   };
   // Rekorde eines Trainings: Zahl der Übungen, deren bester Satz alle früheren übertrifft (mit Gewicht: geschätztes Maximum nach Epley, sonst Wiederholungen; auf Zeit: Gewicht, dann Sekunden). Beim ersten Mal zählt nichts.
   const records = (sessions, x, timed = () => false) => [...new Set(x.items.map(i => i.ex))].filter(ex => {
