@@ -19,23 +19,26 @@ const foodRow = (f, a = 'takeFood', id = f.id) => `<button class="frow" data-a="
 const rows = l => `<div class="card rows">${l.join('')}</div>`;
 let pickTab = 'last', rec = null; // gewählte Schnellauswahl; Rezept in Bearbeitung
 
+const favList = () => S.favs.map(foodById).filter(f => f && !(V.rec && f.unit === 'Portion')); // zuletzt vorgemerkte zuerst
 // Ohne Suchwort die Schnellauswahl, sonst Treffer aus eigenen Daten und aus der Produktdatenbank
 function foodHits() {
   const q = FOOD.plain(V.q.trim()), recent = [...new Set([...S.log].reverse().map(e => e.food))].map(foodById).filter(f => f && !(V.rec && f.unit === 'Portion'));
+  const quick = V.rec ? '' : '<button class="quiet mid" data-a="quick">Nur Nährwerte eintragen</button>';
   if (!q) {
+    const short = l => `<div class="card rows last">${l.slice(0, 25).map(f => foodRow(f)).join('')}</div>`, all = (k, t) => `<button class="quiet mid" data-a="listAll" data-id="${k}">Alle ${t} anzeigen</button>`;
     const tabs = [['last', 'Zuletzt'], ['fav', 'Favoriten'], ...(V.rec ? [] : [['rez', 'Rezepte']])], on = tabs.some(t => t[0] === pickTab) ? pickTab : 'last'; let body;
     if (on === 'last') {
       const g = V.rec || dayLog(V.d).some(e => e.meal === V.meal) ? [] : dayLog(L.shift(V.d, -1)).filter(e => e.meal === V.meal);
-      const day = g.length ? rows([`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`]) : '', l = recent.slice(0, 25).map(f => foodRow(f));
-      body = day + (l.length ? `<div class="card rows last">${l.join('')}</div>` : day ? '' : '<p class="soft">Noch nichts eingetragen</p>');
-    } else if (on === 'fav') { const l = S.favs.map(foodById).filter(f => f && !(V.rec && f.unit === 'Portion')); body = l.length ? rows(l.map(f => foodRow(f))) : '<p class="soft">Noch keine Favoriten. Der Stern bei einem Lebensmittel merkt es hier vor.</p>'; }
-    else body = (S.recipes.length ? rows(S.recipes.map(r => foodRow(L.recipeFood(r)))) : '') + '<button class="wide" data-a="newRecipe">Rezept anlegen</button>';
+      const day = g.length ? rows([`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`]) : '';
+      body = day + (recent.length ? short(recent) : day ? '' : '<p class="soft">Noch nichts eingetragen</p>') + quick;
+    } else if (on === 'fav') { const l = favList(); body = l.length ? short(l) + all('fav', 'Favoriten') : '<p class="soft">Noch keine Favoriten. Der Stern bei einem Lebensmittel merkt es hier vor.</p>'; }
+    else body = (S.recipes.length ? short(S.recipes.map(L.recipeFood).reverse()) : '') + '<button class="wide" data-a="newRecipe">Neues Rezept anlegen</button>' + (S.recipes.length ? all('rez', 'Rezepte') : '');
     return `<div class="aims" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
   }
   const w = q.split(/\s+/), hit = f => { const s = FOOD.plain(f.name + ' ' + (f.brand || '')); return w.every(t => s.includes(t)); }, all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
   const own = [...new Map(all.filter(hit).map(f => [f.id, f])).values()].slice(0, 12), db = V.db, known = new Set(S.foods.map(f => f.code).filter(Boolean)), list = (db?.list || []).filter(x => !known.has(x.code));
   return (own.length ? `<h3>Eigene und Grundnahrungsmittel</h3>${rows(own.map(f => foodRow(f)))}` : '')
-    + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`);
+    + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`) + quick;
 }
 // Zuletzt: genau fünf Einträge sichtbar, der Rest durch Wischen in der Liste
 function fitLast() { const l = $('.last'), b = l?.children; if (b?.length > 5) l.style.maxHeight = b[5].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }
@@ -65,7 +68,12 @@ Object.assign(views, {
   foodPick() {
     return `<h1>${V.rec ? 'Zutat wählen' : MEALS[V.meal]}</h1><div class="find"><input id="fq" type="search" data-f="fq" value="${esc(V.q)}" placeholder="Lebensmittel suchen, z.B. Magerquark" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="find" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
       <div class="pair"><button data-a="scan">${ICON('<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"/>')}Barcode scannen</button><button data-a="newFood">${ICON('<path d="M12 5v14M5 12h14"/>')}Selbst hinzufügen</button></div>
-      <div id="fhits">${foodHits()}</div>${V.rec ? '' : '<button class="quiet mid" data-a="quick">Nur Nährwerte eintragen</button>'}<button class="wide" data-a="${V.rec ? 'toRecipe' : 'toFood'}">Zurück</button>`;
+      <div id="fhits">${foodHits()}</div><button class="wide" data-a="${V.rec ? 'toRecipe' : 'toFood'}">Zurück</button>`;
+  },
+  // Alle Favoriten oder Rezepte, alphabetisch
+  foodAll() {
+    const fav = V.kind === 'fav', l = (fav ? favList() : S.recipes.map(L.recipeFood)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return `<h1>Alle ${fav ? 'Favoriten' : 'Rezepte'}</h1>${rows(l.map(f => foodRow(f)))}<button class="wide" data-a="toPick">Zurück</button>`;
   },
   scan() {
     return `<div class="narrow"><h1>Barcode scannen</h1>${V.miss ? `<section class="card"><h2>Produkt nicht gefunden</h2><p class="soft">Nummer ${esc(V.miss)}</p><button class="wide main" data-a="newFood">Selbst hinzufügen</button><button class="wide" data-a="scan">Noch einmal scannen</button></section>`
@@ -90,6 +98,7 @@ Object.assign(views, {
 
 Object.assign(actions, {
   pickTab(d) { pickTab = d.id; showHits(); $(`[data-a=pickTab][data-id=${d.id}]`).focus({ preventScroll: true }); },
+  listAll: d => go({ ...V, view: 'foodAll', kind: d.id }),
   find() { $('#fq').blur(); findFood(0); },
   toPick() { go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: V.q || '', rec: V.rec, db: V.db }); if (V.q) findFood(0); },
   takeFood: d => openFood(foodById(d.id)),

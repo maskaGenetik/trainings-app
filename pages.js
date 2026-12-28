@@ -13,7 +13,8 @@ const amountText = x => x.amount == null ? '' : `${fmt3(cntOf(x))} ${viaOf(x) ==
 const cntLabel = x => viaOf(x) === 'Portion' ? 'Portionen' : 'Menge in ' + viaOf(x);
 // Neue Menge für einen Eintrag in der bisherigen Einheit
 const recount = (x, c) => ({ amount: Math.round(x.amount * c / cntOf(x) * 1000) / 1000, ...(x.via ? { cnt: c } : {}) });
-const bars = (t, keys = L.MACROS) => keys.map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${int(t[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
+const sub = k => k === 'sug' || k === 'sat' ? ' sub' : ''; // Unterpunkt, eingerückt
+const bars = (t, keys = L.MACROS) => keys.map(k => `<div class="row top sum${sub(k)}"><span>${NAMES[k]}</span><span><b>${int(t[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
 
 let openMeal = null; // aufgeklappte Mahlzeit
 const SEX = { m: 'Männlich', w: 'Weiblich' };
@@ -205,7 +206,7 @@ function weightCard() {
 }
 
 // Nährwerte je 100 g, 100 ml, Stück oder Portion
-const calc = () => ORDER.filter(k => V.f[k] != null).map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${k === 'kcal' ? int(V.f[k]) : fmt(V.f[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
+const calc = () => ORDER.filter(k => V.f[k] != null).map(k => `<div class="row top sum${sub(k)}"><span>${NAMES[k]}</span><span><b>${k === 'kcal' ? int(V.f[k]) : fmt(V.f[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
 const baseAmt = () => V.amount ? L.inBase(V.f, V.amount, V.u) : 0;
 const saveText = () => { const b = baseAmt(); return (V.rec ? 'Zum Rezept hinzufügen' : 'Eintragen') + (b ? ` (${int(L.portion(V.f, b).kcal)} kcal)` : ''); };
 const mlNote = () => V.f.dens || !L.unitsOf(V.f).includes('ml') || V.u === 'Portion' || ['ml', 'L'].includes(V.u) === (V.f.unit === 'ml') ? '' : '1 ml wird als 1 g gerechnet';
