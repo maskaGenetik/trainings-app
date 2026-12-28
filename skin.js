@@ -10,15 +10,15 @@ const slotIcon = (t, k) => `<span class="mv ${k}" aria-hidden="true">${k === 'no
 
 function skinWeek(d) {
   const today = L.day(), mo = L.monday(d), l = Array.from({ length: 7 }, (_, i) => { const x = L.shift(mo, i); return { x, ...L.skinDay(S, x) }; });
-  const past = l.filter(o => o.x <= today).flatMap(o => [o.am, o.pm]).filter(o => o.n), kind = (t, o, x) => !o.n ? 'none' : x > today ? 'empty' : o.done === o.n ? t : o.done ? t + ' part' : x === today ? 'open' : 'empty';
+  const kind = (t, o, x) => !o.n ? 'none' : x > today ? 'empty' : o.done === o.n ? t : o.done ? t + ' part' : x === today ? 'open' : 'empty';
   const say = (t, o) => o.n ? `${SLOTS[t][0]} ${o.done} von ${o.n}` : '';
-  return `<section class="card"><div class="wkh"><h2>${mo === L.monday(today) ? 'Diese Woche' : 'Woche ab ' + dstr(noon(mo), { day: 'numeric', month: 'short' })}</h2>${past.length ? `<span class="soft">${past.filter(o => o.done === o.n).length} von ${past.length} erledigt</span>` : ''}</div>
+  return `<section class="card"><div class="wkh"><h2>${mo === L.monday(today) ? 'Diese Woche' : 'Woche ab ' + dstr(noon(mo), { day: 'numeric', month: 'short' })}</h2></div>
       <ol class="wk skw">${l.map((o, i) => `<li${o.x === d ? ' class="now"' : ''} aria-label="${new Date(noon(o.x)).toLocaleDateString('de-DE', { weekday: 'long' })}: ${[say('am', o.am), say('pm', o.pm)].filter(Boolean).join(', ') || 'nichts geplant'}"><span aria-hidden="true">${WD[i]}</span>${['am', 'pm'].map(t => slotIcon(t, kind(t, o[t], o.x))).join('')}</li>`).join('')}</ol></section>`;
 }
 function skinCard(d, t) {
   const l = L.skinDue(S, d, t); if (!l.length) return '';
   const on = x => L.skinHas(S, d, x.id, t), n = l.filter(on).length;
-  return `<section class="card sks"><div class="skh">${slotIcon(t, t)}<h2>${SLOTS[t][0]}</h2><span class="soft">${n} von ${l.length}</span></div>
+  return `<section class="card sks"><div class="skh">${slotIcon(t, 'plain')}<h2>${SLOTS[t][0]}</h2><span class="soft">${n} von ${l.length}</span></div>
       ${l.map(x => `<button class="supp" role="checkbox" aria-checked="${on(x)}" data-a="skinTick" data-id="${esc(x.id)}" data-t="${t}">${TICK}<span>${esc(skinName(x))}${x.name ? `<span class="soft sinfo">${x.step}</span>` : ''}</span></button>`).join('')}
       ${n < l.length ? `<button class="quiet mid hot" data-a="skinAll" data-t="${t}">Alle abhaken</button>` : ''}</section>`;
 }

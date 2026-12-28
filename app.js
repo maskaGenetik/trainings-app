@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.29.0';
+const KEY = 'trainings-app:v1', VERSION = '2.30.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -144,9 +144,11 @@ function draw() { const c = $('#chart'); if (c && V.chart) drawFine(c); }
 // Tippen oder Ziehen im Diagramm zeigt den nächstgelegenen Wert.
 const peek = e => { if (V.chart) peekFine(e, e.target.closest?.('#chart')); };
 document.addEventListener('pointerdown', peek); document.addEventListener('pointermove', peek);
+// Skincare lässt sich in den Einstellungen ausblenden; die Einträge bleiben gespeichert.
+const showTabs = () => { $('#tabs [data-id=skin]').hidden = !S.skinOn; };
 function render(stay) {
   if (!broken && !ready()) V = { tab: 'prof', view: 'setup' };
-  $('#tabs').hidden = V.view === 'setup';
+  $('#tabs').hidden = V.view === 'setup'; showTabs();
   const y = scrollY; V.chart = null;
   $('#v').innerHTML = views[V.view || V.tab]();
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.id === V.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -273,6 +275,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.dataset.f === 'skinon') { S.skinOn = !!el.value; save(); showTabs(); }
   if (el.dataset.f === 'remind') { S.remind = +el.value; save(); }
   if (el.dataset.f === 'sdate' && el.value && el.value <= L.day()) { const s = cur(), diff = noon(el.value) - noon(L.day(s.start)); s.start += diff; if (s.end) s.end += diff; save(); }
   if (el.id === 'file' && el.files[0]) load(await el.files[0].text());

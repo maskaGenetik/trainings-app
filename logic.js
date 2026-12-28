@@ -125,7 +125,7 @@ const L = (() => {
   // act, aim, kcal, p, c, f: Tagesziele bis Version 1.5.0. Werden nicht mehr angezeigt, bleiben aber erhalten.
   const PROFILE = { name: '', photo: '', height: null, bday: null, sex: '', act: 1.6, aim: '', kcal: null, p: null, c: null, f: null };
   const REMIND = [7, 14, 30, 90]; // Tage bis zur Erinnerung ans Backup
-  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], cardio: [], rest: [], skin: [], skinDone: [], foods: [], favs: [], recipes: [], log: [], profile: { ...PROFILE }, backup: null, remind: 14 });
+  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], cardio: [], rest: [], skin: [], skinDone: [], foods: [], favs: [], recipes: [], log: [], profile: { ...PROFILE }, backup: null, remind: 14, skinOn: true });
 
   // Ernährungsphasen: Jeder Eintrag gilt ab seinem Datum bis zum nächsten. 'none' beendet eine Phase ohne neues Ziel.
   const AIMS = ['cut', 'maintain', 'bulk', 'none'];
@@ -245,7 +245,7 @@ const L = (() => {
       rest: [...new Set(arr(x.rest, 'Ruhetage').map(o => date(o.d)))].sort().map(d => ({ d })),
       skin: arr(x.skin, 'Skincare').map(o => ({ id: str(o.id, 'Skincare'), step: SKIN.includes(o.step) ? o.step : 'Sonstiges', name: typeof o.name === 'string' ? o.name.trim().slice(0, 60) : '', am: o.am === true, pm: o.pm === true, days: [0, 1, 2, 3, 4, 5, 6].filter(n => arr(o.days, 'Skincare').includes(n)), from: date(o.from), to: o.to == null ? null : date(o.to) })),
       skinDone: arr(x.skinDone, 'Skincare').map(o => ({ d: date(o.d), id: str(o.id, 'Skincare'), t: o.t === 'pm' ? 'pm' : 'am' })),
-      backup: opt(x.backup, 'Backup'), remind: REMIND.includes(x.remind) ? x.remind : 14
+      backup: opt(x.backup, 'Backup'), remind: REMIND.includes(x.remind) ? x.remind : 14, skinOn: x.skinOn !== false
     };
   };
 
