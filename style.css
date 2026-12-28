@@ -78,11 +78,9 @@ dialog.cal{width:min(calc(100vw - 8px),24rem);max-width:none;padding:clamp(6px,3
 .days7 .has::after{content:"";position:absolute;left:50%;bottom:.3rem;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:light-dark(#b04a00,#e58034)}
 .pct{color:var(--soft);margin-left:.3rem}
 /* Mahlzeiten: eine Zeile je Mahlzeit, Einträge klappen auf */
-.card.meals{padding-top:.6rem;padding-bottom:.2rem}.meal,.mcap{border-bottom:1px solid var(--line)}.meal:last-child{border:0}.mrow{display:flex;align-items:center;gap:.6rem;padding:.25rem 0}
-.mhead,.mcap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.mhead{flex:1;border:0;background:none;padding:.3rem 0;text-align:left;border-radius:6px}.mt{flex:1 1 5.8rem}.mt b,.mt .soft{display:block}
-.mm{flex:none;margin-left:auto;display:grid;grid-template-columns:2.8rem 2.2rem 2.4rem;text-align:right;font-weight:650}.nil{color:var(--soft);font-weight:400}
-.mcap{color:var(--soft);font-size:.75rem;padding:0 calc(max(44px,2.75rem) + .6rem) .35rem 0}.mcap .mm{font-size:.75rem;grid-template-columns:2.8rem 2.2rem 2.4rem;font-weight:400}.mcap .mm span::after{content:"";display:block;height:3px;border-radius:2px;margin:.15rem 0 0 .45rem;background:var(--m)}
-.plus svg{display:block;width:1.4rem;height:1.4rem;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.meal .list{margin:0 0 .5rem}.meal .list button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 .8rem;width:100%;margin:0;border:0;border-radius:6px;background:none;padding:.2rem 0 .2rem .8rem;text-align:left}
+.card.meals{padding-top:.2rem;padding-bottom:.2rem}.meal+.meal{border-top:1px solid var(--line)}.mrow{display:flex;align-items:center;gap:.8rem;padding:.25rem 0}
+.mhead{flex:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 .6rem;border:0;background:none;padding:.3rem 0;text-align:left;border-radius:6px}
+.plus svg{display:block;width:1.4rem;height:1.4rem;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.meal .list{margin:0 0 .5rem}.meal .list button{display:block;width:100%;margin:0;border:0;border-radius:6px;background:none;padding:.3rem 0 .3rem .8rem;text-align:left}.meal .list button span{display:block}.meal .list .soft{font-size:.82rem}
 /* Querformat: flachere Leiste, damit mehr Platz bleibt */
 @media(max-height:480px) and (orientation:landscape){:root{--nav:3rem}#tabs button{display:flex;align-items:center;justify-content:center;gap:.4rem}#tabs svg{margin:0;width:1.25rem;height:1.25rem}main{padding-top:calc(.7rem + env(safe-area-inset-top))}}
 /* Ladebildschirm: verschwindet notfalls nach 8 Sekunden von selbst, damit ein Fehler beim Start die App nicht verdeckt. */
