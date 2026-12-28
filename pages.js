@@ -191,11 +191,11 @@ function peekFine(e, c) {
 // Übersicht: die Woche von Montag bis Sonntag, darunter was heute geschafft ist
 const MOVES = { train: ['Training', '<path d="M4.5 9v6M8 6.5v11M16 6.5v11M19.5 9v6M8 12h8"/>'], cardio: ['Cardio', '<path d="M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5H21"/>'], rest: ['Ruhetag', '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>'] };
 const moveIcon = k => `<span class="mv ${k}" aria-hidden="true">${MOVES[k] ? ICON(MOVES[k][1]) : ''}</span>`;
-const GOALS = { food: '<path d="M12 3.5c3.4 0 6 5 6 9.3a6 6 0 0 1-12 0c0-4.3 2.6-9.3 6-9.3z"/>', pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>' };
-// Kreis: part von 0 bis 1; ganz gefüllt nur, wenn das Ziel erreicht ist
+const GOALS = { food: '<ellipse cx="14.7" cy="9.3" rx="6.6" ry="5" transform="rotate(-45 14.7 9.3)"/><path d="M9.3 12.8L6.4 15.7A1.9 1.9 0 1 0 4.9 19.1 1.9 1.9 0 1 0 8.3 17.6L11.2 14.7"/>', pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>' };
+// Kreis: part von 0 bis 1; ganz geschlossen nur, wenn das Ziel erreicht ist (runde Enden brauchen etwas Abstand)
 function pie(a, name, icon, part, note) {
-  const ok = part >= 1, w = ok ? 100 : Math.min(96, Math.round(part * 100));
-  return `<button class="pie${ok ? ' ok' : ''}" data-a="${a}" aria-label="${name}: ${ok ? 'erreicht' : note || (w ? 'teilweise erreicht' : 'offen')}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="bg" cx="24" cy="24" r="20.5"/>${w ? `<circle class="fg" cx="24" cy="24" r="20.5" pathLength="100" stroke-dasharray="${w} 100" transform="rotate(-90 24 24)"/>` : ''}<g class="ic" transform="translate(12 12)">${icon}</g></svg><b>${name}</b>${note ? `<span class="soft">${note}</span>` : ''}</button>`;
+  const ok = part >= 1, w = ok ? 100 : Math.min(92, Math.round(part * 100));
+  return `<button class="pie ${a}${ok ? ' ok' : ''}" data-a="${a}" aria-label="${name}: ${ok ? 'erreicht' : note || (w ? 'teilweise erreicht' : 'offen')}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="bg" cx="24" cy="24" r="20.5"/>${w ? `<circle class="fg" cx="24" cy="24" r="20.5" pathLength="100" stroke-dasharray="${w} 100" transform="rotate(-90 24 24)"/>` : ''}<g class="ic" transform="translate(12 12)">${icon}</g></svg><b>${name}</b>${note ? `<span class="soft">${note}</span>` : ''}</button>`;
 }
 function todayCard() {
   const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
