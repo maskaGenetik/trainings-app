@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.24.2';
+const KEY = 'trainings-app:v1', VERSION = '2.25.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -85,21 +85,21 @@ const views = {
     }).join('');
     const u = drafts.workout();
     return `<h1>Training</h1>${seg('train')}
-      ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neues Workout')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
-      ${S.active ? `<section class="card"><h2>${esc(S.active.name)} läuft</h2><p class="soft">Begonnen ${ago(S.active.start)} um ${new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
-      ${w || '<p>Noch keine Workouts. Stell dir eins zusammen oder lade in den Einstellungen (Profil, dann Zahnrad) eine Datei.</p>'}
-      <button class="wide" data-a="newW">Neues Workout erstellen</button>
+      ${S.active ? `<section class="card"><h2>${esc(S.active.name)} läuft</h2><p class="soft">Begonnen ${ago(S.active.start)} um ${new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : '<button class="wide main" data-a="startFree">Starte leeres Workout</button>'}
+      <h2 class="rout">Routinen</h2><button class="wide" data-a="newW">Neue Routine anlegen</button>
+      ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neue Routine')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
+      ${w || '<p class="soft">Noch keine Routinen</p>'}
       ${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg im Profil wieder ein Backup an.</p>' : ''}`;
   },
   workout() {
     const w = V.w;
-    return `<h1>${V.isNew ? 'Neues Workout' : 'Workout bearbeiten'}</h1>
+    return `<h1>${V.isNew ? 'Neue Routine' : 'Routine bearbeiten'}</h1>
       <label>Name<input id="wname" data-f="wname" maxlength="60" value="${esc(w.name)}" placeholder="z. B. Oberkörper"></label><h3>Übungen</h3>
       ${w.items.map((i, k) => `<section class="card"><div class="row top"><h2>${esc(exOf(i).name)}</h2><div class="row"><button class="icon" data-a="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach oben">↑</button><button class="icon" data-a="down" data-k="${k}" ${k < w.items.length - 1 ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach unten">↓</button></div></div>
         <div class="grid">${[['sets', 'Sätze'], ['lo', 'von ' + exOf(i).unit], ['hi', 'bis ' + exOf(i).unit], ['weight', 'Start kg']].map(([f, t]) => `<label>${t}<input id="i${k}${f}" inputmode="${f === 'weight' ? 'decimal' : 'numeric'}" data-f="plan" data-k="${k}" data-n="${f}" value="${fmt(i[f])}"></label>`).join('')}</div>
         <button class="text" data-a="rmItem" data-k="${k}">Übung entfernen</button></section>`).join('') || '<p class="soft">Noch keine Übung ausgewählt.</p>'}
-      <button class="wide" data-a="pick">Übung hinzufügen</button><button class="wide main" data-a="saveW">Workout speichern</button><button class="wide" data-a="leaveW">Abbrechen</button>
-      ${V.isNew ? '' : '<button class="text" data-a="delW">Workout löschen</button>'}`;
+      <button class="wide" data-a="pick">Übung hinzufügen</button><button class="wide main" data-a="saveW">Routine speichern</button><button class="wide" data-a="leaveW">Abbrechen</button>
+      ${V.isNew ? '' : '<button class="text" data-a="delW">Routine löschen</button>'}`;
   },
   pick() {
     return `<h1>Übung auswählen</h1><label>Suchen<input id="q" data-f="q" value="${esc(V.q)}" autocomplete="off"></label><div id="hits">${hits()}</div>
@@ -131,7 +131,7 @@ const views = {
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div>`).join('')}
           <div class="row"><button class="text" data-a="addSet" data-i="${i}">Satz hinzufügen</button>${it.sets.length > 1 ? `<button class="text" data-a="rmSet" data-i="${i}">Letzten Satz entfernen</button>` : ''}</div></section>`;
       }).join('')}
-      ${live ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button><button class="text" data-a="discard">Training verwerfen</button>'
+      ${live ? (s.items.length ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button>' : '<button class="wide main" data-a="pickLive">Übung hinzufügen</button>') + '<button class="text" data-a="discard">Training verwerfen</button>'
       : '<button class="wide main" data-a="fort">Fertig</button><button class="text" data-a="delS">Training löschen</button>'}`;
   },
   fort() {
@@ -200,7 +200,7 @@ function sessionItem(i, wid) {
 const cur = () => V.past ? S.sessions.find(x => x.id === V.past) : S.active;
 function checkW() {
   const w = V.w; w.name = $('#wname').value.trim();
-  if (!w.name) return 'Gib dem Workout einen Namen.';
+  if (!w.name) return 'Gib der Routine einen Namen.';
   if (!w.items.length) return 'Wähle mindestens eine Übung aus.';
   if ($('#v [aria-invalid=true]')) return 'Bitte prüfe die rot markierten Felder.';
   const x = w.items.find(i => i.lo > i.hi); if (x) return `${exOf(x).name}: „von“ darf nicht größer sein als „bis“.`;
@@ -214,14 +214,21 @@ async function deliver(text, name) {
 }
 
 const dirty = () => JSON.stringify(S.workouts.find(x => x.id === V.w.id) || { id: V.w.id, name: '', items: [] }) !== JSON.stringify(V.w);
-const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an diesem Workout gehen verloren.', [['ja', 'Verwerfen', 'main']]) === 'ja' && (drafts.set('workout', null), true);
+function begin(wid, name, items) {
+  if (S.active) return;
+  S.active = { id: uid(), wid, name, start: Date.now(), end: null, place: [...S.sessions].sort((a, b) => b.start - a.start)[0]?.place || '', items: items.map(i => sessionItem(i, wid)) };
+  save(); go({ tab: 'train', view: 'session' }); navigator.storage?.persist?.();
+}
+const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an dieser Routine gehen verloren.', [['ja', 'Verwerfen', 'main']]) === 'ja' && (drafts.set('workout', null), true);
 
 const actions = {
   async tab(d) { if (V.view === 'workout' && dirty() && !await confirmLeave()) return; go({ tab: d.id }); },
   fort: () => go({ tab: 'train', view: 'fort' }),
-  start(d) { const w = S.workouts.find(x => x.id === d.id); if (S.active) return; S.active = { id: uid(), wid: w.id, name: w.name, start: Date.now(), end: null, place: [...S.sessions].sort((a, b) => b.start - a.start)[0]?.place || '', items: w.items.map(i => sessionItem(i, w.id)) }; save(); go({ tab: 'train', view: 'session' }); navigator.storage?.persist?.(); },
+  start(d) { const w = S.workouts.find(x => x.id === d.id); begin(w.id, w.name, w.items); },
+  // Leeres Workout: eigene Kennung je Training, damit Gewichte immer vom jüngsten Training der Übung kommen
+  startFree: () => begin('frei-' + uid(), 'Freies Workout', []),
   openDraft() { const u = drafts.workout(); if (u) go({ tab: 'train', view: 'workout', ...u }); },
-  async dropDraft() { if (await ask('Entwurf verwerfen?', 'Das nicht gespeicherte Workout wird gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; drafts.set('workout', null); render(); },
+  async dropDraft() { if (await ask('Entwurf verwerfen?', 'Die nicht gespeicherte Routine wird gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; drafts.set('workout', null); render(); },
   resume: () => go({ tab: 'train', view: 'session' }),
   newW: () => go({ tab: 'train', view: 'workout', isNew: true, w: { id: uid(), name: '', items: [] } }),
   editW: d => go({ tab: 'train', view: 'workout', w: structuredClone(S.workouts.find(x => x.id === d.id)) }),
@@ -250,9 +257,9 @@ const actions = {
     if (V.isNewEx && V.from !== 'more') return actions.take({ id: e.id });
     toast('Übung gespeichert'); go({ ...V, view: 'pick', q: '' });
   },
-  saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); save(); toast('Workout gespeichert'); go({ tab: 'train' }); },
+  saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); save(); toast('Routine gespeichert'); go({ tab: 'train' }); },
   async leaveW() { if (dirty() && !await confirmLeave()) return; go({ tab: 'train' }); },
-  async delW() { if (await ask('Workout löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Workout löschen', 'main']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
+  async delW() { if (await ask('Routine löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Routine löschen', 'main']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
   tick(d) {
     const it = cur().items[d.i], t = it.sets[d.j], W = $(`#w${d.i}-${d.j}`), R = $(`#r${d.i}-${d.j}`);
     if (t.done) t.done = false;
@@ -279,12 +286,12 @@ const actions = {
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }
   const has = S.workouts.length || S.sessions.length || S.body.length || S.log.length || S.foods.length || S.active;
-  const how = has ? await ask('Backup importieren', `Die Datei enthält ${d.workouts.length} Workouts, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
+  const how = has ? await ask('Backup importieren', `Die Datei enthält ${d.workouts.length} Routinen, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
   if (!how) return;
   S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; if (ready()) { draft = null; drafts.set('profil', null); } save(); toast('Backup importiert'); go({ tab: 'over' });
 }
