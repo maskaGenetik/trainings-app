@@ -124,7 +124,7 @@ const L = (() => {
 
   // act, aim, kcal, p, c, f: Tagesziele bis Version 1.5.0. Werden nicht mehr angezeigt, bleiben aber erhalten.
   const PROFILE = { name: '', photo: '', height: null, bday: null, sex: '', act: 1.6, aim: '', kcal: null, p: null, c: null, f: null };
-  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], foods: [], favs: [], recipes: [], log: [], profile: { ...PROFILE }, backup: null });
+  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], cardio: [], foods: [], favs: [], recipes: [], log: [], profile: { ...PROFILE }, backup: null });
 
   // Ernährungsphasen: Jeder Eintrag gilt ab seinem Datum bis zum nächsten. 'none' beendet eine Phase ohne neues Ziel.
   const AIMS = ['cut', 'maintain', 'bulk', 'none'];
@@ -152,6 +152,10 @@ const L = (() => {
     return { goal, burned, eaten, ate, more: extras(list), fiber: own ?? FIBER, macros: goal ? split(goal, t.p ?? st.p, t.f ?? st.f) : null, left: goal ? goal + burned - eaten : null, part: goal ? Math.min(1, eaten / (goal + burned)) : 0 };
   };
   const setDay = (a, d, o) => [...a.filter(x => x.d !== d), { d, ...o }].sort((x, y) => x.d.localeCompare(y.d));
+  // Bewegung eines Tages: beendete Trainings und Minuten Cardio. Genug ist ein Training oder MOVE Minuten Cardio (150 Minuten pro Woche nach WHO, auf fünf Tage verteilt).
+  const MOVE = 30, moved = (s, d) => { const trained = s.sessions.some(x => day(x.start) === d), min = s.cardio.find(x => x.d === d)?.min || 0; return { d, trained, min, ok: trained || min >= MOVE }; };
+  // Montag bis Sonntag der Woche von d. Vergangene Tage ohne Eintrag gelten ab dem ersten Tag mit Daten als Ruhetag.
+  const week = (s, d) => { const first = [...s.sessions.map(x => day(x.start)), ...[...s.cardio, ...s.log, ...s.taken].map(x => x.d)].sort()[0]; return Array.from({ length: 7 }, (_, i) => { const m = moved(s, shift(monday(d), i)); return { ...m, rest: !m.trained && !m.min && m.d < d && first != null && m.d >= first }; }); };
   // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
   const spans = (phases, from, to) => {
     const stop = shift(to, 1), l = [{ d: '0000-01-01', aim: 'none' }, ...phases];
@@ -203,6 +207,7 @@ const L = (() => {
       fiber: arr(x.fiber, 'Ballaststoffe').map(o => ({ d: date(o.d), g: opt(o.g, 'Ballaststoffe') })).sort((p, q) => p.d.localeCompare(q.d)),
       supps: x.supps == null ? null : arr(x.supps, 'Supplements').map(o => ({ id: str(o.id, 'Supplements'), name: str(o.name, 'Supplements'), on: o.on !== false, own: o.own === true, dose: opt(o.dose, 'Supplements'), unit: DOSES.includes(o.unit) ? o.unit : SUPPS.find(q => q.id === o.id)?.unit || 'mg', week: o.week === true })),
       taken: arr(x.taken, 'Supplements').map(o => ({ d: date(o.d), id: str(o.id, 'Supplements') })),
+      cardio: arr(x.cardio, 'Cardio').map(o => ({ d: date(o.d), min: n(o.min, 'Cardio') })).filter(o => o.min > 0).sort((p, q) => p.d.localeCompare(q.d)),
       backup: opt(x.backup, 'Sicherung')
     };
   };
@@ -210,8 +215,8 @@ const L = (() => {
   // Führt zwei Stände zusammen; bei gleicher Kennung gewinnt die geladene Datei.
   const merge = (a, b) => {
     const by = (x, y, k) => [...new Map([...x, ...y].map(o => [o[k], o])).values()];
-    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
+    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, MOVE, moved, week, spans, trend, empty, clean, merge };
 })();

@@ -49,17 +49,16 @@ Object.assign(views, {
     return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
   },
   over() {
-    const p = S.profile, n = L.next(S.workouts, S.sessions), t = L.total(dayLog(L.day())), since = noon(L.shift(L.day(), -6)) - 432e5;
+    const p = S.profile, n = L.next(S.workouts, S.sessions), since = noon(L.shift(L.day(), -6)) - 432e5;
     const week = S.sessions.filter(s => s.start >= since), sets = {};
     week.forEach(s => s.items.forEach(i => { const g = exOf(i).group; sets[g] = (sets[g] || 0) + L.done(i).length; }));
-    const max = Math.max(1, ...Object.values(sets)), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), l = b[b.length - 1], old = l && b.find(x => x.d >= L.shift(l.d, -30));
+    const max = Math.max(1, ...Object.values(sets));
     return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
+      ${todayCard()}
       <section class="card lead">${S.active ? `<h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button>`
         : n ? `<h2>Als Nächstes: ${esc(n.name)}</h2><p>${n.items.length} Übungen, los geht es mit ${esc(exOf(n.items[0]).name)}</p><button class="main wide" data-a="start" data-id="${esc(n.id)}">Training starten</button><button class="wide" data-a="tab" data-id="train">Anderes Workout wählen</button>`
         : '<h2>Leg dein erstes Workout an</h2><p>Stell dir Übungen zusammen oder lade eine Datei (Profil, dann Zahnrad).</p><button class="main wide" data-a="newW">Workout erstellen</button>'}</section>
-      <section class="card"><h2>Ernährung heute</h2>${bars(t, ['kcal', 'p'])}<button class="wide" data-a="tab" data-id="food">Essen eintragen</button></section>
       <section class="card"><h2>Letzte 7 Tage</h2><p class="soft">${week.length} ${week.length === 1 ? 'Training' : 'Trainings'}${week.length ? ', Sätze pro Bereich' : ''}</p>${Object.entries(sets).sort((x, y) => y[1] - x[1]).map(([g, v]) => `<div class="line"><span>${esc(g)}</span><div class="track"><i data-w="${v / max * 100}"></i></div><b>${v}</b></div>`).join('')}</section>
-      <section class="card"><h2>Körpergewicht</h2>${l ? `<p class="big">${fmt(l.kg)} kg</p><p class="soft">${dstr(noon(l.d))}${old !== l ? `, ${l.kg >= old.kg ? '+' : '−'}${fmt(Math.abs(l.kg - old.kg))} kg seit ${dstr(noon(old.d))}` : ''}</p>` : '<p class="soft">Noch kein Eintrag</p>'}<button class="wide" data-a="weigh">Gewicht eintragen</button></section>
       </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
   },
   food() {
@@ -194,6 +193,17 @@ function peekFine(e, c) {
   if (!c) { if (e.type === 'pointerdown' && out.innerHTML !== h.rest) { out.innerHTML = h.rest; k.setAttribute('visibility', 'hidden'); h.spot(h.pts[h.pts.length - 1]); } return; }
   const p = h.at(e.clientX - c.getBoundingClientRect().left), z = h.spot(p); k.setAttribute('x1', h.x(p)); k.setAttribute('x2', h.x(p)); k.setAttribute('visibility', 'visible');
   out.innerHTML = `<b>${fmt(p.v)} kg</b><span class="soft">${dstr(p.t)}${z && z.aim !== 'none' ? ' · ' + z.name : ''}</span>`;
+}
+// Übersicht: was heute geschafft ist, darunter die Woche von Montag bis Sonntag
+const MOVES = { train: ['Training', '<path d="M4.5 9v6M8 6.5v11M16 6.5v11M19.5 9v6M8 12h8"/>'], cardio: ['Cardio', '<path d="M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5H21"/>'], rest: ['Ruhetag', '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>'] };
+const moveIcon = k => `<span class="mv ${k}" aria-hidden="true">${MOVES[k] ? ICON(MOVES[k][1]) : ''}</span>`;
+function todayCard() {
+  const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = k.macros?.p, w = L.week(S, d), tr = w.filter(x => x.trained).length, min = w.reduce((a, x) => a + x.min, 0);
+  const row = (a, name, ok, info) => `<button class="goalr${ok ? ' ok' : ''}" data-a="${a}" aria-label="${name}: ${info}, ${ok ? 'erreicht' : 'offen'}">${TICK}<b>${name}</b><span class="soft">${info}</span></button>`;
+  return `<section class="card" id="today"><h2>Heute</h2>${row('cardio', 'Bewegung', m.ok, m.trained ? 'Training' + (m.min ? ` + ${int(m.min)} min Cardio` : '') : m.min ? `${int(m.min)} von ${L.MOVE} min` : `Training oder ${L.MOVE} min Cardio`)}${row('toEat', 'Protein', goal > 0 && Math.round(k.ate.p) >= Math.round(goal), goal > 0 ? `${int(k.ate.p)} von ${int(goal)} g` : `${int(k.ate.p)} g, noch kein Ziel`)}${l.length ? row('toSupps', 'Supplements', took === l.length, `${took} von ${l.length}`) : ''}
+      <div class="wkh"><h2>Diese Woche</h2><span class="soft">${[`${tr} ${tr === 1 ? 'Training' : 'Trainings'}`, min ? `${int(min)} min Cardio` : ''].filter(Boolean).join(' · ')}</span></div>
+      <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.min && 'cardio', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
+      <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p><button class="quiet mid hot" data-a="cardio">Cardio eintragen</button></section>`;
 }
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
@@ -330,6 +340,22 @@ Object.assign(actions, {
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
+  toEat: () => go({ tab: 'food' }),
+  toSupps() { go({ tab: 'food' }); $('.stiles')?.scrollIntoView({ block: 'center' }); $('.stiles button')?.focus({ preventScroll: true }); },
+  // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
+  async cardio() {
+    const today = L.day(), at = d => S.cardio.find(x => x.d === d)?.min; let day = today;
+    const p = sheet(`<h2>Cardio</h2><label>Minuten an diesem Tag<input id="cm" inputmode="numeric" autocomplete="off" value="${at(today) ?? ''}" aria-describedby="ce"></label><label>Datum<input id="cd" type="date" value="${today}" max="${today}"></label><p class="err" id="ce" role="status"></p><button class="main" value="ja">Speichern</button><button class="text" id="cw" value="weg" ${at(today) ? '' : 'hidden'}>Löschen</button><button value="">Abbrechen</button>`, () => {
+      const min = num($('#cm').value), noMin = !min || min > 1000 || min % 1 > 0, noDay = !$('#cd').value || $('#cd').value > today;
+      $('#cm').setAttribute('aria-invalid', noMin); $('#cd').setAttribute('aria-invalid', !noMin && noDay);
+      if (noMin || noDay) { $('#ce').textContent = noMin ? 'Bitte gib ganze Minuten von 1 bis 1000 ein.' : 'Bitte prüfe das Datum.'; $(noMin ? '#cm' : '#cd').focus(); return false; }
+      S.cardio = L.setDay(S.cardio, day, { min }); return true;
+    });
+    $('#cd').oninput = e => { day = e.target.value; $('#cm').value = at(day) ?? ''; $('#cw').hidden = !at(day); };
+    $('#cm').focus(); const out = await p;
+    if (out === 'weg') S.cardio = S.cardio.filter(x => x.d !== day);
+    if (out) { save(); render(true); toast(out === 'weg' ? 'Cardio gelöscht' : 'Cardio gespeichert'); } $('.quiet[data-a=cardio]')?.focus({ preventScroll: true });
+  },
   async weigh(d) {
     const today = L.day(), old = d?.id ? S.body.find(x => x.d === d.id) : null, p = sheet(`<h2>${old ? 'Gewicht ändern' : 'Neues Gewicht'}</h2><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off" value="${old ? fmt(old.kg) : ''}" aria-describedby="be"></label><label>Datum<input id="bd" type="date" value="${old ? old.d : today}" max="${today}"></label><p class="err" id="be" role="status"></p><button class="main" value="ja">${old ? 'Speichern' : 'Eintragen'}</button>${old ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
       const kg = num($('#bkg').value), day = $('#bd').value, noKg = !kg || kg < 20 || kg > 400, twin = old && day !== old.d && S.body.some(x => x.d === day), noDay = !day || day > today || twin;
