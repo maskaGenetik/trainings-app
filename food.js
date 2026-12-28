@@ -26,8 +26,8 @@ function foodHits() {
     const tabs = [['last', 'Zuletzt'], ['fav', 'Favoriten'], ...(V.rec ? [] : [['rez', 'Rezepte']])], on = tabs.some(t => t[0] === pickTab) ? pickTab : 'last'; let body;
     if (on === 'last') {
       const g = V.rec || dayLog(V.d).some(e => e.meal === V.meal) ? [] : dayLog(L.shift(V.d, -1)).filter(e => e.meal === V.meal);
-      const l = [...(g.length ? [`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`] : []), ...recent.slice(0, 10).map(f => foodRow(f))];
-      body = l.length ? rows(l) : '<p class="soft">Noch nichts eingetragen</p>';
+      const day = g.length ? rows([`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`]) : '', l = recent.slice(0, 25).map(f => foodRow(f));
+      body = day + (l.length ? `<div class="card rows last">${l.join('')}</div>` : day ? '' : '<p class="soft">Noch nichts eingetragen</p>');
     } else if (on === 'fav') { const l = S.favs.map(foodById).filter(f => f && !(V.rec && f.unit === 'Portion')); body = l.length ? rows(l.map(f => foodRow(f))) : '<p class="soft">Noch keine Favoriten. Der Stern bei einem Lebensmittel merkt es hier vor.</p>'; }
     else body = (S.recipes.length ? rows(S.recipes.map(r => foodRow(L.recipeFood(r)))) : '') + '<button class="wide" data-a="newRecipe">Rezept anlegen</button>';
     return `<div class="aims" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
@@ -37,6 +37,8 @@ function foodHits() {
   return (own.length ? `<h3>Eigene und Grundnahrungsmittel</h3>${rows(own.map(f => foodRow(f)))}` : '')
     + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`);
 }
+// Zuletzt: genau fünf Einträge sichtbar, der Rest durch Wischen in der Liste
+function fitLast() { const l = $('.last'), b = l?.children; if (b?.length > 5) l.style.maxHeight = b[5].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }
 const showHits = () => { const h = $('#fhits'); if (h) h.innerHTML = foodHits(); };
 let findT = 0, findN = 0;
 function findFood(ms) {
@@ -46,7 +48,7 @@ function findFood(ms) {
 // Lebensmittel in der Form, in der es gespeichert wird
 const toStore = f => ({ id: f.id, name: f.name, ...Object.fromEntries([...L.MACROS, ...L.EXTRA].map(k => [k, f[k] ?? null])), unit: f.unit, portion: f.portion, brand: f.brand || '', code: f.code || '', src: f.src || '' });
 const keepFood = f => { if (f.src === 'off' && !S.foods.some(x => x.id === f.id)) S.foods.push(toStore(f)); };
-const openFood = f => { const l = [...S.log].reverse().find(e => e.food === f.id && e.unit === f.unit); go({ ...V, view: 'amount', miss: null, f, amount: l?.amount ?? f.portion }); };
+const openFood = f => { const l = [...S.log].reverse().find(e => e.food === f.id && e.unit === f.unit && e.amount); go({ ...V, view: 'amount', miss: null, f, amount: l ? cntOf(l) : f.portion, u: l ? viaOf(l) : f.unit }); };
 async function openCode(code) {
   const own = S.foods.find(f => f.code === code); if (own) return openFood(own);
   const at = V; let p; try { p = await FOOD.product(code); } catch { if (V === at) { toast('Produkte lassen sich nur mit Internetverbindung laden.'); if (V.view === 'scan') startCam(); } return; }
@@ -71,11 +73,12 @@ Object.assign(views, {
       <label for="ean">Nummer eintippen</label><div class="find"><input id="ean" inputmode="numeric" maxlength="18" autocomplete="off"><button class="icon" data-a="typeCode" aria-label="Nummer suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>`}<button class="wide" data-a="toPick">Zurück</button></div>`;
   },
   amount() {
-    const f = V.f, r = f.unit === 'Portion', fav = S.favs.includes(f.id), x = (k, t) => f[k] == null ? '' : ` (${t} ${fmt(f[k])} g)`;
+    const f = V.f, r = f.unit === 'Portion', fav = S.favs.includes(f.id), us = L.unitsOf(f);
     return `<div class="row top"><h1>${esc(f.name)}</h1>${V.rec ? '' : `<button class="icon star" data-a="fav" aria-pressed="${fav}" aria-label="Favorit">${ICON('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>')}</button>`}</div>
-      <p class="soft">${f.brand ? esc(f.brand) + '<br>' : ''}Je ${per(f)}: ${int(f.kcal)} kcal, ${fmt(f.p)} g Protein, ${fmt(f.c)} g Kohlenhydrate${x('sug', 'davon Zucker')}, ${fmt(f.f)} g Fett${x('sat', 'davon gesättigt')}${f.fib == null ? '' : `, ${fmt(f.fib)} g Ballaststoffe`}${f.id.startsWith('b-') ? '. Gerundete Richtwerte, genauer ist die Packung.' : f.src === 'off' ? '. Angaben aus Open Food Facts, bitte mit der Packung vergleichen.' : ''}</p>
-      <label>${r ? 'Portionen' : 'Menge in ' + f.unit}<input id="amt" data-f="amt" inputmode="decimal" value="${fmt(V.amount)}"></label><section class="card" id="calc">${calc()}</section>
-      <button class="wide main" data-a="saveAmt">${V.rec ? 'Zum Rezept hinzufügen' : 'Eintragen'}</button>${r ? '<button class="wide" data-a="editRecipe">Rezept bearbeiten</button>' : '<button class="wide" data-a="editFood">Nährwerte anpassen</button>'}<button class="wide" data-a="toPick">Zurück</button>`;
+      ${f.brand || f.src === 'off' ? `<p class="soft">${[esc(f.brand || ''), f.src === 'off' ? 'Open Food Facts' : ''].filter(Boolean).join(' · ')}</p>` : ''}
+      <div class="qty"><label>Menge<input id="amt" data-f="amt" inputmode="decimal" autocomplete="off" value="${fmt3(V.amount)}"></label><label>Einheit<select id="amu">${us.map(u => `<option value="${u}" ${u === V.u ? 'selected' : ''}>${u !== 'Portion' ? u : r ? 'Portionen' : `Portionen (${fmt(f.portion)} ${f.unit})`}</option>`).join('')}</select></label></div><p class="soft" id="amNote" role="status">${mlNote()}</p>
+      <section class="card" id="calc"><h2>Nährwerte je ${per(f)}</h2>${calc()}</section><button class="quiet mid hot" data-a="${r ? 'editRecipe' : 'editFood'}">${r ? 'Rezept bearbeiten' : 'Nährwerte anpassen'}</button>
+      <button class="wide main" data-a="saveAmt">${saveText()}</button><button class="wide" data-a="toPick">Zurück</button>`;
   },
   recipe() {
     const t = rec.items.length ? L.recipeFood({ ...rec, portions: rec.portions || 1 }) : null;
@@ -96,7 +99,7 @@ Object.assign(actions, {
   fav() { const id = V.f.id, on = S.favs.includes(id); if (!on) keepFood(V.f); S.favs = on ? S.favs.filter(x => x !== id) : [id, ...S.favs]; save(); render(true); toast(on ? 'Aus den Favoriten entfernt' : 'Zu den Favoriten hinzugefügt'); $('.star').focus({ preventScroll: true }); },
   newFood: () => go({ ...V, view: 'foodForm', mode: 'food', f: { id: V.miss ? 'p-' + V.miss : 'f-' + uid(), name: V.view === 'foodPick' ? V.q.trim() : '', kcal: null, p: null, c: null, f: null, unit: 'g', portion: 100, brand: '', code: V.miss || '' } }),
   saveAmt() {
-    if (!V.amount) return toast('Bitte prüfe die Menge.'); const f = V.f, x = { food: f.id, name: f.name, amount: V.amount, unit: f.unit, ...L.portion(f, V.amount) };
+    const f = V.f, b = baseAmt(); if (!b || b > 10000) return toast('Bitte prüfe die Menge.'); const x = { food: f.id, name: f.name, amount: b, unit: f.unit, ...(V.u === f.unit ? {} : { via: V.u, cnt: V.amount }), ...L.portion(f, b) };
     if (V.rec) { rec.items.push(x); return actions.toRecipe(); }
     keepFood(f); S.log.push({ id: uid(), d: V.d, meal: V.meal, ...x }); save(); toast(`${f.name} eingetragen`); actions.toFood();
   },
@@ -106,9 +109,9 @@ Object.assign(actions, {
   toRecipe: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'recipe' }),
   addIng: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'foodPick', q: '', rec: true }),
   async ing(d) {
-    const i = rec.items[d.id], out = await sheet(`<h2>${esc(i.name)}</h2><label>${i.unit === 'Portion' ? 'Portionen' : 'Menge in ' + i.unit}<input id="ia" inputmode="decimal" autocomplete="off" value="${fmt(i.amount)}"></label><p class="err" id="ie" role="status"></p><button class="main" value="ja">Speichern</button><button class="text" value="weg">Löschen</button><button value="">Abbrechen</button>`, () => {
+    const i = rec.items[d.id], out = await sheet(`<h2>${esc(i.name)}</h2><label>${cntLabel(i)}<input id="ia" inputmode="decimal" autocomplete="off" value="${fmt3(cntOf(i))}"></label><p class="err" id="ie" role="status"></p><button class="main" value="ja">Speichern</button><button class="text" value="weg">Löschen</button><button value="">Abbrechen</button>`, () => {
       const a = num($('#ia').value); if (!a) { $('#ie').textContent = 'Bitte prüfe die Menge.'; return false; }
-      const f = foodById(i.food), k = a / i.amount; Object.assign(i, f && f.unit === i.unit ? L.portion(f, a) : Object.fromEntries([...L.MACROS, ...L.EXTRA].map(q => [q, i[q] == null ? null : Math.round(i[q] * k * 10) / 10])), { amount: a }); return true;
+      const f = foodById(i.food), k = a / cntOf(i), nu = recount(i, a); Object.assign(i, f && f.unit === i.unit ? L.portion(f, nu.amount) : Object.fromEntries([...L.MACROS, ...L.EXTRA].map(q => [q, i[q] == null ? null : Math.round(i[q] * k * 10) / 10])), nu); return true;
     });
     if (out === 'weg') return actions.dropIng(+d.id); if (out) render(true);
   },
@@ -124,5 +127,7 @@ Object.assign(actions, {
   },
   async delRecipe() { if (await ask('Rezept löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.recipes = S.recipes.filter(r => r.id !== rec.id); S.favs = S.favs.filter(x => x !== rec.id); rec = null; save(); go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' }); }
 });
+// Einheit wechseln: die Menge bleibt gleich, bei Portionen beginnt es mit einer
+document.addEventListener('change', e => { if (e.target.id !== 'amu') return; const u = e.target.value, b = baseAmt(); V.amount = u === 'Portion' || !b ? 1 : Math.max(.001, Math.round(b / L.sizeOf(V.f, u) * 1000) / 1000); V.u = u; $('#amt').value = fmt3(V.amount); $('#amNote').textContent = mlNote(); $('[data-a=saveAmt]').textContent = saveText(); });
 document.addEventListener('input', e => { const f = e.target.dataset.f; if (f === 'fq') { V.q = e.target.value; findFood(350); } if (f === 'recName') rec.name = e.target.value; if (f === 'recPort') { rec.portions = num(e.target.value) || 0; const s = $('#recSum'); if (s && rec.portions) { const t = L.recipeFood(rec); s.innerHTML = bars(t, ORDER.filter(k => t[k] != null)); } } });
 document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'fq') actions.find(); if (e.target.id === 'ean') actions.typeCode(); });

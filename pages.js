@@ -7,7 +7,12 @@ const int = n => fmt(Math.round(n));
 const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), -1) ? 'Gestern' : new Date(noon(d)).toLocaleDateString('de-DE', d.slice(0, 4) === L.day().slice(0, 4) ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const dayLog = d => S.log.filter(x => x.d === d);
 const allFood = () => [...S.foods, ...L.BASE.filter(b => !S.foods.some(f => f.id === b.id))];
-const amountText = x => x.amount == null ? '' : `${fmt(x.amount)} ${x.unit === 'Portion' && x.amount !== 1 ? 'Portionen' : x.unit}`;
+// Menge so, wie sie eingetippt wurde; bei kg und L zählt die dritte Stelle
+const cntOf = x => x.cnt ?? x.amount, viaOf = x => x.via || x.unit, fmt3 = n => String(Math.round(n * 1000) / 1000).replace('.', ',');
+const amountText = x => x.amount == null ? '' : `${fmt3(cntOf(x))} ${viaOf(x) === 'Portion' && cntOf(x) !== 1 ? 'Portionen' : viaOf(x)}`;
+const cntLabel = x => viaOf(x) === 'Portion' ? 'Portionen' : 'Menge in ' + viaOf(x);
+// Neue Menge für einen Eintrag in der bisherigen Einheit
+const recount = (x, c) => ({ amount: Math.round(x.amount * c / cntOf(x) * 1000) / 1000, ...(x.via ? { cnt: c } : {}) });
 const bars = (t, keys = L.MACROS) => keys.map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${int(t[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
 
 let openMeal = null; // aufgeklappte Mahlzeit
@@ -88,7 +93,7 @@ Object.assign(views, {
     const f = V.f, q = V.mode === 'quick', e = V.mode === 'entry', num_ = (id, t, v, ph = '') => `<label>${t}<input id="${id}" inputmode="decimal" value="${fmt(v)}" placeholder="${ph}"></label>`;
     return `<h1>${q ? 'Nährwerte eintragen' : e ? 'Eintrag ändern' : S.foods.some(x => x.id === f.id) || f.src || f.id.startsWith('b-') ? 'Nährwerte anpassen' : 'Selbst hinzufügen'}</h1><label>Name<input id="fn" maxlength="80" value="${esc(f.name)}"></label>
       ${q || e ? '' : `<label>Marke (optional)<input id="fb" maxlength="60" value="${esc(f.brand || '')}"></label>${f.code ? `<p class="soft">Barcode ${esc(f.code)}</p>` : ''}<label>Nährwerte gelten je<select id="fu"><option value="g" ${f.unit === 'g' ? 'selected' : ''}>100 g</option><option value="ml" ${f.unit === 'ml' ? 'selected' : ''}>100 ml</option><option value="Stück" ${f.unit === 'Stück' ? 'selected' : ''}>Stück</option></select></label>`}
-      <div class="grid two">${e && f.amount != null ? num_('famt', 'Menge in ' + f.unit, f.amount) : ''}${num_('fkcal', 'Kalorien (kcal)', f.kcal)}${num_('fp', 'Protein (g)', f.p)}${num_('fc', 'Kohlenhydrate (g)', f.c)}${num_('fsug', 'davon Zucker (g)', f.sug, 'unbekannt')}${num_('ff', 'Fett (g)', f.f)}${num_('fsat', 'davon gesättigte Fettsäuren (g)', f.sat, 'unbekannt')}${num_('ffib', 'Ballaststoffe (g)', f.fib, 'unbekannt')}${q || e ? '' : num_('fport', 'Übliche Portion', f.portion)}</div>
+      <div class="grid two">${e && f.amount != null ? `<label>${cntLabel(f)}<input id="famt" inputmode="decimal" value="${fmt3(cntOf(f))}"></label>` : ''}${num_('fkcal', 'Kalorien (kcal)', f.kcal)}${num_('fp', 'Protein (g)', f.p)}${num_('fc', 'Kohlenhydrate (g)', f.c)}${num_('fsug', 'davon Zucker (g)', f.sug, 'unbekannt')}${num_('ff', 'Fett (g)', f.f)}${num_('fsat', 'davon gesättigte Fettsäuren (g)', f.sat, 'unbekannt')}${num_('ffib', 'Ballaststoffe (g)', f.fib, 'unbekannt')}${q || e ? '' : num_('fport', 'Übliche Portion', f.portion)}</div>
       ${e && f.amount != null ? '<p class="soft">Änderst du die Menge, rechnet die App die Nährwerte passend um.</p>' : ''}
       ${e ? `<label>Mahlzeit<select id="fmeal">${MEALS.map((m, k) => `<option value="${k}" ${k === f.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
       <button class="wide main" data-a="saveFood">Speichern</button><button class="wide" data-a="${e ? 'toFood' : 'toPick'}">Zurück</button>
@@ -199,7 +204,11 @@ function weightCard() {
         ${b.length ? '<button class="quiet mid" data-a="weights">Einträge ansehen und bearbeiten</button>' : ''}</section>`;
 }
 
-const calc = () => { const a = V.amount; const p = a && L.portion(V.f, a); return a ? bars(p, ORDER.filter(k => p[k] != null)) : '<p class="soft">Gib eine Menge ein.</p>'; };
+// Nährwerte je 100 g, 100 ml, Stück oder Portion
+const calc = () => ORDER.filter(k => V.f[k] != null).map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${k === 'kcal' ? int(V.f[k]) : fmt(V.f[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
+const baseAmt = () => V.amount ? L.inBase(V.f, V.amount, V.u) : 0;
+const saveText = () => { const b = baseAmt(); return (V.rec ? 'Zum Rezept hinzufügen' : 'Eintragen') + (b ? ` (${int(L.portion(V.f, b).kcal)} kcal)` : ''); };
+const mlNote = () => !L.unitsOf(V.f).includes('ml') || V.u === 'Portion' || ['ml', 'L'].includes(V.u) === (V.f.unit === 'ml') ? '' : '1 ml wird als 1 g gerechnet';
 const setFiber = g => [...S.fiber.filter(x => x.d !== V.d), { d: V.d, g }].sort((x, y) => x.d.localeCompare(y.d));
 // Fenster mit Eingabefeldern: check speichert und liefert true, wenn alles stimmt. Ergebnis: 'ja', Wert eines anderen Knopfs oder null
 function sheet(html, check) {
@@ -237,13 +246,13 @@ Object.assign(actions, {
       const portion = field('fport'), unit = $('#fu').value; if (!portion) return toast('Bitte prüfe die Portion.');
       if (unit !== 'Stück' && m.p + m.c + m.f + m.fib > 105) return toast('Protein, Kohlenhydrate, Fett und Ballaststoffe ergeben zusammen mehr als 100. Bitte prüfe die Werte.');
       const food = toStore({ ...f, name, ...m, unit, portion, brand: $('#fb').value.trim(), src: '' }); S.foods = [...S.foods.filter(x => x.id !== f.id), food]; save();
-      return go({ ...V, view: 'amount', f: food, amount: unit === f.unit && V.amount ? V.amount : portion });
+      return go({ ...V, view: 'amount', f: food, ...(unit === f.unit && V.amount ? {} : { amount: portion, u: unit }) });
     }
     if (V.mode === 'quick') S.log.push({ id: uid(), d: V.d, meal: V.meal, food: null, name: name || 'Schnelleintrag', amount: null, unit: 'g', ...m });
     else {
       const amount = f.amount == null ? null : field('famt'); if (amount === 0 || (amount == null && f.amount != null)) return toast('Bitte prüfe die Menge.');
-      const all = [...L.MACROS, ...L.EXTRA], same = all.every(k => m[k] === f[k]), k = same && amount && amount !== f.amount ? amount / f.amount : 1;
-      Object.assign(S.log.find(x => x.id === f.id), { name, amount, meal: +$('#fmeal').value, ...Object.fromEntries(all.map(x => [x, m[x] == null ? null : Math.round(m[x] * k * 10) / 10])) });
+      const all = [...L.MACROS, ...L.EXTRA], same = all.every(k => m[k] === f[k]), k = same && amount && amount !== cntOf(f) ? amount / cntOf(f) : 1;
+      Object.assign(S.log.find(x => x.id === f.id), { name, ...(amount == null ? {} : recount(f, amount)), meal: +$('#fmeal').value, ...Object.fromEntries(all.map(x => [x, m[x] == null ? null : Math.round(m[x] * k * 10) / 10])) });
     }
     save(); toast('Gespeichert'); actions.toFood();
   },
@@ -359,7 +368,7 @@ async function showStore() {
 }
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
-  if (d.f === 'amt') { V.amount = num(el.value) || 0; $('#calc').innerHTML = calc(); }
+  if (d.f === 'amt') { V.amount = num(el.value) || 0; $('[data-a=saveAmt]').textContent = saveText(); }
   if (d.f === 'macro') {
     const k = L.kcalDay(S, V.d), K = k.goal, g = num(el.value), max = Math.floor(K / (d.n === 'f' ? 9 : 4)), bad = g == null || g > max;
     macroBase ||= k.macros; $('#em').textContent = bad ? `Bitte gib 0 bis ${max} g ein.` : ''; bad ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
@@ -405,6 +414,8 @@ new MutationObserver(showStore).observe($('#v'), { childList: true });
 addEventListener('pagehide', keep);
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 new ResizeObserver(draw).observe($('#v'));
+new ResizeObserver(fitLast).observe($('#v'));
+new MutationObserver(fitLast).observe($('#v'), { childList: true, subtree: true });
 // Ladebildschirm: bleibt, bis Daten und Ansicht bereit sind, mindestens aber gut eine Sekunde.
 async function endSplash() {
   await new Promise(r => setTimeout(r, Math.max(0, 1200 - performance.now())));

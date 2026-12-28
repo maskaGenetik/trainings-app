@@ -75,6 +75,9 @@ const L = (() => {
     const b = e.amount && BASE.find(x => x.id === e.food && x.unit === e.unit), p = b && portion(b, e.amount);
     return p && MACROS.every(k => Math.abs(p[k] - e[k]) < .11) ? Object.fromEntries(EXTRA.map(k => [k, o[k] ?? p[k]])) : o;
   };
+  // Einheiten zum Eintragen und ihre Größe in g oder ml; gespeichert wird immer auch die Menge in der Grundeinheit. 1 ml zählt als 1 g.
+  const VIA = ['g', 'kg', 'ml', 'L', 'Portion'], unitsOf = f => single(f.unit) ? [f.unit] : VIA, sizeOf = (f, u) => single(f.unit) ? 1 : u === 'Portion' ? f.portion : u === 'kg' || u === 'L' ? 1000 : 1;
+  const inBase = (f, cnt, u) => Math.round(cnt * sizeOf(f, u) * 1000) / 1000;
   // Rezept als Lebensmittel mit Nährwerten je Portion; fehlt eine freiwillige Angabe bei einer Zutat, bleibt sie unbekannt.
   const recipeFood = r => ({ id: r.id, name: r.name, ...Object.fromEntries([...MACROS, ...EXTRA].map(k => [k, r.items.some(i => i[k] == null) ? null : Math.round(r.items.reduce((a, i) => a + i[k], 0) / r.portions * 10) / 10])), unit: 'Portion', portion: 1 });
   // Summen über die Einträge: gesättigt, ungesättigt (übriges Fett), Fett ohne Angabe, Ballaststoffe und Zahl der Einträge ohne Ballaststoffangabe
@@ -172,6 +175,7 @@ const L = (() => {
     const days = (a, w) => arr(a, w).map(o => ({ d: date(o.d), kcal: n(o.kcal, w) })).sort((p, q) => p.d.localeCompare(q.d));
     const UNITS = ['g', 'ml', 'Stück', 'Portion'], pr = x.profile && typeof x.profile === 'object' ? x.profile : {};
     const mac = o => Object.fromEntries(MACROS.map(k => [k, n(o[k], 'Nährwerte')]));
+    const via = o => VIA.includes(o.via) && typeof o.cnt === 'number' && Number.isFinite(o.cnt) && o.cnt > 0 ? { via: o.via, cnt: o.cnt } : {}; // Angabe wie eingetippt, etwa 2 Portionen
     const ext = o => Object.fromEntries(EXTRA.map(k => [k, opt(o[k], 'Nährwerte')]));
     const session = s => ({
       id: str(s.id, 'Training'), wid: str(s.wid, 'Training'), name: str(s.name, 'Training'), start: n(s.start, 'Zeit'), end: opt(s.end, 'Zeit'),
@@ -188,8 +192,8 @@ const L = (() => {
       active: x.active ? session(x.active) : null,
       foods: arr(x.foods, 'Lebensmittel').map(o => ({ id: str(o.id, 'Lebensmittel'), name: str(o.name, 'Lebensmittel'), ...mac(o), ...ext(o), unit: UNITS.includes(o.unit) ? o.unit : 'g', portion: n(o.portion, 'Portion') || 100, brand: typeof o.brand === 'string' ? o.brand.slice(0, 80) : '', code: /^\d{8,14}$/.test(o.code) ? o.code : '', src: o.src === 'off' ? 'off' : '' })),
       favs: arr(x.favs, 'Favoriten').map(o => str(o, 'Favoriten')),
-      recipes: arr(x.recipes, 'Rezepte').map(o => ({ id: str(o.id, 'Rezepte'), name: str(o.name, 'Rezepte'), portions: n(o.portions, 'Rezepte') || 1, items: arr(o.items, 'Rezepte').map(i => ({ food: i.food == null ? null : str(i.food, 'Rezepte'), name: str(i.name, 'Rezepte'), amount: n(i.amount, 'Rezepte'), unit: UNITS.includes(i.unit) ? i.unit : 'g', ...mac(i), ...ext(i) })) })),
-      log: arr(x.log, 'Ernährung').map(o => ({ id: str(o.id, 'Ernährung'), d: date(o.d), meal: [0, 1, 2, 3].includes(o.meal) ? o.meal : 3, food: o.food == null ? null : str(o.food, 'Ernährung'), name: str(o.name, 'Ernährung'), amount: opt(o.amount, 'Menge'), unit: UNITS.includes(o.unit) ? o.unit : 'g', ...mac(o), ...ext(o) })),
+      recipes: arr(x.recipes, 'Rezepte').map(o => ({ id: str(o.id, 'Rezepte'), name: str(o.name, 'Rezepte'), portions: n(o.portions, 'Rezepte') || 1, items: arr(o.items, 'Rezepte').map(i => ({ food: i.food == null ? null : str(i.food, 'Rezepte'), name: str(i.name, 'Rezepte'), amount: n(i.amount, 'Rezepte'), unit: UNITS.includes(i.unit) ? i.unit : 'g', ...via(i), ...mac(i), ...ext(i) })) })),
+      log: arr(x.log, 'Ernährung').map(o => ({ id: str(o.id, 'Ernährung'), d: date(o.d), meal: [0, 1, 2, 3].includes(o.meal) ? o.meal : 3, food: o.food == null ? null : str(o.food, 'Ernährung'), name: str(o.name, 'Ernährung'), amount: opt(o.amount, 'Menge'), unit: UNITS.includes(o.unit) ? o.unit : 'g', ...via(o), ...mac(o), ...ext(o) })),
       profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', photo: isPhoto(pr.photo) ? pr.photo : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : '', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
       phases: tidy(arr(x.phases, 'Ernährungsziel').map(o => ({ d: date(o.d), aim: AIMS.includes(o.aim) ? o.aim : bad('Ernährungsziel') }))),
@@ -207,5 +211,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
 })();
