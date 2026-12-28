@@ -3,7 +3,7 @@
 const MEALS = ['Frühstück', 'Mittagessen', 'Abendessen', 'Snacks'];
 const NAMES = { kcal: 'Kalorien', p: 'Eiweiß', c: 'Kohlenhydrate', f: 'Fett' };
 const int = n => fmt(Math.round(n));
-const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), -1) ? 'Gestern' : new Date(noon(d)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), -1) ? 'Gestern' : new Date(noon(d)).toLocaleDateString('de-DE', d.slice(0, 4) === L.day().slice(0, 4) ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const dayLog = d => S.log.filter(x => x.d === d);
 const allFood = () => [...S.foods, ...L.BASE.filter(b => !S.foods.some(f => f.id === b.id))];
 const amountText = x => x.amount == null ? '' : `${fmt(x.amount)} ${x.unit}`;
@@ -56,12 +56,18 @@ Object.assign(views, {
   },
   food() {
     const d = V.d ||= L.day(), log = dayLog(d), y = dayLog(L.shift(d, -1));
-    return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
+    return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
       ${aimPick(d)}
       ${kcalCard(d, log)}
       <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="card"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
         <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Eiweiß'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
         <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
+  },
+  goals() {
+    const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
+    return `<div class="narrow"><h1>Ziele bearbeiten</h1><section class="card"><h2>Tagesziel</h2><p>${k.goal ? `${int(k.goal)} kcal` : 'Noch nicht festgelegt'}</p><button class="wide" data-a="setGoal">${k.goal ? 'Ändern' : 'Festlegen'}</button></section>
+      <section class="card"><h2>Cut, Maintain, Bulk</h2><p class="soft">Eine Phase gilt, bis die nächste beginnt.</p><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
+      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
   foodPick() {
     return `<h1>${MEALS[V.meal]}</h1><label>Lebensmittel suchen<input id="fq" data-f="fq" value="${esc(V.q)}" autocomplete="off"></label><div id="fhits">${foodHits()}</div>
@@ -91,7 +97,7 @@ Object.assign(views, {
   }
 });
 
-const AIM = { cut: 'Cut', maintain: 'Maintain', bulk: 'Bulk', none: 'Ohne Ziel' }, AIM_TEXT = { cut: 'abnehmen', maintain: 'Gewicht halten', bulk: 'aufbauen' };
+const AIM = { cut: 'Cut', maintain: 'Maintain', bulk: 'Bulk', none: 'Ohne Ziel' };
 const RANGES = { w1: ['1 Wo.', '1 Woche', 7], m1: ['1 Mon.', '1 Monat', 30], m3: ['3 Mon.', '3 Monate', 91], m6: ['6 Mon.', 'Halbes Jahr', 182], y1: ['1 Jahr', '1 Jahr', 365], max: ['Max.', 'Gesamter Zeitraum', 0] };
 const SHORT = { day: '2-digit', month: '2-digit', year: '2-digit' };
 let range = 'max';
@@ -100,18 +106,16 @@ const signed = v => { const r = Math.round(v * 10) / 10; return (r > 0 ? '+' : r
 // Ring: Anteil des Tagesbudgets (Ziel plus verbrannt), der schon gegessen ist.
 function kcalCard(d, log) {
   const k = L.kcalDay(S, d), over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
-  return `<section class="card kcal ${over ? 'over' : ''}"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
+  return `<section class="card kcal ${over ? 'over' : ''}"><div class="balance"><div class="ring"><svg viewBox="2.5 2.5 115 115" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
       <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
-    <div class="trio"><button data-a="setGoal" aria-label="Ziel ${k.goal ? int(k.goal) + ' kcal' : 'nicht festgelegt'}, ändern"><span>Ziel</span><b>${k.goal ? int(k.goal) : 'Festlegen'}</b></button><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div>
-    ${bars(L.total(log), ['p', 'c', 'f'])}</section>`;
+    <div class="trio"><button data-a="setGoal" aria-label="Ziel ${k.goal ? int(k.goal) + ' kcal' : 'nicht festgelegt'}, ändern"><span>Ziel</span><b>${k.goal ? int(k.goal) : 'Festlegen'}</b></button><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div></div>
+    ${bars(L.total(log), ['p', 'c', 'f'])}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
 }
 
+// Die Auswahl gilt ab dem angezeigten Tag und bleibt an allen folgenden Tagen bestehen, bis sie geändert wird.
 function aimPick(d) {
-  const today = L.day(), now = S.phases[S.phases.length - 1], cur = S.phases.filter(x => x.d <= d).pop();
-  return `<section class="aims" aria-label="Ernährungsziel"><div class="seg flow">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>
-    <p class="soft">${cur && cur.aim !== 'none' ? `${AIM[cur.aim]} (${AIM_TEXT[cur.aim]}) seit ${dstr(noon(cur.d))}` : `Wähle dein Ziel. Es gilt ab ${d === today ? 'heute' : dstr(noon(d))}.`}${V.ph ? '' : ' <button class="link" data-a="phEdit">Phasen bearbeiten</button>'}</p>
-    ${V.ph ? `<h3>Phase eintragen</h3><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([k, t]) => `<option value="${k}" ${k === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button><p class="soft">Eine Phase gilt, bis die nächste beginnt.</p>
-      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}<button class="wide" data-a="phEdit">Fertig</button>` : ''}</section>`;
+  const cur = S.phases.filter(x => x.d <= d).pop();
+  return `<div class="aims" role="group" aria-label="Ernährungsziel">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>`;
 }
 
 function weightCard() {
@@ -202,7 +206,7 @@ Object.assign(actions, {
     const v = await askValue({ title: 'Verbrannte Kalorien', text: 'Summe für diesen Tag, zum Beispiel vom Training. Sie erhöht, was du noch essen kannst.', label: 'Verbrannt in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.burned || ''}"`, ok: 'Speichern', check: x => !x || (num(x) != null && num(x) <= 9000) ? '' : 'Bitte gib einen Wert zwischen 0 und 9000 kcal ein.' });
     if (v != null) { const n = Math.round(num(v) || 0); S.burn = n ? L.setDay(S.burn, V.d, n) : S.burn.filter(x => x.d !== V.d); save(); render(true); toast('Gespeichert'); }
   },
-  phEdit() { V.ph = !V.ph; render(true); },
+  goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
   weigh() { go({ tab: 'food' }); $('#bkg').scrollIntoView({ block: 'center' }); $('#bkg').focus({ preventScroll: true }); }

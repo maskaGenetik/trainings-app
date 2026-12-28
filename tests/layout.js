@@ -12,7 +12,7 @@
   data.targets = [{ d: L.day(now - 9 * D), kcal: 3250 }]; data.burn = [{ d: L.day(), kcal: 1420 }];
   data.log = L.BASE.slice(0, 5).map((b, k) => ({ id: 'l' + k, d: L.day(), meal: k % 4, food: b.id, name: b.name + ' Donaudampfschifffahrtsgesellschaft', amount: 1250, unit: b.unit, ...L.portion(b, 1250) }));
   Object.assign(data.profile, { name: 'Maximiliane-Alexandra', bday: '1990-12-30', height: 191.5, sex: 'w', aim: 'hold', kcal: 3250, p: 165, c: 420, f: 95 });
-  const views = { Übersicht: [], Ernährung: ['#tabs [data-id=food]'], 'Tag wählen': ['#tabs [data-id=food]', '[data-a=pickDay]'], Tagesziel: ['#tabs [data-id=food]', '[data-a=setGoal]', '#dlg button[value=ja]'], Zielphasen: ['#tabs [data-id=food]', '[data-a=phEdit]'], Lebensmittel: ['#tabs [data-id=food]', '[data-a=addFood]'], Menge: ['#tabs [data-id=food]', '[data-a=addFood]', '[data-a=takeFood]'], Eintrag: ['#tabs [data-id=food]', '[data-a=entry]'], Training: ['#tabs [data-id=train]'], Fortschritt: ['#tabs [data-id=train]', '[data-a=fort]'], Bearbeiten: ['#tabs [data-id=train]', '[data-a=editW]'], Satzliste: ['[data-a=start]'], Profil: ['#tabs [data-id=prof]'], 'Profil bearbeiten': ['#tabs [data-id=prof]', '[data-a=settings]', '[data-a=editProf]'], Einstellungen: ['#tabs [data-id=prof]', '[data-a=settings]'], 'Profil anlegen': [] };
+  const views = { Übersicht: [], Ernährung: ['#tabs [data-id=food]'], 'Tag wählen': ['#tabs [data-id=food]', '[data-a=pickDay]'], Tagesziel: ['#tabs [data-id=food]', '[data-a=setGoal]', '#dlg button[value=ja]'], 'Ziele bearbeiten': ['#tabs [data-id=food]', '[data-a=goals]'], Lebensmittel: ['#tabs [data-id=food]', '[data-a=addFood]'], Menge: ['#tabs [data-id=food]', '[data-a=addFood]', '[data-a=takeFood]'], Eintrag: ['#tabs [data-id=food]', '[data-a=entry]'], Training: ['#tabs [data-id=train]'], Fortschritt: ['#tabs [data-id=train]', '[data-a=fort]'], Bearbeiten: ['#tabs [data-id=train]', '[data-a=editW]'], Satzliste: ['[data-a=start]'], Profil: ['#tabs [data-id=prof]'], 'Profil bearbeiten': ['#tabs [data-id=prof]', '[data-a=settings]', '[data-a=editProf]'], Einstellungen: ['#tabs [data-id=prof]', '[data-a=settings]'], 'Profil anlegen': [] };
   const sizes = [[320, 568], [344, 882], [360, 640], [375, 667], [393, 852], [412, 915], [440, 956], [844, 390], [768, 1024]];
   const wait = ms => new Promise(r => setTimeout(r, ms)); let n = 0;
   for (const [w, h] of sizes) for (const px of [16, 23]) {
@@ -22,9 +22,11 @@
       const d = f.contentDocument, W = f.contentWindow; d.documentElement.style.fontSize = px + 'px';
       if (name === 'Profil anlegen') steps = ['[data-a=saveProf]'];
       for (const s of steps) { d.querySelector(s).click(); await wait(5); }
+      const dn = d.querySelector('.dayname'); if (dn && steps.length === 1) dn.textContent = 'Donnerstag, 24. September';
       await wait(25); n++;
       const bad = new Set(), at = `${w}×${h} Schrift ${px} ${name}: `, cw = d.documentElement.clientWidth;
       if (d.documentElement.scrollWidth > cw) bad.add('Seite zu breit');
+      if (dn && dn.getClientRects().length && (() => { const g = d.createRange(); g.selectNodeContents(dn); return new Set([...g.getClientRects()].map(q => Math.round(q.top))).size > 1 || dn.scrollWidth > dn.clientWidth + 1; })()) bad.add('Datum bricht um');
       d.querySelectorAll('#splash *').forEach(e => { const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > h) bad.add('Ladebildschirm zu hoch'); });
       d.querySelectorAll('main *, nav *, #splash *, dialog[open] *').forEach(e => {
         if (e.closest('svg') && e.tagName !== 'svg') return;
