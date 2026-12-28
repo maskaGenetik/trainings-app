@@ -60,16 +60,17 @@ Object.assign(views, {
     return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
       ${aimPick(d)}
       ${kcalCard(d, log)}
+      ${suppCard(d)}
       <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
         const head = `<b>${m}</b><span class="soft">${int(t.kcal)} kcal</span>`;
         return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-        ${on ? `<div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${suppCard(d)}${weightCard()}`;
+        ${on ? `<div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${weightCard()}`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
     return `<div class="narrow"><h1>Ziele bearbeiten</h1><section class="card"><h2>Tägliches Kalorienziel</h2><div class="row top mid"><p class="big">${k.goal ? `${int(k.goal)} kcal` : '–'}</p><button data-a="setGoal">${k.goal ? 'Ändern' : 'Festlegen'}</button></div>
-      ${k.goal ? `<h3>Verteilung</h3><div class="parts" aria-hidden="true">${['p', 'c', 'f'].map(m => `<i class="m${m}" id="w${m}"></i>`).join('')}</div>${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p>` : ''}</section>
-      <section class="card"><h2>Ballaststoffe</h2><div class="macro"><label for="fib"><span class="key mb"></span>Tägliches Ziel</label><button class="soft rec" data-a="recFiber">Empfohlen: ${L.fiberRec(k.goal)} g</button><span class="gram"><input id="fib" data-f="fiber" inputmode="numeric" autocomplete="off" value="${int(k.fiber)}" aria-describedby="fe">g</span></div><p class="err" id="fe" role="status"></p></section>
+      ${k.goal ? `<h3>Verteilung</h3><div class="parts" aria-hidden="true">${['p', 'c', 'f'].map(m => `<i class="m${m}" id="w${m}"></i>`).join('')}</div>${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p>` : ''}
+      <div class="macro"><label for="fib"><span class="key mb"></span>Ballaststoffe</label><span class="gram"><input id="fib" data-f="fiber" inputmode="numeric" autocomplete="off" value="${int(k.fiber)}" aria-describedby="fe">g</span></div><p class="err" id="fe" role="status"></p></section>
       <section class="card"><h2>Ernährungsziel</h2><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
       ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
@@ -124,7 +125,7 @@ const TICK = '<span class="sdot" aria-hidden="true"><svg viewBox="0 0 24 24"><pa
 const suppRow = (a, x, on) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}</span></button>`;
 function suppCard(d) {
   const l = L.suppList(S).filter(x => x.on);
-  return `<section class="card supps"><h2>Supplements</h2>${l.map(x => suppRow('takeSupp', x, S.taken.some(t => t.d === d && t.id === x.id))).join('') || '<p class="soft">Keine ausgewählt</p>'}</section><button class="quiet" data-a="supps">Supplements anpassen</button>`;
+  return `${l.length ? `<section class="stiles" aria-label="Supplements">${l.map(x => suppRow('takeSupp', x, S.taken.some(t => t.d === d && t.id === x.id))).join('')}</section>` : ''}<button class="quiet" data-a="supps">Supplements anpassen</button>`;
 }
 function kcalCard(d, log) {
   const k = L.kcalDay(S, d), over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
@@ -277,7 +278,6 @@ Object.assign(actions, {
     const x = L.suppList(S).find(q => q.id === d.id); if (await ask(`${x.name} löschen?`, 'Auch die Häkchen früherer Tage werden gelöscht. Möchtest du es nur ausblenden, entferne stattdessen den Haken.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
     S.supps = L.suppList(S).filter(q => q.id !== d.id); S.taken = S.taken.filter(t => t.id !== d.id); save(); render(true);
   },
-  recFiber() { S.fiber = setFiber(null); save(); render(true); },
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },

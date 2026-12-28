@@ -77,8 +77,7 @@ const L = (() => {
   };
   // Summen über die Einträge: gesättigt, ungesättigt (übriges Fett), Fett ohne Angabe, Ballaststoffe und Zahl der Einträge ohne Ballaststoffangabe
   const extras = list => list.reduce((a, e) => { const x = fill(e); if (x.sat == null) a.rest += e.f; else { a.sat += x.sat; a.uns += Math.max(0, e.f - x.sat); } if (x.fib == null) a.miss += e.kcal > 0 ? 1 : 0; else a.fib += x.fib; return a; }, { sat: 0, uns: 0, rest: 0, fib: 0, miss: 0 });
-  // Richtwert der DGE: mindestens 30 g am Tag, entspricht 14,6 g je 1000 kcal
-  const fiberRec = K => Math.max(30, Math.round((K || 0) * 14.6 / 1000));
+  const FIBER = 30; // g am Tag, Richtwert der DGE für Erwachsene: mindestens 30 g
   const SUPPS = [['kreatin', 'Kreatin'], ['magnesium', 'Magnesium'], ['vitamin-d', 'Vitamin D']].map(([id, name]) => ({ id, name, on: true, own: false }));
   const suppList = s => s.supps || SUPPS;
   const total = list => Object.fromEntries(MACROS.map(k => [k, Math.round(list.reduce((a, x) => a + x[k], 0) * 10) / 10]));
@@ -132,7 +131,7 @@ const L = (() => {
     const t = s.targets.filter(x => x.d <= d).pop() || { d, kcal: s.profile.kcal || 0, p: s.profile.p, f: s.profile.f }, goal = t.kcal;
     const burned = s.burn.find(x => x.d === d)?.kcal || 0, list = s.log.filter(x => x.d === d), ate = total(list), eaten = ate.kcal, own = (s.fiber || []).filter(x => x.d <= d).pop()?.g ?? null;
     const body = [...s.body].sort((x, y) => x.d.localeCompare(y.d)), kg = (body.filter(x => x.d <= t.d).pop() || body[0])?.kg, st = goal ? startSplit(goal, kg) : null;
-    return { goal, burned, eaten, ate, more: extras(list), fiber: own ?? fiberRec(goal), macros: goal ? split(goal, t.p ?? st.p, t.f ?? st.f) : null, left: goal ? goal + burned - eaten : null, part: goal ? Math.min(1, eaten / (goal + burned)) : 0 };
+    return { goal, burned, eaten, ate, more: extras(list), fiber: own ?? FIBER, macros: goal ? split(goal, t.p ?? st.p, t.f ?? st.f) : null, left: goal ? goal + burned - eaten : null, part: goal ? Math.min(1, eaten / (goal + burned)) : 0 };
   };
   const setDay = (a, d, o) => [...a.filter(x => x.d !== d), { d, ...o }].sort((x, y) => x.d.localeCompare(y.d));
   // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
@@ -193,5 +192,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, suppList, fill, extras, fiberRec, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
 })();
