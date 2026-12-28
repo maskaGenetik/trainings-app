@@ -49,16 +49,10 @@ Object.assign(views, {
     return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
   },
   over() {
-    const p = S.profile, n = L.next(S.workouts, S.sessions), since = noon(L.shift(L.day(), -6)) - 432e5;
-    const week = S.sessions.filter(s => s.start >= since), sets = {};
-    week.forEach(s => s.items.forEach(i => { const g = exOf(i).group; sets[g] = (sets[g] || 0) + L.done(i).length; }));
-    const max = Math.max(1, ...Object.values(sets));
+    const p = S.profile;
     return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
       ${todayCard()}
-      <section class="card lead">${S.active ? `<h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button>`
-        : n ? `<h2>Als Nächstes: ${esc(n.name)}</h2><p>${n.items.length} Übungen, los geht es mit ${esc(exOf(n.items[0]).name)}</p><button class="main wide" data-a="start" data-id="${esc(n.id)}">Training starten</button><button class="wide" data-a="tab" data-id="train">Anderes Workout wählen</button>`
-        : '<h2>Leg dein erstes Workout an</h2><p>Stell dir Übungen zusammen oder lade eine Datei (Profil, dann Zahnrad).</p><button class="main wide" data-a="newW">Workout erstellen</button>'}</section>
-      <section class="card"><h2>Letzte 7 Tage</h2><p class="soft">${week.length} ${week.length === 1 ? 'Training' : 'Trainings'}${week.length ? ', Sätze pro Bereich' : ''}</p>${Object.entries(sets).sort((x, y) => y[1] - x[1]).map(([g, v]) => `<div class="line"><span>${esc(g)}</span><div class="track"><i data-w="${v / max * 100}"></i></div><b>${v}</b></div>`).join('')}</section>
+      ${S.active ? `<section class="card lead"><h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
       </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
   },
   food() {
@@ -194,16 +188,22 @@ function peekFine(e, c) {
   const p = h.at(e.clientX - c.getBoundingClientRect().left), z = h.spot(p); k.setAttribute('x1', h.x(p)); k.setAttribute('x2', h.x(p)); k.setAttribute('visibility', 'visible');
   out.innerHTML = `<b>${fmt(p.v)} kg</b><span class="soft">${dstr(p.t)}${z && z.aim !== 'none' ? ' · ' + z.name : ''}</span>`;
 }
-// Übersicht: was heute geschafft ist, darunter die Woche von Montag bis Sonntag
+// Übersicht: die Woche von Montag bis Sonntag, darunter was heute geschafft ist
 const MOVES = { train: ['Training', '<path d="M4.5 9v6M8 6.5v11M16 6.5v11M19.5 9v6M8 12h8"/>'], cardio: ['Cardio', '<path d="M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5H21"/>'], rest: ['Ruhetag', '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>'] };
 const moveIcon = k => `<span class="mv ${k}" aria-hidden="true">${MOVES[k] ? ICON(MOVES[k][1]) : ''}</span>`;
+const GOALS = { food: '<path d="M12 3.5c3.4 0 6 5 6 9.3a6 6 0 0 1-12 0c0-4.3 2.6-9.3 6-9.3z"/>', pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>' };
+// Kreis: part von 0 bis 1; ganz gefüllt nur, wenn das Ziel erreicht ist
+function pie(a, name, icon, part, note) {
+  const ok = part >= 1, w = ok ? 100 : Math.min(96, Math.round(part * 100));
+  return `<button class="pie${ok ? ' ok' : ''}" data-a="${a}" aria-label="${name}: ${ok ? 'erreicht' : note || (w ? 'teilweise erreicht' : 'offen')}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="bg" cx="24" cy="24" r="20.5"/>${w ? `<circle class="fg" cx="24" cy="24" r="20.5" pathLength="100" stroke-dasharray="${w} 100" transform="rotate(-90 24 24)"/>` : ''}<g class="ic" transform="translate(12 12)">${icon}</g></svg><b>${name}</b>${note ? `<span class="soft">${note}</span>` : ''}</button>`;
+}
 function todayCard() {
-  const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = k.macros?.p, w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
-  const row = (a, name, ok, info) => `<button class="goalr${ok ? ' ok' : ''}" data-a="${a}" aria-label="${name}: ${info}, ${ok ? 'erreicht' : 'offen'}">${TICK}<b>${name}</b><span class="soft">${info}</span></button>`;
-  return `<section class="card" id="today"><h2>Heute</h2>${row('cardio', 'Bewegung', m.ok, m.trained ? 'Training' + (m.min ? ` + ${int(m.min)} min Cardio` : '') : m.min ? `${int(m.min)} von ${L.MOVE} min` : `Training oder ${L.MOVE} min Cardio`)}${row('toEat', 'Protein', goal > 0 && Math.round(k.ate.p) >= Math.round(goal), goal > 0 ? `${int(k.ate.p)} von ${int(goal)} g` : `${int(k.ate.p)} g, noch kein Ziel`)}${l.length ? row('toSupps', 'Supplements', took === l.length, `${took} von ${l.length}`) : ''}
-      <div class="wkh"><h2>Diese Woche</h2><span class="soft">${[`${tr} ${tr === 1 ? 'Training' : 'Trainings'}`, min ? `${int(min)} min Cardio` : ''].filter(Boolean).join(' · ')}</span></div>
+  const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
+  return `<section class="card" id="today"><div class="wkh"><h2>Diese Woche</h2><span class="soft">${[`${tr} ${tr === 1 ? 'Training' : 'Trainings'}`, min ? `${int(min)} min Cardio` : ''].filter(Boolean).join(' · ')}</span></div>
       <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.min && 'cardio', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
-      <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p><button class="quiet mid hot" data-a="cardio">Cardio eintragen</button></section>`;
+      <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p>
+      <div class="wka"><button class="quiet hot" data-a="cardio">Cardio eintragen</button>${m.trained || m.min ? '' : `<button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button>`}</div>
+      <h2 class="tdh">Heute</h2><div class="pies">${pie('cardio', 'Bewegung', MOVES[m.trained || !m.ok ? 'train' : m.min ? 'cardio' : 'rest'][1], m.ok ? 1 : 0)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}</div></section>`;
 }
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
@@ -342,6 +342,7 @@ Object.assign(actions, {
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
   toEat: () => go({ tab: 'food' }),
   toSupps() { go({ tab: 'food' }); $('.stiles')?.scrollIntoView({ block: 'center' }); $('.stiles button')?.focus({ preventScroll: true }); },
+  restDay() { const d = L.day(), on = S.rest.some(x => x.d === d); S.rest = on ? S.rest.filter(x => x.d !== d) : L.setDay(S.rest, d, {}); save(); render(true); toast(on ? 'Ruhetag entfernt' : 'Ruhetag eingetragen'); $('[data-a=restDay]')?.focus({ preventScroll: true }); },
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
   async cardio() {
     const today = L.day(), at = d => S.cardio.find(x => x.d === d)?.min; let day = today;
@@ -349,7 +350,7 @@ Object.assign(actions, {
       const min = num($('#cm').value), noMin = !min || min > 1000 || min % 1 > 0, noDay = !$('#cd').value || $('#cd').value > today;
       $('#cm').setAttribute('aria-invalid', noMin); $('#cd').setAttribute('aria-invalid', !noMin && noDay);
       if (noMin || noDay) { $('#ce').textContent = noMin ? 'Bitte gib ganze Minuten von 1 bis 1000 ein.' : 'Bitte prüfe das Datum.'; $(noMin ? '#cm' : '#cd').focus(); return false; }
-      S.cardio = L.setDay(S.cardio, day, { min }); return true;
+      S.cardio = L.setDay(S.cardio, day, { min }); S.rest = S.rest.filter(x => x.d !== day); return true;
     });
     $('#cd').oninput = e => { day = e.target.value; $('#cm').value = at(day) ?? ''; $('#cw').hidden = !at(day); };
     $('#cm').focus(); const out = await p;
