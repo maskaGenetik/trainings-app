@@ -159,6 +159,12 @@ const L = (() => {
     const h = x.end ? (x.end - x.start) / 36e5 : 0, kcal = kg && h > 0 && h < 4 ? Math.round(MET * kg * h) : 0;
     return { sets: x.items.reduce((a, i) => a + done(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(done).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
   };
+  // Rekorde eines Trainings: Zahl der Übungen, deren bester Satz alle früheren übertrifft (mit Gewicht: geschätztes Maximum nach Epley, sonst Wiederholungen; auf Zeit: Gewicht, dann Sekunden). Beim ersten Mal zählt nichts.
+  const records = (sessions, x, timed = () => false) => [...new Set(x.items.map(i => i.ex))].filter(ex => {
+    const score = i => q => timed(i) ? q.w * 1e4 + q.r : e1rm(q.w, q.r) ?? q.r / 1e6;
+    const best = l => Math.max(0, ...l.flatMap(s => s.items).filter(i => i.ex === ex).flatMap(i => done(i).map(score(i)))), old = best(sessions.filter(s => s.id !== x.id && s.start < x.start));
+    return old > 0 && best([x]) > old + 1e-9;
+  }).length;
   // Bewegung eines Tages: beendete Trainings, Minuten Cardio oder ein eingetragener Ruhetag (zählt nur ohne Training und Cardio).
   const moved = (s, d) => { const count = s.sessions.filter(x => day(x.start) === d).length, trained = count > 0, min = s.cardio.find(x => x.d === d)?.min || 0, rest = !trained && !min && s.rest.some(x => x.d === d); return { d, count, trained, min, rest, ok: trained || min > 0 || rest }; };
   // Montag bis Sonntag der Woche von d. Vergangene Tage ohne Eintrag gelten ab dem ersten Tag mit Daten als Ruhetag.
@@ -191,7 +197,7 @@ const L = (() => {
     const via = o => VIA.includes(o.via) && typeof o.cnt === 'number' && Number.isFinite(o.cnt) && o.cnt > 0 ? { via: o.via, cnt: o.cnt } : {}; // Angabe wie eingetippt, etwa 2 Portionen
     const ext = o => Object.fromEntries(EXTRA.map(k => [k, opt(o[k], 'Nährwerte')]));
     const session = s => ({
-      id: str(s.id, 'Training'), wid: str(s.wid, 'Training'), name: str(s.name, 'Training'), start: n(s.start, 'Zeit'), end: opt(s.end, 'Zeit'),
+      id: str(s.id, 'Training'), wid: str(s.wid, 'Training'), name: str(s.name, 'Training'), start: n(s.start, 'Zeit'), end: opt(s.end, 'Zeit'), place: typeof s.place === 'string' ? s.place.trim().slice(0, 60) : '',
       items: arr(s.items, 'Training').map(i => ({
         ex: str(i.ex, 'Übung'), name: str(i.name, 'Übung'), sets_: int(i.plan?.sets, 'Plan'), lo: int(i.plan?.lo, 'Plan'), hi: int(i.plan?.hi, 'Plan'), weight: opt(i.plan?.weight, 'Plan'),
         sets: arr(i.sets, 'Sätze').map(t => ({ w: opt(t.w, 'Gewicht'), r: opt(t.r, 'Wiederholungen'), done: t.done === true && t.w != null && t.r != null }))
@@ -226,5 +232,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, moved, week, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, moved, week, spans, trend, empty, clean, merge };
 })();

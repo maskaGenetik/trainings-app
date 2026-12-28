@@ -8,6 +8,8 @@ Trainings- und Ernährungstagebuch für das Handy mit vier Bereichen: Übersicht
 
 **Produktdaten:** Der Ordner `db` enthält deutsche Produkte aus [Open Food Facts](https://de.openfoodfacts.org) (Stand siehe `db/stand.json`), ausgewählt, geprüft und gerundet. Diese Daten stehen unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Die App lädt sie nur von ihrer eigenen Adresse; Suchbegriffe bleiben auf dem Gerät.
 
+**Übungsbilder:** `uebungen.webp` beruht auf Zeichnungen von [Everkinetic](https://github.com/everkinetic/data), Lizenz [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de), zugeschnitten, verkleinert, Linien verstärkt und zu einer Datei zusammengesetzt. Die Datei steht unter derselben Lizenz.
+
 **Tests:** `python3 -m http.server` im Ordner starten und `http://localhost:8000/tests/test.html` (Funktionen) und `layout.html` (Bildschirmgrößen) öffnen. Achtung: Die Tests leeren den Speicher der App unter dieser Adresse.
 
 **Bestehende Daten:** Jede neue Version muss alle früheren Speicherstände vollständig lesen. Dafür steht je Version ein Beispiel in `tests/staende.js`. Ändert sich das Speicherformat, kommt dort ein neuer Stand dazu; alte Stände werden nie geändert.

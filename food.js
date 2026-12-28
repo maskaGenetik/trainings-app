@@ -41,7 +41,7 @@ function foodHits() {
     + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`) + quick;
 }
 // Lange Listen: genau fünf Einträge sichtbar, der Rest durch Wischen in der Liste
-function fitLast() { document.querySelectorAll('.last,.many').forEach(l => { const b = l.children; if (b.length > 5) l.style.maxHeight = b[5].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }); }
+function fitLast() { document.querySelectorAll('.last,.many').forEach(l => { const b = l.children, n = +l.dataset.n || 5; if (b.length > n) l.style.maxHeight = b[n].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }); }
 const showHits = () => { const h = $('#fhits'); if (h) h.innerHTML = foodHits(); };
 let findT = 0, findN = 0;
 function findFood(ms) {

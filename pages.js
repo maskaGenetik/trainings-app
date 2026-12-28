@@ -43,7 +43,7 @@ Object.assign(views, {
       <section class="card"><h2 id="dh">Design</h2><div class="pick stack" role="radiogroup" aria-labelledby="dh">${[['auto', 'Automatisch (wie iPhone)'], ['light', 'Helles Design'], ['dark', 'Dunkles Design']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
       <p class="soft">Automatisch wechselt mit der Einstellung deines Handys zwischen Hell und Dunkel.</p></section>
       <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
-      <button class="wide" data-a="toProf">Zurück</button><p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Ballaststoffe, Zucker und gesättigte Fettsäuren der Grundnahrungsmittel: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst.</p></div>`;
+      <button class="wide" data-a="toProf">Zurück</button><p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Ballaststoffe, Zucker und gesättigte Fettsäuren der Grundnahrungsmittel: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Übungsbilder: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, zugeschnitten, verkleinert und Linien verstärkt.</p></div>`;
   },
   profEdit() {
     return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
@@ -53,7 +53,8 @@ Object.assign(views, {
     return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
       ${todayCard()}
       ${S.active ? `<section class="card lead"><h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
-      </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
+      ${feed()}
+      </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg im Profil wieder ein Backup an.</p>' : ''}`;
   },
   food() {
     const d = V.d ||= L.day(), log = dayLog(d);
@@ -96,6 +97,7 @@ Object.assign(views, {
   prof() {
     const p = S.profile;
     return `<div class="row top"><h1>Profil</h1><button class="icon gear" data-a="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 4.9L10.3 2.1L13.7 2.1L13.9 4.9L15.7 5.7L17.8 3.9L20.1 6.2L18.3 8.4L19.1 10.1L21.9 10.3L21.9 13.7L19.1 13.9L18.3 15.6L20.1 17.8L17.8 20.1L15.7 18.3L13.9 19.1L13.7 21.9L10.3 21.9L10.1 19.1L8.4 18.3L6.2 20.1L3.9 17.8L5.7 15.6L4.9 13.9L2.1 13.7L2.1 10.3L4.9 10.1L5.7 8.3L3.9 6.2L6.2 3.9L8.3 5.7z"/><circle cx="12" cy="12" r="3"/></svg></button></div>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
+      ${!broken && backupDue() ? `<section class="card" id="due"><h2>Backup fällig</h2><p class="soft">${S.backup ? 'Letztes Backup ' + ago(S.backup) : 'Noch kein Backup'}</p><button class="wide main" data-a="export">Jetzt sichern</button></section>` : ''}
       ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre · ${fmt(p.height)}&nbsp;cm</p>${lastKg() ? `<p>Aktuelles Gewicht: <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button></p>` : ''}</div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}
       <div class="foot"><button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}</p></div>`;
   }
@@ -202,6 +204,19 @@ function doneToday(d) {
   const kg = ([...S.body].sort((a, b) => a.d.localeCompare(b.d)).filter(x => x.d <= d).pop() || lastKg())?.kg, big = n => n.toLocaleString('de-DE');
   return S.sessions.filter(x => L.day(x.start) === d).sort((a, b) => a.start - b.start).map(x => { const q = L.summary(x, kg, i => exOf(i).unit === 'Sek.');
     return `<div class="tdw"><h3>${esc(x.name)}</h3><div class="figs">${[[big(q.sets), q.sets === 1 ? 'Satz' : 'Sätze'], [big(q.volume) + ' kg', 'Volumen'], ...(q.kcal ? [['ca. ' + big(q.kcal), 'kcal']] : [])].map(([v, t]) => `<div class="soft"><b>${v}</b>${t}</div>`).join('')}</div></div>`; }).join('');
+}
+// Bilder der Übungen: Reihenfolge wie in uebungen.webp, 8 je Zeile; ohne passendes Bild ein Hantelsymbol
+const PICS = 'bankdruecken schraegbankdruecken kurzhantel-bankdruecken brustpresse-maschine butterfly-maschine fliegende-am-kabel dips liegestuetze langhantelrudern langhantelrudern-untergriff t-bar-rudern rudern-am-kabel latzug klimmzuege kreuzheben rueckenstrecker schulterdruecken-maschine schulterdruecken-langhantel schulterdruecken-kurzhantel seitheben bizepscurls-langhantel bizepscurls-kurzhantel hammercurls trizepsdruecken-am-kabel trizepsdruecken-ueber-kopf kniebeuge frontkniebeuge beinpresse rdl-langhantel hip-thrust-langhantel bulgarian-split-squats ausfallschritte leg-extensions leg-curls abduktion-zurueckgelehnt adduktion wadenheben crunches-am-kabel'.split(' ');
+const exPic = id => { const n = PICS.indexOf(id); return n < 0 ? `<span class="expic none" aria-hidden="true">${ICON(MOVES.train[1])}</span>` : `<svg class="expic" viewBox="${n % 8 * 144} ${Math.floor(n / 8) * 144} 144 144" aria-hidden="true"><image href="uebungen.webp" width="1152" height="720"/></svg>`; };
+const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24); return m < 1 ? 'gerade eben' : h < 1 ? `vor ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : d < 1 ? `vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}` : `vor ${d} ${d === 1 ? 'Tag' : 'Tagen'}`; };
+const placeBtn = x => `<button class="quiet place${x.place ? '' : ' hot'}" data-a="place" data-id="${esc(x.id)}"${x.place ? ` aria-label="Ort: ${esc(x.place)}, ändern"` : ''}>${x.place ? esc(x.place) : 'Ort eintragen'}</button>`;
+// Feed: das letzte abgeschlossene Workout
+function feed() {
+  const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
+  const timed = i => exOf(i).unit === 'Sek.', q = L.summary(x, null, timed), rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0, many = x.items.length > 3;
+  return `<section class="card" id="feed"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
+      <h3>${esc(x.name)}</h3><div class="figs">${[[min ? min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–', 'Zeit'], [q.volume.toLocaleString('de-DE') + ' kg', 'Volumen'], [rec, rec === 1 ? 'Rekord' : 'Rekorde']].map(([v, t]) => `<div class="soft"><b>${v}</b>${t}</div>`).join('')}</div>
+      <ul class="fx${many ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.done(i).length; return `<li>${exPic(i.ex)}<span>${n} ${n === 1 ? 'Satz' : 'Sätze'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
 }
 function todayCard() {
   const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
@@ -350,6 +365,13 @@ Object.assign(actions, {
   toSupps() { go({ tab: 'food' }); $('.stiles')?.scrollIntoView({ block: 'center' }); $('.stiles button')?.focus({ preventScroll: true }); },
   restDay() { const d = L.day(), on = S.rest.some(x => x.d === d); S.rest = on ? S.rest.filter(x => x.d !== d) : L.setDay(S.rest, d, {}); save(); render(true); toast(on ? 'Ruhetag entfernt' : 'Ruhetag eingetragen'); $('[data-a=restDay]')?.focus({ preventScroll: true }); },
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
+  async place(d) {
+    const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
+    const known = [...new Set([...[...S.sessions].sort((a, b) => b.start - a.start).map(s => s.place).filter(Boolean), 'McFIT', 'John Reed'])].slice(0, 6);
+    const p = await sheet(`<h2>Ort</h2>${known.map((n, i) => `<button value="o${i}" aria-pressed="${n === x.place}">${esc(n)}</button>`).join('')}<label>Anderer Ort<input id="op" maxlength="60" autocomplete="off" value="${known.includes(x.place) ? '' : esc(x.place || '')}"></label><button class="main" value="ja">Speichern</button>${x.place ? '<button class="text" value="weg">Ort entfernen</button>' : ''}<button value="">Abbrechen</button>`, () => { const v = $('#op').value.trim(); if (!v) { $('#op').setAttribute('aria-invalid', 'true'); $('#op').focus(); return false; } x.place = v; return true; });
+    if (!p) return; if (p === 'weg') x.place = ''; else if (p !== 'ja') x.place = known[+p.slice(1)];
+    save(); render(true); refocus('place', x.id);
+  },
   async cardio() {
     const today = L.day(), at = d => S.cardio.find(x => x.d === d)?.min; let day = today;
     const p = sheet(`<h2>Cardio</h2><label>Minuten an diesem Tag<input id="cm" inputmode="numeric" autocomplete="off" value="${at(today) ?? ''}" aria-describedby="ce"></label><label>Datum<input id="cd" type="date" value="${today}" max="${today}"></label><p class="err" id="ce" role="status"></p><button class="main" value="ja">Speichern</button><button class="text" id="cw" value="weg" ${at(today) ? '' : 'hidden'}>Löschen</button><button value="">Abbrechen</button>`, () => {
