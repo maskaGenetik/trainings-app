@@ -264,6 +264,8 @@ function sheet(html, check) {
     d.showModal();
   });
 }
+// Alle selbst eingetragenen Orte, zuletzt benutzte zuerst
+const places = () => [...new Set([S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(Boolean))];
 const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
 const field = id => num($('#' + id).value.trim() || '0');
 
@@ -392,8 +394,7 @@ Object.assign(actions, {
   unlook: () => go({ tab: 'over' }),
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
-    // Auswahl: alle selbst eingetragenen Orte, zuletzt benutzte zuerst
-    const known = [...new Set([S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(Boolean))];
+    const known = places();
     const p = await sheet(`<h2>Ort</h2>${known.map((n, i) => `<button value="o${i}" aria-pressed="${n === x.place}">${esc(n)}</button>`).join('')}<label>${known.length ? 'Anderer Ort' : 'Name'}<input id="op" maxlength="60" autocomplete="off" value="${known.includes(x.place) ? '' : esc(x.place || '')}"></label><button class="main" value="ja">Speichern</button>${x.place ? '<button class="text" value="weg">Ort entfernen</button>' : ''}<button value="">Abbrechen</button>`, () => { const v = $('#op').value.trim(); if (!v) { $('#op').setAttribute('aria-invalid', 'true'); $('#op').focus(); return false; } x.place = v; return true; });
     if (!p) return; if (p === 'weg') x.place = ''; else if (p !== 'ja') x.place = known[+p.slice(1)];
     save(); render(true); refocus('place', x.id);

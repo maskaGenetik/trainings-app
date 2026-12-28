@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.31.0';
+const KEY = 'trainings-app:v1', VERSION = '2.32.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -76,11 +76,19 @@ const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5
 const backupDue = () => (S.sessions.length || S.log.length || S.skin.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
 
 const FREE = 'Freies Workout', isFree = s => s.wid.startsWith('frei-');
+// Name, falls das Feld leer bleibt
+const baseName = s => isFree(s) ? FREE : S.workouts.find(w => w.id === s.wid)?.name || 'Training';
+const nameField = (s, id, f = '') => `<label>Name<input id="${id}" ${f} maxlength="60" autocomplete="off" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></label>`;
+// Laufendes Training: Zeit und Volumen der abgehakten Sätze
+const runTime = ms => { const s = Math.max(0, Math.floor(ms / 1e3)); return `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min ${s % 60} s`; };
+const runVol = s => L.summary(s, null, i => exOf(i).unit === 'Sek.').volume.toLocaleString('de-DE') + ' kg';
+const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textContent = runTime(Date.now() - S.active.start); $('#lv').textContent = runVol(S.active); };
+setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
 const views = {
   train() {
     const w = S.workouts.map(o => {
       const l = S.sessions.filter(s => s.wid === o.id).sort((a, b) => b.start - a.start)[0];
-      return `<section class="card rcard" data-a="start" data-id="${esc(o.id)}"><div class="row top"><h2><button aria-label="${esc(o.name)} starten">${esc(o.name)}</button></h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON(PEN)}</button></div><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p><p class="soft">${o.items.map(i => esc(exOf(i).name)).join(', ')}</p></section>`;
+      return `<section class="card rcard" data-a="start" data-id="${esc(o.id)}"><div class="row top"><h2><button aria-label="${esc(o.name)} starten">${esc(o.name)}</button></h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON(PEN)}</button></div><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p>${o.items.length ? `<ul class="soft">${o.items.map(i => `<li>${esc(exOf(i).name)}</li>`).join('')}</ul>` : ''}</section>`;
     }).join('');
     const u = drafts.workout();
     return `<h1>Training</h1>
@@ -116,7 +124,7 @@ const views = {
   session() {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
     if (!s) { V = { tab: 'train' }; return views.train(); }
-    return `<h1 id="sh">${esc(s.name)}</h1>${placeBtn(s)}${isFree(s) ? `<label>Name<input id="sname" data-f="sname" maxlength="60" autocomplete="off" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${FREE}"></label><br>` : ''}
+    return `${live ? `<div class="live"><div class="soft">Zeit<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div></div>` : ''}<h1 id="sh">${esc(s.name)}</h1>${live ? '' : `${placeBtn(s)}${nameField(s, 'sname', 'data-f="sname"')}<br>`}
       ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
       ${s.items.map((it, i) => {
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p);
@@ -130,7 +138,7 @@ const views = {
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div>`).join('')}
           <div class="row"><button class="text" data-a="addSet" data-i="${i}">Satz hinzufügen</button>${it.sets.length > 1 ? `<button class="text" data-a="rmSet" data-i="${i}">Letzten Satz entfernen</button>` : ''}</div></section>`;
       }).join('')}
-      ${live ? (s.items.length ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button>' : '<button class="wide main" data-a="pickLive">Übung hinzufügen</button>') + '<button class="text" data-a="discard">Training verwerfen</button>'
+      ${live ? (s.items.length ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button>' : '<button class="wide main" data-a="pickLive">Übung hinzufügen</button>') + '<div class="foot"><button class="text" data-a="discard">Training verwerfen</button></div>'
       : `<button class="wide main" data-a="look" data-id="${esc(s.id)}">Fertig</button><button class="text" data-a="delS">Training löschen</button>`}`;
   }
 };
@@ -235,15 +243,17 @@ const actions = {
       if (w == null || !r || !Number.isInteger(r)) return toast('Bitte prüfe Gewicht und Wiederholungen.');
       Object.assign(t, { w, r, done: true }); W.value = fmt(w); R.value = fmt(r); W.removeAttribute('aria-invalid'); R.removeAttribute('aria-invalid');
     }
-    save(); const row = $(`[data-s="${d.i}-${d.j}"]`); row.classList.toggle('done', t.done); row.querySelector('.tick').setAttribute('aria-pressed', t.done);
+    save(); const row = $(`[data-s="${d.i}-${d.j}"]`); row.classList.toggle('done', t.done); row.querySelector('.tick').setAttribute('aria-pressed', t.done); showLive();
   },
   addSet(d) { const a = cur().items[d.i].sets; a.push({ w: a[a.length - 1]?.w ?? null, r: null, done: false }); save(); render(true); },
   rmSet(d) { cur().items[d.i].sets.pop(); save(); render(true); },
   async finish() {
     const s = S.active, n = s.items.reduce((a, i) => a + L.done(i).length, 0), open = s.items.reduce((a, i) => a + i.sets.length, 0) - n;
     if (!n) return toast('Hake zuerst mindestens einen Satz ab.');
-    if (open && await ask('Training beenden?', `${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.`, [['ja', 'Beenden', 'main']]) !== 'ja') return;
-    s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = Date.now(); S.sessions.push(s); S.active = null; save(); toast(`Training gespeichert: ${n} Sätze`); go({ tab: 'over', view: 'look', id: s.id });
+    const end = Date.now(), known = places();
+    if (await sheet(`<h2 tabindex="-1" autofocus>Training speichern</h2>${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}${nameField(s, 'fn')}<label>Ort<input id="op" data-f="op" maxlength="60" autocomplete="off" value="${esc(s.place || '')}"></label>${known.length ? `<div class="pick orte" role="radiogroup" aria-label="Bisherige Orte">${known.map(o => `<label><input type="radio" name="fp" data-f="pickOrt" value="${esc(o)}" ${o === s.place ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>` : ''}<button class="main" value="ja">Speichern</button><button value="">Weiter trainieren</button>`,
+      () => { s.name = $('#fn').value.trim() || baseName(s); s.place = $('#op').value.trim(); return true; }) !== 'ja') return;
+    s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = end; S.sessions.push(s); S.active = null; save(); toast(`Training gespeichert: ${n} Sätze`); go({ tab: 'over', view: 'look', id: s.id });
   },
   async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
   past: d => go({ tab: 'train', view: 'session', past: d.id }),
@@ -265,7 +275,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset, bad = b => b ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
   setTimeout(keep);
-  if (d.f === 'sname') { const s = cur(); s.name = el.value.trim() || FREE; $('#sh').textContent = s.name; save(); }
+  if (d.f === 'sname') { const s = cur(); s.name = el.value.trim() || baseName(s); $('#sh').textContent = s.name; save(); }
+  if (d.f === 'pickOrt') $('#op').value = el.value;
+  if (d.f === 'op') document.querySelectorAll('[data-f=pickOrt]').forEach(r => { r.checked = r.value === el.value.trim(); });
   if (d.f === 'wname') V.w.name = el.value;
   if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); }
   if (d.f === 'plan') { const v = num(el.value), empty = d.n === 'weight' && !el.value.trim(), ok = empty || (d.n === 'weight' ? v != null : Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600)); bad(!ok); if (ok) V.w.items[d.k][d.n] = empty ? null : v; }
