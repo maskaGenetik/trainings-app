@@ -60,11 +60,10 @@ Object.assign(views, {
     return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
       ${aimPick(d)}
       ${kcalCard(d, log)}
-      ${suppCard(d)}
       <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
         const head = `<b>${m}</b><span class="soft">${int(t.kcal)} kcal</span>`;
         return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-        ${on ? `<div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${weightCard()}`;
+        ${on ? `<div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${suppCard(d)}${weightCard()}`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
@@ -81,7 +80,7 @@ Object.assign(views, {
         ${[...l].reverse().map(x => { const pr = b[b.indexOf(x) - 1]; return `<button class="went" data-a="weigh" data-id="${x.d}"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="soft">${pr ? signed(Math.round((x.kg - pr.kg) * 100) / 100) : ''}</span><b>${fmt(x.kg)} kg</b></button>`; }).join('')}</details>`; }).join('') || '<p class="soft">Noch keine Einträge</p>'}<button class="wide" data-a="toWeight">Zurück</button></div>`;
   },
   supps() {
-    return `<div class="narrow"><h1>Supplements anpassen</h1><section class="card supps">${L.suppList(S).map(x => `<div class="row mid">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<button class="quiet" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten">Bearbeiten</button></div>`).join('')}</section>
+    return `<div class="narrow"><h1>Supplements anpassen</h1><section class="card supps">${L.suppList(S).map(x => `<div class="swipe" data-id="${esc(x.id)}"><span class="del" aria-hidden="true">Löschen</span><div class="row mid front">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<button class="quiet" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten">Bearbeiten</button></div></div>`).join('') || '<p class="soft">Noch keine Supplements</p>'}</section>
       <button class="wide" data-a="suppEdit">Eigenes Supplement hinzufügen</button><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
   foodPick() {
@@ -203,7 +202,7 @@ function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
   const spans = inR.length ? L.spans(S.phases, from, today) : [], all = inR.length > 1 ? inR[inR.length - 1].kg - inR[0].kg : null;
   V.chart = inR.length ? { fine: true, pts: inR.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht', from: noon(from), to: noon(today), spans: spans.some(s => s.aim !== 'none') ? spans.map(s => ({ aim: s.aim, name: AIM[s.aim], t0: noon(s.from), t1: noon(s.end) })) : null } : null;
-  return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2><button class="quiet mid" data-a="weigh">Neues Gewicht eintragen</button>
+  return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2><button class="quiet mid hot" data-a="weigh">Neues Gewicht eintragen</button>
         ${b.length ? `${inR.length ? `<p class="wnow" id="read"><b>${fmt(inR[inR.length - 1].kg)} kg</b><span class="soft">${all == null ? 'Ein Eintrag' : `${signed(all)} kg`} · ${RANGES[range][0]}</span></p><svg class="chart fine" id="chart" role="img"></svg>` : `<p>Kein Eintrag im Zeitraum „${RANGES[range][0]}“. Wähle einen längeren.</p>`}<button class="quiet" data-a="range">Zeitraum ändern</button>
         ${V.chart?.spans ? `<div class="phases">${[...spans].reverse().map(s => { const t = L.trend(inR, s), last = L.shift(s.end, -1); return `<div class="phase"><span class="key ${s.aim}"></span><span><b>${AIM[s.aim]}</b><br><span class="soft">${dstr(noon(s.from), SHORT)} bis ${last === today ? 'heute' : dstr(noon(last), SHORT)}</span></span><span>${t ? `<b>${signed(t.diff)} kg</b>${t.week == null ? '' : `<br><span class="soft">${signed(t.week)} kg pro Woche</span>`}` : '<span class="soft">Noch zu wenig Einträge</span>'}</span></div>`; }).join('')}</div>` : ''}` : '<p class="soft">Nach deinem ersten Eintrag erscheint hier der Verlauf.</p>'}
         ${b.length ? '<button class="quiet mid" data-a="weights">Einträge ansehen und bearbeiten</button>' : ''}</section>`;
@@ -317,9 +316,9 @@ Object.assign(actions, {
     const out = await sheet(`<h2>${neu ? 'Eigenes Supplement' : esc(x.name)}</h2><label>Name<input id="sn" maxlength="60" autocomplete="off" value="${esc(x.name)}"></label>
       <div class="grid two"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
       <label>Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.week ? 'selected' : ''}>Einmal pro Woche</option></select></label><p class="err" id="se" role="status"></p>
-      <button class="main" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>${x.own && !neu ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
-      const name = $('#sn').value.trim(), t = $('#sd').value.trim(), dose = t ? num(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, '') : t) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
-      const e = !name ? 'Gib einen Namen ein.' : twin ? 'Dieses Supplement gibt es schon.' : t && (!dose || dose > 1e6) ? 'Bitte prüfe die Dosierung.' : '';
+      <button class="main" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>${!neu ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
+      const name = $('#sn').value.trim(), t = $('#sd').value.trim(), dose = t ? L.dose(t, $('#su').value) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
+      const e = !name ? 'Gib einen Namen ein.' : twin ? 'Dieses Supplement gibt es schon.' : t && !dose ? 'Bitte prüfe die Dosierung.' : '';
       if (e) { $('#se').textContent = e; $(!name || twin ? '#sn' : '#sd').focus(); return false; }
       const n = { ...x, name, dose, unit: $('#su').value, week: $('#sw').value === 'w' }; S.supps = neu ? [...l.map(q => ({ ...q })), n] : l.map(q => q.id === x.id ? n : { ...q }); return true;
     });
@@ -388,6 +387,21 @@ document.addEventListener('input', e => {
 });
 // Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
+// Nach links wischen löscht ein Supplement (mit Rückfrage). Ein kurzer oder senkrechter Wisch ändert nichts.
+let sw = null, swiped = false;
+document.addEventListener('pointerdown', e => { const el = e.target.closest?.('.swipe'); sw = el && e.isPrimary !== false ? { el, f: el.querySelector('.front'), x: e.clientX, y: e.clientY, dx: 0, on: false } : null; });
+document.addEventListener('pointermove', e => {
+  if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (dx > -10) return; sw.on = true; sw.el.classList.add('on'); try { sw.f.setPointerCapture(e.pointerId); } catch {} }
+  sw.dx = Math.min(0, dx); sw.f.style.transform = `translateX(${sw.dx}px)`;
+});
+const swipeEnd = async e => {
+  const s = sw; sw = null; if (!s?.on) return; swiped = true; setTimeout(() => { swiped = false; }, 50);
+  if (e.type === 'pointerup' && s.dx < -Math.min(110, s.el.clientWidth * .35)) await actions.rmSupp({ id: s.el.dataset.id });
+  s.f.style.transform = ''; s.el.classList.remove('on');
+};
+document.addEventListener('pointerup', swipeEnd); document.addEventListener('pointercancel', swipeEnd);
+document.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('focusin', e => { if (e.target.dataset.f === 'macro') { macroBase = L.kcalDay(S, V.d).macros; e.target.select(); } });
 document.addEventListener('focusout', e => { if (e.target.dataset.f === 'fiber' && e.target.isConnected) { e.target.value = int(L.kcalDay(S, V.d).fiber); e.target.removeAttribute('aria-invalid'); $('#fe').textContent = ''; } if (e.target.dataset.f === 'macro' && e.target.isConnected) { const k = L.kcalDay(S, V.d); macroBase = null; $('#em').textContent = ''; showSplit(k.macros, k.goal); } });
 new MutationObserver(() => { if ($('#wp')) { const k = L.kcalDay(S, V.d); macroBase = null; showSplit(k.macros, k.goal); } }).observe($('#v'), { childList: true });

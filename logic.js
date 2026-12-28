@@ -78,6 +78,11 @@ const L = (() => {
   // Summen über die Einträge: gesättigt, ungesättigt (übriges Fett), Fett ohne Angabe, Ballaststoffe und Zahl der Einträge ohne Ballaststoffangabe
   const extras = list => list.reduce((a, e) => { const x = fill(e); if (x.sat == null) a.rest += e.f; else { a.sat += x.sat; a.uns += Math.max(0, e.f - x.sat); } if (x.fib == null) a.miss += e.kcal > 0 ? 1 : 0; else a.fib += x.fib; return a; }, { sat: 0, uns: 0, rest: 0, fib: 0, miss: 0 });
   const FIBER = 30; // g am Tag, Richtwert der DGE für Erwachsene: mindestens 30 g
+  // Dosis aus Eingabe, bis 1.000.000. Dreiergruppen nach einem Punkt sind Tausender, bei I.E. auch nach einem Komma (iPhone-Tastatur); null bei ungültiger Eingabe.
+  const dose = (v, unit) => {
+    let s = String(v ?? '').replace(/\s/g, ''); if ((unit === 'I.E.' ? /^\d{1,3}([.,]\d{3})+$/ : /^\d{1,3}(\.\d{3})+(,\d{1,3})?$/).test(s)) s = s.replace(unit === 'I.E.' ? /[.,]/g : /\./g, '');
+    const n = /^\d{1,7}([.,]\d{1,3})?$/.test(s) ? Number(s.replace(',', '.')) : 0; return n > 0 && n <= 1e6 ? n : null;
+  };
   const DOSES = ['g', 'mg', 'µg', 'I.E.'];
   const SUPPS = [['kreatin', 'Kreatin', 'g'], ['magnesium', 'Magnesium', 'mg'], ['vitamin-d', 'Vitamin D', 'I.E.']].map(([id, name, unit]) => ({ id, name, on: true, own: false, dose: null, unit, week: false }));
   // Wöchentliche Supplements gelten von Montag bis Sonntag als genommen, sobald sie an einem Tag abgehakt sind.
@@ -198,5 +203,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
 })();
