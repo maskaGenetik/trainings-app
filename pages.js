@@ -226,7 +226,7 @@ views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
   return `<h1>${esc(x.name)}</h1><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="card">${trainFigs(x)}</section>
       ${x.items.map(i => { const e = exOf(i); return `<section class="card"><div class="lookh">${exPic(i.ex)}<h2>${esc(e.name)}</h2></div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td>${n + 1}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
-      <button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
+      ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
 };
 function todayCard() {
   const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
@@ -378,6 +378,16 @@ Object.assign(actions, {
   // Die Lizenzen der Daten und Bilder verlangen, dass Quelle und Lizenz in der App auffindbar bleiben.
   sources: () => sheet(`<h2>Quellen</h2><p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Ballaststoffe, Zucker und gesättigte Fettsäuren der Grundnahrungsmittel: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Übungsbilder: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, zugeschnitten, verkleinert und Linien verstärkt.</p><button value="" autofocus>Schließen</button>`, () => true),
   look: d => go({ tab: 'over', view: 'look', id: d.id }),
+  // Freies Workout als Routine: Sätze wie trainiert, Startgewicht ist das schwerste; das Training zählt danach zur neuen Routine
+  async asRoutine(d) {
+    const x = S.sessions.find(s => s.id === d.id); if (!x) return;
+    const p = await sheet(`<h2>Als Routine speichern</h2><label>Name<input id="rn" maxlength="60" autocomplete="off" value="${x.name === FREE ? '' : esc(x.name)}"></label><button class="main" value="ja">Speichern</button><button value="">Abbrechen</button>`, () => {
+      const name = $('#rn').value.trim(); if (!name) { $('#rn').setAttribute('aria-invalid', 'true'); $('#rn').focus(); return false; }
+      const w = { id: uid(), name, items: x.items.map(i => { const q = L.done(i); return { ex: i.ex, sets: Math.min(20, q.length) || i.plan.sets, lo: i.plan.lo, hi: i.plan.hi, weight: Math.max(0, ...q.map(t => t.w)) || null }; }) };
+      S.workouts.push(w); x.wid = w.id; x.name = name; save(); return true;
+    });
+    if (p === 'ja') { toast('Routine gespeichert'); render(true); }
+  },
   unlook: () => go({ tab: 'over' }),
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
