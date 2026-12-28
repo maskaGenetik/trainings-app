@@ -9,6 +9,7 @@ const allFood = () => [...S.foods, ...L.BASE.filter(b => !S.foods.some(f => f.id
 const amountText = x => x.amount == null ? '' : `${fmt(x.amount)} ${x.unit}`;
 const bars = (t, keys = L.MACROS) => keys.map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${int(t[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
 
+let openMeal = null; // aufgeklappte Mahlzeit
 const SEX = { m: 'Männlich', w: 'Weiblich' };
 const lastKg = () => [...S.body].sort((a, b) => b.d.localeCompare(a.d))[0];
 const face = p => `<span class="face">${p.photo ? `<img src="${esc(p.photo)}" alt="Profilbild">` : `<span aria-hidden="true">${esc([...(p.name || '').trim()][0]?.toUpperCase() || '?')}</span>`}</span>`;
@@ -55,13 +56,14 @@ Object.assign(views, {
       </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
   },
   food() {
-    const d = V.d ||= L.day(), log = dayLog(d), y = dayLog(L.shift(d, -1));
+    const d = V.d ||= L.day(), log = dayLog(d);
     return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
       ${aimPick(d)}
       ${kcalCard(d, log)}
-      <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="card"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
-        <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
-        <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
+      <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
+        const head = `<span class="mt"><b>${m}</b><span>${int(t.kcal)} kcal</span></span><span class="mm">${[['p', 'P', 'Protein'], ['c', 'K', 'Kohlenhydrate'], ['f', 'F', 'Fett']].map(([q, s1, s2]) => `<span><span class="key m${q}"></span><abbr title="${s2}">${s1}</abbr> ${int(t[q])} g</span>`).join('')}</span>`;
+        return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        ${on ? `<div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${weightCard()}`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
@@ -71,7 +73,8 @@ Object.assign(views, {
       ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
   foodPick() {
-    return `<h1>${MEALS[V.meal]}</h1><label>Lebensmittel suchen<input id="fq" data-f="fq" value="${esc(V.q)}" autocomplete="off"></label><div id="fhits">${foodHits()}</div>
+    const g = dayLog(V.d).some(e => e.meal === V.meal) ? [] : dayLog(L.shift(V.d, -1)).filter(e => e.meal === V.meal);
+    return `<h1>${MEALS[V.meal]}</h1>${g.length ? `<button class="wide" data-a="copy" data-n="${V.meal}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}<label>Lebensmittel suchen<input id="fq" data-f="fq" value="${esc(V.q)}" autocomplete="off"></label><div id="fhits">${foodHits()}</div>
       <h3>Nicht dabei?</h3><button class="wide" data-a="newFood">Eigenes Lebensmittel anlegen</button><button class="wide" data-a="quick">Nur Nährwerte eintragen</button><button class="wide" data-a="toFood">Zurück</button>`;
   },
   amount() {
@@ -110,7 +113,7 @@ function kcalCard(d, log) {
   return `<section class="card kcal ${over ? 'over' : ''}"><div class="balance"><div class="ring"><svg viewBox="2.5 2.5 115 115" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
       <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
     <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div></div>
-    ${['p', 'c', 'f'].map(m => `<div class="prog"><div class="row top"><span>${NAMES[m]}</span><span><b>${int(k.ate[m])}</b>${k.macros ? ` von ${int(k.macros[m])}` : ''} g${k.macros && k.macros[m] > 0 ? `<span class="pct">${Math.round(k.ate[m] / k.macros[m] * 100)} %</span>` : ''}</span></div>${k.macros ? `<div class="track"><i class="m${m}" data-w="${k.macros[m] > 0 ? Math.min(100, k.ate[m] / k.macros[m] * 100) : k.ate[m] ? 100 : 0}"></i></div>` : ''}</div>`).join('')}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
+    ${['p', 'c', 'f'].map(m => `<div class="prog"><div class="row top"><span>${NAMES[m]}${k.macros && k.macros[m] > 0 ? ` <span class="pct">${Math.round(k.ate[m] / k.macros[m] * 100)} %</span>` : ''}</span><span><b>${int(k.ate[m])}</b>${k.macros ? ` von ${int(k.macros[m])}` : ''} g</span></div>${k.macros ? `<div class="track"><i class="m${m}" data-w="${k.macros[m] > 0 ? Math.min(100, k.ate[m] / k.macros[m] * 100) : k.ate[m] ? 100 : 0}"></i></div>` : ''}</div>`).join('')}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
 }
 
 function showSplit(m, K, skip) {
@@ -171,6 +174,7 @@ Object.assign(actions, {
   day(d) { const n = L.shift(V.d, +d.n); if (n <= L.day()) { V.d = n; render(); } },
   toFood: () => go({ tab: 'food', d: V.d }),
   toPick: () => go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: V.q || '' }),
+  meal(d) { openMeal = openMeal === +d.n ? null : +d.n; render(true); },
   addFood: d => go({ tab: 'food', d: V.d, view: 'foodPick', meal: +d.n, q: '' }),
   takeFood(d) { const f = allFood().find(x => x.id === d.id), l = [...S.log].reverse().find(e => e.food === f.id && e.unit === f.unit); go({ ...V, view: 'amount', f, amount: l?.amount ?? f.portion }); },
   newFood: () => go({ ...V, view: 'foodForm', mode: 'food', f: { id: 'f-' + uid(), name: V.q.trim(), kcal: null, p: null, c: null, f: null, unit: 'g', portion: 100 } }),
@@ -199,7 +203,7 @@ Object.assign(actions, {
   },
   delEntry() { S.log = S.log.filter(x => x.id !== V.f.id); save(); toast('Eintrag gelöscht'); actions.toFood(); },
   async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); save(); actions.toPick(); },
-  copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); render(true); },
+  copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); toast('Vom Vortag übernommen'); actions.toFood(); },
   editProf() { draft = null; go({ tab: 'prof', view: 'profEdit', from: V.view }); },
   pickPic() { $('#pic').value = ''; $('#pic').click(); },
   rmPic() { draft.photo = ''; render(true); },

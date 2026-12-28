@@ -76,7 +76,11 @@ button.quiet{display:block;margin:0 0 .5rem auto;border:0;background:none;color:
 dialog.cal{width:min(calc(100vw - 8px),24rem);max-width:none;padding:clamp(6px,3vw,1.1rem)}.cal button{margin:0}.cal .icon{width:44px;font-size:1.4rem;line-height:1}
 .days7{display:grid;grid-template-columns:repeat(7,1fr);margin:.5rem 0 .7rem;text-align:center}.days7 span{color:var(--soft);font-size:min(.82rem,4vw);padding:.3rem 0}.days7 button{position:relative;border:0;border-radius:10px;background:none;padding:0;font-size:min(1rem,5vw)}.days7 [aria-current]{box-shadow:inset 0 0 0 1.5px var(--soft)}.days7 [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 .days7 .has::after{content:"";position:absolute;left:50%;bottom:.3rem;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:light-dark(#b04a00,#e58034)}
-.pct{display:inline-block;min-width:3.2rem;text-align:right;color:var(--soft)}
+.pct{color:var(--soft);margin-left:.3rem}
+/* Mahlzeiten: eine Zeile je Mahlzeit, Einträge klappen auf */
+.card.meals{padding-top:.2rem;padding-bottom:.2rem}.meal+.meal{border-top:1px solid var(--line)}.mrow{display:flex;align-items:center;gap:.6rem;padding:.3rem 0}.mhead{flex:1;border:0;background:none;padding:.35rem 0;text-align:left;border-radius:6px}
+.mt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .6rem}.mm{display:flex;flex-wrap:wrap;gap:0 .9rem;color:var(--soft);font-size:.88rem;margin-top:.1rem}.mm .key{display:inline-block;width:.6rem;height:.6rem;margin:0 .35rem 0 0;background:var(--m)}abbr{text-decoration:none}
+.plus svg{display:block;width:1.4rem;height:1.4rem;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.meal .list{margin:.1rem 0 .7rem}
 /* Querformat: flachere Leiste, damit mehr Platz bleibt */
 @media(max-height:480px) and (orientation:landscape){:root{--nav:3rem}#tabs button{display:flex;align-items:center;justify-content:center;gap:.4rem}#tabs svg{margin:0;width:1.25rem;height:1.25rem}main{padding-top:calc(.7rem + env(safe-area-inset-top))}}
 /* Ladebildschirm: verschwindet notfalls nach 8 Sekunden von selbst, damit ein Fehler beim Start die App nicht verdeckt. */
