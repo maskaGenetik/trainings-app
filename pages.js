@@ -116,9 +116,9 @@ const signed = v => { const r = Math.round(v * 10) / 10; return (r > 0 ? '+' : r
 
 // Ring: Anteil des Tagesbudgets (Ziel plus verbrannt), der schon gegessen ist.
 // Balken für einen Nährstoff. parts teilt den Balken auf: [[Klasse, Name, Gramm]]
-function prog(m, name, ate, goal, parts, note) {
+function prog(m, name, ate, goal, parts) {
   const w = g => goal > 0 ? g / Math.max(goal, ate) * 100 : g ? 100 : 0;
-  return `<div class="prog"><div class="row top"><span>${name}${goal > 0 ? ` <span class="pct">${Math.round(ate / goal * 100)} %</span>` : ''}</span><span><b>${int(ate)}</b>${goal == null ? '' : ` von ${int(goal)}`} g</span></div>${goal == null ? '' : `<div class="track">${(parts?.length ? parts : [['m' + m, '', ate]]).map(p => `<i class="${p[0]}" data-w="${w(p[2])}"></i>`).join('')}</div>`}${parts?.length ? `<p class="soft split">${parts.map(p => `<span><span class="key ${p[0]}"></span>${int(p[2])} g ${p[1]}</span>`).join('')}</p>` : ''}${note ? `<p class="soft split">${note}</p>` : ''}</div>`;
+  return `<div class="prog"><div class="row top"><span>${name}${goal > 0 ? ` <span class="pct">${Math.round(ate / goal * 100)} %</span>` : ''}</span><span><b>${int(ate)}</b>${goal == null ? '' : ` von ${int(goal)}`} g</span></div>${goal == null ? '' : `<div class="track">${(parts?.length ? parts : [['m' + m, '', ate]]).map(p => `<i class="${p[0]}" data-w="${w(p[2])}"></i>`).join('')}</div>`}${parts?.length ? `<p class="soft split">${parts.map(p => `<span><span class="key ${p[0]}"></span>${int(p[2])} g ${p[1]}</span>`).join('')}</p>` : ''}</div>`;
 }
 // Fett aufgeteilt; Einträge ohne Angabe zählen als unbekannt statt als ungesättigt
 const fatParts = k => k.ate.f > 0 ? [['mf', 'ungesättigt', k.more.uns], ['ms', 'gesättigt', k.more.sat], ['mu', 'unbekannt', k.more.rest]].filter(p => p[0] !== 'mu' || Math.round(p[2]) > 0) : null;
@@ -135,7 +135,7 @@ function kcalCard(d, log) {
   return `<section class="card kcal ${over ? 'over' : ''}"><div class="balance"><div class="ring"><svg viewBox="2.5 2.5 115 115" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
       <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
     <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div></div>
-    ${['p', 'c', 'f'].map(m => prog(m, NAMES[m], k.ate[m], k.macros?.[m], m === 'f' ? fatParts(k) : null)).join('')}${prog('b', NAMES.fib, k.more.fib, k.fiber, null, k.more.miss ? `Angabe fehlt bei ${k.more.miss} ${k.more.miss === 1 ? 'Eintrag' : 'Einträgen'}` : '')}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
+    ${['p', 'c', 'f'].map(m => prog(m, NAMES[m], k.ate[m], k.macros?.[m], m === 'f' ? fatParts(k) : null)).join('')}${prog('b', NAMES.fib, k.more.fib, k.fiber)}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
 }
 
 function showSplit(m, K, skip) {
@@ -201,7 +201,7 @@ function weightCard() {
   V.chart = inR.length ? { fine: true, pts: inR.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht', from: noon(from), to: noon(today), spans: spans.some(s => s.aim !== 'none') ? spans.map(s => ({ aim: s.aim, name: AIM[s.aim], t0: noon(s.from), t1: noon(s.end) })) : null } : null;
   return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2><button class="quiet mid hot" data-a="weigh">Neues Gewicht eintragen</button>
         ${b.length ? `${inR.length ? `<p class="wnow" id="read"><b>${fmt(inR[inR.length - 1].kg)} kg</b><span class="soft">${all == null ? 'Ein Eintrag' : `${signed(all)} kg`} · ${RANGES[range][0]}</span></p><svg class="chart fine" id="chart" role="img"></svg>` : `<p>Kein Eintrag im Zeitraum „${RANGES[range][0]}“. Wähle einen längeren.</p>`}<button class="quiet" data-a="range">Zeitraum ändern</button>
-        ${V.chart?.spans ? `<div class="phases">${[...spans].reverse().map(s => { const t = L.trend(inR, s), last = L.shift(s.end, -1); return `<div class="phase"><span class="key ${s.aim}"></span><span><b>${AIM[s.aim]}</b><br><span class="soft">${dstr(noon(s.from), SHORT)} bis ${last === today ? 'heute' : dstr(noon(last), SHORT)}</span></span><span>${t ? `<b>${signed(t.diff)} kg</b>${t.week == null ? '' : `<br><span class="soft">${signed(t.week)} kg pro Woche</span>`}` : '<span class="soft">Noch zu wenig Einträge</span>'}</span></div>`; }).join('')}</div>` : ''}` : '<p class="soft">Nach deinem ersten Eintrag erscheint hier der Verlauf.</p>'}
+        ${V.chart?.spans ? `<div class="phases${spans.length > 5 ? ' many" tabindex="0" role="region" aria-label="Abschnitte der Ernährungsziele' : ''}">${[...spans].reverse().map(s => { const t = L.trend(inR, s), last = L.shift(s.end, -1); return `<div class="phase"><span class="key ${s.aim}"></span><span><b>${AIM[s.aim]}</b><br><span class="soft">${dstr(noon(s.from), SHORT)} bis ${last === today ? 'heute' : dstr(noon(last), SHORT)}</span></span><span>${t ? `<b>${signed(t.diff)} kg</b>${t.week == null ? '' : `<br><span class="soft">${signed(t.week)} kg pro Woche</span>`}` : '<span class="soft">Noch zu wenig Einträge</span>'}</span></div>`; }).join('')}</div>` : ''}` : '<p class="soft">Nach deinem ersten Eintrag erscheint hier der Verlauf.</p>'}
         ${b.length ? '<button class="quiet mid" data-a="weights">Einträge ansehen und bearbeiten</button>' : ''}</section>`;
 }
 

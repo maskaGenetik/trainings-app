@@ -23,9 +23,9 @@ const favList = () => S.favs.map(foodById).filter(f => f && !(V.rec && f.unit ==
 // Ohne Suchwort die Schnellauswahl, sonst Treffer aus eigenen Daten und aus der Produktdatenbank
 function foodHits() {
   const q = FOOD.plain(V.q.trim()), recent = [...new Set([...S.log].reverse().map(e => e.food))].map(foodById).filter(f => f && !(V.rec && f.unit === 'Portion'));
-  const quick = V.rec ? '' : '<button class="quiet mid" data-a="quick">Nur Nährwerte eintragen</button>';
+  const quick = V.rec ? '' : '<button class="quiet mid hot" data-a="quick">Nur Nährwerte eintragen</button>';
   if (!q) {
-    const short = l => `<div class="card rows last">${l.slice(0, 25).map(f => foodRow(f)).join('')}</div>`, all = (k, t) => `<button class="quiet mid" data-a="listAll" data-id="${k}">Alle ${t} anzeigen</button>`;
+    const short = l => `<div class="card rows last">${l.slice(0, 25).map(f => foodRow(f)).join('')}</div>`, all = (k, t) => `<button class="quiet mid hot" data-a="listAll" data-id="${k}">Alle ${t} anzeigen</button>`;
     const tabs = [['last', 'Zuletzt'], ['fav', 'Favoriten'], ...(V.rec ? [] : [['rez', 'Rezepte']])], on = tabs.some(t => t[0] === pickTab) ? pickTab : 'last'; let body;
     if (on === 'last') {
       const g = V.rec || dayLog(V.d).some(e => e.meal === V.meal) ? [] : dayLog(L.shift(V.d, -1)).filter(e => e.meal === V.meal);
@@ -40,8 +40,8 @@ function foodHits() {
   return (own.length ? `<h3>Eigene und Grundnahrungsmittel</h3>${rows(own.map(f => foodRow(f)))}` : '')
     + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`) + quick;
 }
-// Zuletzt: genau fünf Einträge sichtbar, der Rest durch Wischen in der Liste
-function fitLast() { const l = $('.last'), b = l?.children; if (b?.length > 5) l.style.maxHeight = b[5].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }
+// Lange Listen: genau fünf Einträge sichtbar, der Rest durch Wischen in der Liste
+function fitLast() { document.querySelectorAll('.last,.many').forEach(l => { const b = l.children; if (b.length > 5) l.style.maxHeight = b[5].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }); }
 const showHits = () => { const h = $('#fhits'); if (h) h.innerHTML = foodHits(); };
 let findT = 0, findN = 0;
 function findFood(ms) {
