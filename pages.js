@@ -208,7 +208,7 @@ function weightCard() {
 const calc = () => ORDER.filter(k => V.f[k] != null).map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${k === 'kcal' ? int(V.f[k]) : fmt(V.f[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
 const baseAmt = () => V.amount ? L.inBase(V.f, V.amount, V.u) : 0;
 const saveText = () => { const b = baseAmt(); return (V.rec ? 'Zum Rezept hinzufügen' : 'Eintragen') + (b ? ` (${int(L.portion(V.f, b).kcal)} kcal)` : ''); };
-const mlNote = () => !L.unitsOf(V.f).includes('ml') || V.u === 'Portion' || ['ml', 'L'].includes(V.u) === (V.f.unit === 'ml') ? '' : '1 ml wird als 1 g gerechnet';
+const mlNote = () => V.f.dens || !L.unitsOf(V.f).includes('ml') || V.u === 'Portion' || ['ml', 'L'].includes(V.u) === (V.f.unit === 'ml') ? '' : '1 ml wird als 1 g gerechnet';
 const setFiber = g => [...S.fiber.filter(x => x.d !== V.d), { d: V.d, g }].sort((x, y) => x.d.localeCompare(y.d));
 // Fenster mit Eingabefeldern: check speichert und liefert true, wenn alles stimmt. Ergebnis: 'ja', Wert eines anderen Knopfs oder null
 function sheet(html, check) {
