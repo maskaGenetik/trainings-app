@@ -1,0 +1,24 @@
+'use strict';
+// Speicherstände früherer Versionen mit Beispieldaten. Alte Einträge nie ändern, nur neue ergänzen.
+const STAENDE = (() => {
+  const plan = { sets: 3, lo: 5, hi: 8, weight: 40 }, set = (w, r) => ({ w, r, done: true });
+  const basis = {
+    app: 'trainings-app', v: 1, exercises: [{ id: 'eigen-1', name: 'Eigene Übung', group: 'Arme', step: 1.25, unit: 'Wdh.' }],
+    workouts: [{ id: 'w1', name: 'Oberkörper', items: [{ ex: 'latzug', ...plan }, { ex: 'eigen-1', ...plan, weight: null }] }],
+    sessions: [{ id: 's1', wid: 'w1', name: 'Oberkörper', start: 1766000000000, end: 1766005000000, items: [{ ex: 'latzug', name: 'Latzug', plan, sets: [set(40, 8), set(40, 7)] }] }],
+    active: { id: 's2', wid: 'w1', name: 'Oberkörper', start: 1766400000000, end: null, items: [{ ex: 'latzug', name: 'Latzug', plan, sets: [set(42.5, 5), { w: 42.5, r: null, done: false }] }] },
+    body: [{ d: '2025-12-01', kg: 90 }, { d: '2025-12-20', kg: 89.4 }], backup: 1766000000000
+  };
+  const essen = {
+    foods: [{ id: 'f-1', name: 'Eintopf', kcal: 60, p: 3, c: 8, f: 1.5, unit: 'g', portion: 300 }],
+    log: [{ id: 'l1', d: '2025-12-20', meal: 1, food: 'f-1', name: 'Eintopf', amount: 300, unit: 'g', kcal: 180, p: 9, c: 24, f: 4.5 }, { id: 'l2', d: '2025-12-20', meal: 3, food: null, name: 'Schnelleintrag', amount: null, unit: 'g', kcal: 250, p: 0, c: 0, f: 0 }]
+  };
+  const profil = { name: 'Alex', height: 190.5, bday: '1990-06-15', sex: 'm', act: 1.8, aim: 'gain', kcal: 3000, p: 160, c: 380, f: 95 };
+  return {
+    '1.0.0': basis,
+    '1.1.0': { ...basis, ...essen, profile: { name: 'Alex', height: 190.5, birth: 1990, sex: 'm', act: 1.8, aim: 'gain', kcal: 3000, p: 160, c: 380, f: 95 } },
+    '1.2.0': { ...basis, ...essen, profile: profil },
+    '1.3.0 und 1.4.0': { ...basis, ...essen, profile: { ...profil, photo: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' } },
+    '1.4.0 mit früherer Auswahl divers': { ...basis, ...essen, profile: { ...profil, sex: 'd', photo: '' } }
+  };
+})();

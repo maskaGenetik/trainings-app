@@ -11,7 +11,7 @@ const amountText = x => x.amount == null ? '' : `${fmt(x.amount)} ${x.unit}`;
 const bar = (k, v, goal, unit) => `<div class="bar ${k}"><div class="row top"><span>${NAMES[k] || esc(k)}</span><span><b>${int(v)}</b>${goal ? ` von ${int(goal)}` : ''} ${unit}</span></div>${goal ? `<div class="track"><i data-w="${Math.min(100, v / goal * 100)}"></i></div>` : ''}</div>`;
 const bars = (t, g, keys = L.MACROS) => keys.map(k => bar(k, t[k], g[k], k === 'kcal' ? 'kcal' : 'g')).join('');
 
-const SEX = { m: 'Männlich', w: 'Weiblich', d: 'Divers oder keine Angabe' };
+const SEX = { m: 'Männlich', w: 'Weiblich' };
 const lastKg = () => [...S.body].sort((a, b) => b.d.localeCompare(a.d))[0];
 const face = p => `<span class="face">${p.photo ? `<img src="${esc(p.photo)}" alt="Profilbild">` : `<span aria-hidden="true">${esc([...(p.name || '').trim()][0]?.toUpperCase() || '?')}</span>`}</span>`;
 function profileForm(first) {
@@ -81,7 +81,7 @@ Object.assign(views, {
     V.chart = b.length ? { pts: b.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht' } : null;
     const list = b.reverse(), few = V.allB ? list : list.slice(0, 5);
     return `<h1>Profil</h1>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
-      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${L.age(p.bday)} Jahre · ${p.sex === 'd' ? 'Divers / k. A.' : SEX[p.sex]}</p><p>${fmt(p.height)} cm${lastKg() ? ` · ${fmt(lastKg().kg)} kg` : ''}</p></div></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
+      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · ${fmt(lastKg().kg)} kg` : ''}</p></div></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
       <section class="card"><h2>Körpergewicht</h2><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${L.day()}" max="${L.day()}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
         ${b.length ? `<svg class="chart" id="chart" role="img"></svg>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>
       <section class="card"><h2>Tagesziele</h2>

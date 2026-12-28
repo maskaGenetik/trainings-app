@@ -78,13 +78,13 @@ const L = (() => {
     if (!o.name.trim()) e.name = 'Wie soll die App dich nennen?';
     if (a == null || a < 10 || a > 110) e.bday = 'Bitte prüfe deinen Geburtstag.';
     if (!(num(o.height) >= 100 && num(o.height) <= 250)) e.height = 'Bitte gib deine Größe zwischen 100 und 250 cm ein.';
-    if (!['m', 'w', 'd'].includes(o.sex)) e.sex = 'Bitte wähle etwas aus.';
+    if (!['m', 'w'].includes(o.sex)) e.sex = 'Bitte wähle etwas aus.';
     if ('kg' in o && !(num(o.kg) >= 20 && num(o.kg) <= 400)) e.kg = 'Bitte gib dein Gewicht zwischen 20 und 400 kg ein.';
     return e;
   };
 
   // Zielvorschlag: Grundumsatz nach Mifflin-St Jeor mal Aktivität, plus Zuschlag oder Abzug.
-  // Ohne Zuordnung zu männlich oder weiblich gilt der Mittelwert der beiden Formeln.
+  // 'd' gab es bis Version 1.4.0 zur Auswahl und bleibt lesbar; dafür gilt der Mittelwert der beiden Formeln.
   const goals = ({ kg, height, bday, sex, act, aim }, today = day()) => {
     const base = 10 * kg + 6.25 * height - 5 * age(bday, today) + { m: 5, w: -161, d: -78 }[sex];
     const kcal = Math.round((base * act + { hold: 0, gain: 250, lose: -400 }[aim]) / 50) * 50, p = Math.round(kg * 1.8 / 5) * 5, f = Math.round(kcal * .28 / 9 / 5) * 5;

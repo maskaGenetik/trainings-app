@@ -42,6 +42,10 @@
     await put(new Blob(['kein Bild']), 'b.png'); is('defektes Bild ändert nichts', [!!$('.photo img'), $('#toast').textContent.includes('nicht öffnen')], [true, true]);
     await click('[data-a=saveProf]'); const im = $('.id img'); await wait(50); is('Bild im Steckbrief', [im.naturalWidth, im.naturalHeight, store().profile.photo.length < 1e5], [320, 320, true]);
     is('Bild in der Sicherung', L.clean(store()).profile.photo === store().profile.photo, true); is('fremde Bildadresse abgelehnt', L.clean({ ...store(), profile: { ...store().profile, photo: 'https://example.com/a.png' } }).profile.photo, '');
+    is('nur männlich und weiblich', [$('.id').textContent.includes('Männlich · '), /divers/i.test(text())], [true, false]);
+    const kg = () => $('.id').textContent.match(/([\d,]+) kg/)[1], add = async (d, v) => { type('#bd', d); type('#bkg', v); await click('[data-a=addB]'); };
+    await add(L.shift(L.day(), -3), '95'); is('älterer Eintrag ändert Steckbrief nicht', kg(), '88,5'); await add(L.day(), '87,9'); is('Steckbrief zeigt neues Gewicht sofort', kg(), '87,9');
+    await click(`[data-a=rmB][data-id="${L.shift(L.day(), -3)}"]`);
     const prof = store().profile; await wait(100); localStorage.clear(); await open(); is('zweite Kopie stellt wieder her', [store()?.profile.name, text().includes('Leg dein Profil an')], ['Alex', false]);
     await open(); is('startet mit Übersicht', $('#tabs [aria-current]').textContent.trim(), 'Übersicht');
     await click('[data-a=newW]'); type('#wname', '<b>Ober</b>'); await click('[data-a=pick]'); type('#q', 'bankdr'); await click('[data-a=take][data-id=bankdruecken]');
@@ -89,6 +93,14 @@
     localStorage.setItem('trainings-app:v1', JSON.stringify({ ...v1, profile: prof })); await open(); is('Daten aus Version 1.0.0 lesbar', [text().includes('Alt'), text().includes('90 kg')], [true, true]);
     is('Workout-Reihenfolge', [L.next([{ id: 'a', items: [1] }, { id: 'b', items: [1] }], [{ wid: 'a', start: 1 }]).id, L.next([{ id: 'a', items: [1] }, { id: 'b', items: [1] }], [{ wid: 'b', start: 1 }]).id], ['b', 'a']);
     await click('[data-a=tab][data-id=train]'); await click('[data-a=editW]'); type('#wname', 'Neu'); await click('#tabs [data-id=food]'); is('warnt vor verlorenen Änderungen', $('#dlg').open, true); await click('#dlg button[value=""]');
+    // Daten aus allen früheren Versionen: öffnen, speichern, nichts darf fehlen
+    const part = (a, b) => b === null || typeof b !== 'object' ? a === b : Array.isArray(b) ? Array.isArray(a) && a.length === b.length && b.every((x, i) => part(a[i], x)) : !!a && Object.keys(b).every(k => part(a[k], b[k]));
+    for (const [v, d] of Object.entries(STAENDE)) {
+      localStorage.setItem('trainings-app:v1', JSON.stringify(d)); await open();
+      if ($('#dname')) { type('#dname', 'Alex'); type('#dbday', '1990-06-15'); type('#dheight', '190'); $('input[value=m]').checked = true; $('input[value=m]').dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=saveProf]'); }
+      else { await click('#tabs [data-id=prof]'); type('#gkcal', '2900'); }
+      const { body, profile, ...rest } = d; is(`Daten aus ${v} vollständig`, [part(store(), rest), body.every(b => store().body.some(x => part(x, b))), ['name', 'bday', 'photo', 'height', 'sex', 'act', 'aim', 'p'].filter(k => profile?.[k] && k in profile && profile.bday).every(k => store().profile[k] === profile[k])], [true, true, true]);
+    }
     localStorage.setItem('trainings-app:v1', '{kaputt'); await open(); await click('[data-a=newW]'); is('defekte Daten bleiben', localStorage.getItem('trainings-app:v1'), '{kaputt');
     const fremd = performance.getEntriesByType('resource').concat(f.contentWindow.performance.getEntriesByType('resource')).filter(r => !r.name.startsWith(location.origin)); is('keine fremden Server', fremd.length, 0);
   } catch (x) { fail++; log.push('ABBRUCH ' + x.stack); }
