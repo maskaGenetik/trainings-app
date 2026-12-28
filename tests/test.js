@@ -17,6 +17,7 @@
     is('nur 2 Sätze hält', adv([S([8, 8])]).kind, 'hold');
     is('neuestes zählt', adv([S([8, 8, 8], 40, 'A', 1), S([5, 5, 5], 42.5, 'A', 2)]).weight, 42.5);
     is('anderes Workout zählt nicht', adv([S([8, 8, 8], 90, 'B')]).weight, 40);
+    is('Hinweistexte', [adv([]).text, adv([S([8, 8, 8], 90, 'B')]).text, adv([S([8, 8, 8], 90, 'B')], { ...plan, weight: null }).text].map(x => x.split('. Ziel')[0]), ['Erstes Mal', 'Erstes Mal in dieser Routine', 'Gewicht vom letzten Training übernommen, bitte prüfen']);
     is('anderes Workout als Ersatz', adv([S([8, 8, 8], 90, 'B')], { ...plan, weight: null }).weight, 90);
     let e = ''; try { L.clean({ app: 'x' }); } catch (x) { e = 'abgelehnt'; } is('fremde Datei', e, 'abgelehnt');
     is('Bibliothek ohne Dubletten', new Set(L.LIB.map(x => x.id)).size, L.LIB.length);

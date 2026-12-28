@@ -36,10 +36,10 @@ const L = (() => {
   const advice = (plan, ex, prev) => {
     const u = ex.unit;
     if (!prev || (!prev.same && plan.weight != null))
-      return { kind: 'start', weight: plan.weight, reps: Array(plan.sets).fill(plan.lo), text: `Erstes Mal in diesem Workout. Ziel: ${plan.sets} × ${plan.lo} bis ${plan.hi} ${u}` };
+      return { kind: 'start', weight: plan.weight, reps: Array(plan.sets).fill(plan.lo), text: `Erstes Mal${prev ? ' in dieser Routine' : ''}. Ziel: ${plan.sets} × ${plan.lo} bis ${plan.hi} ${u}` };
     const d = done(prev.item), w = Math.max(...d.map(s => s.w)), top = d.filter(s => s.w === w);
     if (!prev.same)
-      return { kind: 'start', weight: w, reps: Array(plan.sets).fill(plan.lo), text: 'Gewicht aus einem anderen Workout übernommen, bitte prüfen' };
+      return { kind: 'start', weight: w, reps: Array(plan.sets).fill(plan.lo), text: 'Gewicht vom letzten Training übernommen, bitte prüfen' };
     if (top.length >= plan.sets && top.every(s => s.r >= plan.hi)) {
       if (!w) return { kind: 'up', weight: 0, reps: top.map(s => s.r), text: `Alle Sätze mit ${plan.hi} ${u} geschafft. Jetzt schwerer machen, zum Beispiel mit Zusatzgewicht` };
       return { kind: 'up', weight: w + ex.step, reps: Array(plan.sets).fill(plan.lo), text: `Alle Sätze mit ${plan.hi} ${u} geschafft. Heute ${fmt(w + ex.step)} kg, wieder ab ${plan.lo} ${u}` };
