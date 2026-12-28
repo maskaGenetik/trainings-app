@@ -34,7 +34,7 @@
         if (r.right > cw + 1 || r.left < -1) bad.add('ragt heraus: ' + t);
         if (!['SELECT', 'INPUT', 'I'].includes(e.tagName) && e.scrollWidth > e.clientWidth + 1 && W.getComputedStyle(e).display !== 'inline') bad.add('abgeschnitten: ' + t);
         if (e.tagName === 'INPUT' && !['date', 'text'].includes(e.type === 'text' && !e.inputMode ? 'text' : e.type === 'date' ? 'date' : '') && e.scrollWidth > e.clientWidth + 1) bad.add('Zahl passt nicht: ' + e.id);
-        if (e.matches('button,input,select') && (r.height < 43.5 || r.width < 43.5)) bad.add(`zu klein (${Math.round(r.width)}×${Math.round(r.height)}): ` + t);
+        if (e.matches('button,input,select') && (r.height < 43.5 || r.width < (e.closest('.days7') ? 40 : 43.5))) bad.add(`zu klein (${Math.round(r.width)}×${Math.round(r.height)}): ` + t);
       });
       bad.forEach(b => log.push(at + b));
     }

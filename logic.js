@@ -103,9 +103,9 @@ const L = (() => {
   };
   // Makros in g zu einem Kalorienziel K. Gespeichert werden nur Protein und Fett; die Kohlenhydrate sind immer der Rest, so stimmt die Summe stets.
   const split = (K, p, f) => { p = Math.min(p, K / 4); f = Math.min(f, (K - 4 * p) / 9); return { p, c: Math.max(0, (K - 4 * p - 9 * f) / 4), f }; };
-  // Startwert: 1,8 g Protein je kg Körpergewicht (höchstens 35 % der kcal, ohne Gewicht 25 %) und rund 30 % der kcal aus Fett.
+  // Startwert: 2 g Protein je kg Körpergewicht (höchstens 35 % der kcal, ohne Gewicht 25 %) und rund 30 % der kcal aus Fett.
   const startSplit = (K, kg) => {
-    const p = kg ? Math.min(Math.round(kg * 1.8 / 5) * 5, Math.floor(K * .35 / 4)) : Math.round(K * .25 / 20) * 5; let f = Math.round(K * .3 / 9);
+    const p = kg ? Math.min(Math.round(kg * 2 / 5) * 5, Math.floor(K * .35 / 4)) : Math.round(K * .25 / 20) * 5; let f = Math.round(K * .3 / 9);
     while (K % 1 === 0 && (K - 9 * f) % 4) f--;
     return split(K, p, f);
   };

@@ -66,8 +66,8 @@ Object.assign(views, {
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
     return `<div class="narrow"><h1>Ziele bearbeiten</h1><section class="card"><h2>Tägliches Kalorienziel</h2><div class="row top mid"><p class="big">${k.goal ? `${int(k.goal)} kcal` : '–'}</p><button data-a="setGoal">${k.goal ? 'Ändern' : 'Festlegen'}</button></div>
-      ${k.goal ? `<h3>Verteilung</h3><div class="parts" aria-hidden="true">${['p', 'c', 'f'].map(m => `<i class="m${m}" id="w${m}"></i>`).join('')}</div>${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p><p class="soft">Änderst du einen Wert, passt die App die anderen an. Zusammen ergeben sie immer dein Kalorienziel.</p>` : '<p class="soft">Mit einem Kalorienziel zeigt die App hier die Verteilung auf Protein, Kohlenhydrate und Fett.</p>'}</section>
-      <section class="card"><h2>Cut, Maintain, Bulk</h2><p class="soft">Eine Phase gilt, bis die nächste beginnt.</p><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
+      ${k.goal ? `<h3>Verteilung</h3><div class="parts" aria-hidden="true">${['p', 'c', 'f'].map(m => `<i class="m${m}" id="w${m}"></i>`).join('')}</div>${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p>` : ''}</section>
+      <section class="card"><h2>Ernährungsziel</h2><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
       ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
   foodPick() {
@@ -110,16 +110,36 @@ function kcalCard(d, log) {
   return `<section class="card kcal ${over ? 'over' : ''}"><div class="balance"><div class="ring"><svg viewBox="2.5 2.5 115 115" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
       <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
     <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div></div>
-    ${['p', 'c', 'f'].map(m => `<div class="prog"><div class="row top"><span>${NAMES[m]}</span><span><b>${int(k.ate[m])}</b>${k.macros ? ` von ${int(k.macros[m])}` : ''} g</span></div>${k.macros ? `<div class="track"><i class="m${m}" data-w="${k.macros[m] > 0 ? Math.min(100, k.ate[m] / k.macros[m] * 100) : k.ate[m] ? 100 : 0}"></i></div>` : ''}</div>`).join('')}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
+    ${['p', 'c', 'f'].map(m => `<div class="prog"><div class="row top"><span>${NAMES[m]}</span><span><b>${int(k.ate[m])}</b>${k.macros ? ` von ${int(k.macros[m])}` : ''} g${k.macros && k.macros[m] > 0 ? `<span class="pct">${Math.round(k.ate[m] / k.macros[m] * 100)} %</span>` : ''}</span></div>${k.macros ? `<div class="track"><i class="m${m}" data-w="${k.macros[m] > 0 ? Math.min(100, k.ate[m] / k.macros[m] * 100) : k.ate[m] ? 100 : 0}"></i></div>` : ''}</div>`).join('')}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
 }
 
-// Die Auswahl gilt ab dem angezeigten Tag und bleibt an allen folgenden Tagen bestehen, bis sie geändert wird.
 function showSplit(m, K, skip) {
   const kc = { p: Math.round(m.p * 4), f: Math.round(m.f * 9) }, pc = { p: Math.round(kc.p / K * 100), f: Math.round(kc.f / K * 100) }; kc.c = K - kc.p - kc.f; pc.c = 100 - pc.p - pc.f;
   for (const k of ['p', 'c', 'f']) { $('#w' + k).style.width = kc[k] / K * 100 + '%'; $('#i' + k).textContent = `${int(kc[k])} kcal · ${pc[k]} %`; if (k !== skip) { $('#m' + k).value = int(m[k]); $('#m' + k).removeAttribute('aria-invalid'); } }
 }
 // Ausgangswerte beim Antippen eines Feldes, damit Zwischenstände beim Tippen nichts verfälschen.
 let macroBase = null;
+// Eigener Kalender: ein Fenster, ein Tipp auf den Tag genügt. Punkte zeigen Tage mit Essenseinträgen.
+function askDay(cur) {
+  return new Promise(res => {
+    const d = $('#dlg'), today = L.day(), has = new Set(S.log.map(e => e.d)); let m = cur.slice(0, 7), out = null;
+    const show = () => {
+      const first = m + '-01', name = new Date(noon(first)).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), gap = (new Date(noon(first)).getDay() + 6) % 7, days = [];
+      for (let x = first; x.slice(0, 7) === m; x = L.shift(x, 1)) days.push(x);
+      d.innerHTML = `<div class="row top mid"><button class="icon" data-m="-1" aria-label="Vorheriger Monat" ${m <= '2000-01' ? 'disabled' : ''}>‹</button><h2 aria-live="polite">${name}</h2><button class="icon" data-m="1" aria-label="Nächster Monat" ${m >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
+        <div class="days7">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span aria-hidden="true">${t}</span>`).join('')}${'<span></span>'.repeat(gap)}${days.map(x => `<button value="${x}" class="${has.has(x) ? 'has' : ''}" ${x > today ? 'disabled' : ''} ${x === today ? 'aria-current="date"' : ''} aria-pressed="${x === cur}" aria-label="${new Date(noon(x)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${has.has(x) ? ', mit Einträgen' : ''}">${+x.slice(8)}</button>`).join('')}</div>
+        <div class="row"><button class="grow" value="${today}">Heute</button><button class="grow" value="">Abbrechen</button></div>`;
+    };
+    d.onclick = e => {
+      const b = e.target.closest('button'); if (!b) { if (e.target === d) d.close(); return; }
+      if (b.dataset.m) { const n = b.dataset.m; m = (n > 0 ? L.shift(m + '-28', 7) : L.shift(m + '-01', -1)).slice(0, 7); show(); const k = d.querySelector(`[data-m="${n}"]`); (k.disabled ? d.querySelector(`[data-m="${-n}"]`) : k).focus(); return; }
+      out = b.value || null; d.close();
+    };
+    d.oncancel = null; d.onclose = () => { d.classList.remove('cal'); res(out); };
+    d.classList.add('cal'); show(); d.showModal(); d.querySelector('[aria-pressed=true]').focus();
+  });
+}
+// Die Auswahl gilt ab dem angezeigten Tag und bleibt an allen folgenden Tagen bestehen, bis sie geändert wird.
 function aimPick(d) {
   const cur = S.phases.filter(x => x.d <= d).pop();
   return `<div class="aims" role="group" aria-label="Ernährungsziel">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>`;
@@ -200,7 +220,7 @@ Object.assign(actions, {
   setAim(d, aim) { S.phases = L.setPhase(S.phases, d, aim); save(); render(true); },
   aim(d) { if (S.phases.filter(x => x.d <= V.d).pop()?.aim === d.id) return; actions.setAim(V.d, d.id); toast(`${AIM[d.id]} ab ${V.d === L.day() ? 'heute' : dstr(noon(V.d))}`); },
   async pickDay() {
-    const v = await askValue({ title: 'Tag wählen', label: 'Datum', attr: `type="date" min="2000-01-01" max="${L.day()}" value="${V.d}"`, ok: 'Anzeigen', check: x => !x || x < '2000-01-01' || x > L.day() ? 'Bitte wähle heute oder einen früheren Tag.' : '' });
+    const v = await askDay(V.d);
     if (v) { V.d = v; render(); }
   },
   async setGoal() {
