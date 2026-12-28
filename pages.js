@@ -210,14 +210,25 @@ const PICS = 'bankdruecken schraegbankdruecken kurzhantel-bankdruecken brustpres
 const exPic = id => { const n = PICS.indexOf(id); return n < 0 ? `<span class="expic none" aria-hidden="true">${ICON(MOVES.train[1])}</span>` : `<svg class="expic" viewBox="${n % 8 * 144} ${Math.floor(n / 8) * 144} 144 144" aria-hidden="true"><image href="uebungen.webp" width="1152" height="720"/></svg>`; };
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24); return m < 1 ? 'gerade eben' : h < 1 ? `vor ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : d < 1 ? `vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}` : `vor ${d} ${d === 1 ? 'Tag' : 'Tagen'}`; };
 const placeBtn = x => `<button class="quiet place${x.place ? '' : ' hot'}" data-a="place" data-id="${esc(x.id)}"${x.place ? ` aria-label="Ort: ${esc(x.place)}, ändern"` : ''}>${ICON('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>')}${x.place ? esc(x.place) : 'Ort eintragen'}</button>`;
-// Feed: das letzte abgeschlossene Workout
+// Zeit, Volumen und Rekorde eines Trainings
+function trainFigs(x) {
+  const timed = i => exOf(i).unit === 'Sek.', rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0;
+  return `<div class="figs tf">${[['Zeit', !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], [rec === 1 ? 'Rekord' : 'Rekorde', rec]].map(([t, v]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>`;
+}
+// Feed: das letzte abgeschlossene Workout; Antippen zeigt alle Sätze
 function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
-  const timed = i => exOf(i).unit === 'Sek.', q = L.summary(x, null, timed), rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0, many = x.items.length > 3;
-  return `<section class="card" id="feed"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
-      <h3>${esc(x.name)}</h3><div class="figs">${[[min ? min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–', 'Zeit'], [q.volume.toLocaleString('de-DE') + ' kg', 'Volumen'], [rec, rec === 1 ? 'Rekord' : 'Rekorde']].map(([v, t]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>
-      <ul class="fx${many ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.done(i).length; return `<li>${exPic(i.ex)}<span>${n} ${n === 1 ? 'Satz' : 'Sätze'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
+  return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
+      <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
+      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.done(i).length; return `<li>${exPic(i.ex)}<span>${n} ${n === 1 ? 'Satz' : 'Sätze'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
 }
+// Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
+views.look = () => {
+  const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
+  return `<h1>${esc(x.name)}</h1><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="card">${trainFigs(x)}</section>
+      ${x.items.map(i => { const e = exOf(i); return `<section class="card"><div class="lookh">${exPic(i.ex)}<h2>${esc(e.name)}</h2></div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td>${n + 1}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
+      <button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
+};
 function todayCard() {
   const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
   return `<section class="card" id="today"><div class="wkh"><h2>Diese Woche</h2><span class="soft">${[`${tr} ${tr === 1 ? 'Training' : 'Trainings'}`, min ? `${int(min)} min Cardio` : ''].filter(Boolean).join(' · ')}</span></div>
@@ -365,6 +376,8 @@ Object.assign(actions, {
   toSupps() { go({ tab: 'food' }); $('.stiles')?.scrollIntoView({ block: 'center' }); $('.stiles button')?.focus({ preventScroll: true }); },
   restDay() { const d = L.day(), on = S.rest.some(x => x.d === d); S.rest = on ? S.rest.filter(x => x.d !== d) : L.setDay(S.rest, d, {}); save(); render(true); toast(on ? 'Ruhetag entfernt' : 'Ruhetag eingetragen'); $('[data-a=restDay]')?.focus({ preventScroll: true }); },
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
+  look: d => go({ tab: 'over', view: 'look', id: d.id }),
+  unlook: () => go({ tab: 'over' }),
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
     // Auswahl: alle selbst eingetragenen Orte, zuletzt benutzte zuerst
