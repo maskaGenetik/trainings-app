@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.3.0';
+const KEY = 'trainings-app:v1', VERSION = '1.4.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -10,12 +10,32 @@ const noon = d => new Date(d + 'T12:00').getTime();
 let S = L.empty(), broken = false;
 try { const raw = localStorage.getItem(KEY); if (raw) S = L.clean(JSON.parse(raw)); }
 catch (e) { broken = true; }
+// Zweite Kopie in der Datenbank des Browsers, falls der erste Speicher geleert wird.
+const copy = {
+  open: () => new Promise((ok, no) => { const r = indexedDB.open('trainings-app', 1); r.onupgradeneeded = () => r.result.createObjectStore('stand'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }),
+  async write(raw) { try { const db = await copy.open(); db.transaction('stand', 'readwrite').objectStore('stand').put(raw, 'aktuell'); db.close(); } catch (e) { /* erster Speicher bleibt maßgeblich */ } },
+  async read() { try { const db = await copy.open(); return await new Promise(ok => { const r = db.transaction('stand').objectStore('stand').get('aktuell'); r.onsuccess = () => { ok(r.result); db.close(); }; r.onerror = () => { ok(null); db.close(); }; }); } catch (e) { return null; } }
+};
+// Entwürfe: angefangenes Workout und Profilformular überstehen das Schließen der App.
+const drafts = {
+  get(k) { try { return JSON.parse(localStorage.getItem(`${KEY}:${k}`)); } catch (e) { return null; } },
+  set(k, v) { try { v ? localStorage.setItem(`${KEY}:${k}`, JSON.stringify(v)) : localStorage.removeItem(`${KEY}:${k}`); } catch (e) { /* nur Komfort */ } },
+  workout() { const o = drafts.get('workout'); try { const w = L.clean({ ...L.empty(), workouts: [{ ...o.w, name: o.w.name.trim() || 'Ohne Namen' }] }).workouts[0]; w.name = o.w.name; return { w, isNew: !S.workouts.some(x => x.id === w.id) }; } catch (e) { return null; } }
+};
+function keep() {
+  if (broken) return;
+  if (V.w && dirty()) drafts.set('workout', { w: V.w });
+  if (V.view === 'setup' && draft) drafts.set('profil', draft);
+}
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const installHint = () => installed() || !matchMedia('(pointer: coarse)').matches ? '' : `<section class="card warn"><h2>Installiere die App zuerst</h2><p>Im Browser können deine Daten verloren gehen, im privaten Modus sogar bei jedem Schließen.</p><p>${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Tippe in Safari auf „Teilen“ und dann auf <b>„Zum Home-Bildschirm“</b>.' : 'Öffne das Browsermenü und wähle <b>„App installieren“</b>.'} Öffne sie danach nur noch über das neue Symbol. Die installierte App hat einen eigenen Speicher und beginnt dort leer.</p></section>`;
 let draft = null; // Eingaben im Profilformular, bis sie gespeichert sind
 let V = { tab: 'over' }; // aktuelle Ansicht: Bereich und darin geöffnete Seite
 
 function save() {
   if (broken) return toast('Nicht gespeichert: Der vorhandene Speicher ist nicht lesbar. Siehe „Profil“.');
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  const raw = JSON.stringify(S); copy.write(raw);
+  try { localStorage.setItem(KEY, raw); }
   catch (e) { toast('Speichern hat nicht geklappt. Bitte unter „Profil“ eine Sicherung anlegen.'); }
 }
 let tt;
@@ -44,7 +64,9 @@ const views = {
       return `<section class="card"><h2>${esc(o.name)}</h2><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p><p class="soft">${o.items.map(i => esc(exOf(i).name)).join(', ')}</p>
       <div class="row"><button class="main grow" data-a="start" data-id="${esc(o.id)}" ${S.active || !o.items.length ? 'disabled' : ''}>Starten</button><button data-a="editW" data-id="${esc(o.id)}">Bearbeiten</button></div></section>`;
     }).join('');
+    const u = drafts.workout();
     return `<h1>Training</h1>${seg('train')}
+      ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neues Workout')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
       ${S.active ? `<section class="card"><h2>${esc(S.active.name)} läuft</h2><p class="soft">Begonnen ${ago(S.active.start)} um ${new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
       ${w || '<p>Noch keine Workouts. Stell dir eins zusammen oder lade unter „Profil“ eine Datei.</p>'}
       <button class="wide" data-a="newW">Neues Workout erstellen</button>
@@ -127,13 +149,13 @@ function draw() {
     + `<text class="now" x="${Math.min(x(e), W - r)}" y="${y(e.v) + (pts.length > 1 && pts[pts.length - 2].v > e.v ? 22 : -11)}" text-anchor="${pts.length > 1 ? 'end' : 'middle'}">${r1(e.v)} ${unit}</text>`
     + (pts.length > 1 ? `<text x="${l}" y="${H - 6}">${dstr(t0, { day: '2-digit', month: '2-digit', year: '2-digit' })}</text>` : '') + `<text x="${W - r}" y="${H - 6}" text-anchor="end">${dstr(t1, { day: '2-digit', month: '2-digit', year: '2-digit' })}</text>`;
 }
-function render(keep) {
+function render(stay) {
   if (!broken && !ready()) V = { tab: 'prof', view: 'setup' };
   $('#tabs').hidden = V.view === 'setup';
   const y = scrollY; V.chart = null;
   $('#v').innerHTML = views[V.view || V.tab]();
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.id === V.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  draw(); scrollTo(0, keep ? y : 0);
+  draw(); scrollTo(0, stay ? y : 0); keep();
 }
 const ready = () => { const p = S.profile; return !!(p.name && p.bday && p.height && p.sex); };
 const go = v => { V = v; render(); };
@@ -159,12 +181,14 @@ async function deliver(text, name) {
 }
 
 const dirty = () => JSON.stringify(S.workouts.find(x => x.id === V.w.id) || { id: V.w.id, name: '', items: [] }) !== JSON.stringify(V.w);
-const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an diesem Workout gehen verloren.', [['ja', 'Verwerfen', 'main']]) === 'ja';
+const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an diesem Workout gehen verloren.', [['ja', 'Verwerfen', 'main']]) === 'ja' && (drafts.set('workout', null), true);
 
 const actions = {
   async tab(d) { if (V.view === 'workout' && dirty() && !await confirmLeave()) return; go({ tab: d.id }); },
   fort: () => go({ tab: 'train', view: 'fort' }),
   start(d) { const w = S.workouts.find(x => x.id === d.id); if (S.active) return; S.active = { id: uid(), wid: w.id, name: w.name, start: Date.now(), end: null, items: w.items.map(i => sessionItem(i, w.id)) }; save(); go({ tab: 'train', view: 'session' }); navigator.storage?.persist?.(); },
+  openDraft() { const u = drafts.workout(); if (u) go({ tab: 'train', view: 'workout', ...u }); },
+  async dropDraft() { if (await ask('Entwurf verwerfen?', 'Das nicht gespeicherte Workout wird gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; drafts.set('workout', null); render(); },
   resume: () => go({ tab: 'train', view: 'session' }),
   newW: () => go({ tab: 'train', view: 'workout', isNew: true, w: { id: uid(), name: '', items: [] } }),
   editW: d => go({ tab: 'train', view: 'workout', w: structuredClone(S.workouts.find(x => x.id === d.id)) }),
@@ -192,9 +216,9 @@ const actions = {
     if (V.isNewEx && V.from !== 'more') return actions.take({ id: e.id });
     toast('Übung gespeichert'); go({ ...V, view: 'pick', q: '' });
   },
-  saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; save(); toast('Workout gespeichert'); go({ tab: 'train' }); },
+  saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); save(); toast('Workout gespeichert'); go({ tab: 'train' }); },
   async leaveW() { if (dirty() && !await confirmLeave()) return; go({ tab: 'train' }); },
-  async delW() { if (await ask('Workout löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Workout löschen', 'main']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); save(); go({ tab: 'train' }); },
+  async delW() { if (await ask('Workout löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Workout löschen', 'main']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
   tick(d) {
     const it = cur().items[d.i], t = it.sets[d.j], W = $(`#w${d.i}-${d.j}`), R = $(`#r${d.i}-${d.j}`);
     if (t.done) t.done = false;
@@ -223,19 +247,20 @@ const actions = {
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Sicherung-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Sicherung sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Sicherung sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }
   const has = S.workouts.length || S.sessions.length || S.body.length || S.log.length || S.foods.length || S.active;
   const how = has ? await ask('Datei laden', `Die Datei enthält ${d.workouts.length} Workouts, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
   if (!how) return;
-  S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; draft = null; save(); toast('Datei geladen'); go({ tab: 'over' });
+  S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; if (ready()) { draft = null; drafts.set('profil', null); } save(); toast('Datei geladen'); go({ tab: 'over' });
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) actions[b.dataset.a](b.dataset); });
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset, bad = b => b ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
+  setTimeout(keep);
   if (d.f === 'wname') V.w.name = el.value;
   if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); }
   if (d.f === 'plan') { const v = num(el.value), empty = d.n === 'weight' && !el.value.trim(), ok = empty || (d.n === 'weight' ? v != null : Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600)); bad(!ok); if (ok) V.w.items[d.k][d.n] = empty ? null : v; }

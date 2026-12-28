@@ -16,7 +16,7 @@
   for (const [w, h] of sizes) for (const px of [16, 23]) {
     const f = document.createElement('iframe'); f.style.cssText = `width:${w}px;height:${h}px;border:0`; document.body.append(f);
     for (let [name, steps] of Object.entries(views)) {
-      localStorage.setItem('trainings-app:v1', JSON.stringify(name === 'Profil anlegen' ? { ...data, profile: {} } : data)); await new Promise(r => { f.onload = r; f.src = '../index.html?' + n; });
+      localStorage.setItem('trainings-app:v1', JSON.stringify(name === 'Profil anlegen' ? { ...data, profile: {} } : data)); await new Promise(r => { f.onload = r; f.src = '../index.html?' + n; }); for (let i = 0; i < 80 && !f.contentDocument.querySelector('#v h1'); i++) await wait(10);
       const d = f.contentDocument, W = f.contentWindow; d.documentElement.style.fontSize = px + 'px';
       if (name === 'Profil anlegen') steps = ['[data-a=saveProf]'];
       for (const s of steps) { d.querySelector(s).click(); await wait(5); }

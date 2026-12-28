@@ -15,7 +15,8 @@ const SEX = { m: 'Männlich', w: 'Weiblich', d: 'Divers oder keine Angabe' };
 const lastKg = () => [...S.body].sort((a, b) => b.d.localeCompare(a.d))[0];
 const face = p => `<span class="face">${p.photo ? `<img src="${esc(p.photo)}" alt="Profilbild">` : `<span aria-hidden="true">${esc([...(p.name || '').trim()][0]?.toUpperCase() || '?')}</span>`}</span>`;
 function profileForm(first) {
-  const p = S.profile;
+  const p = S.profile, old = first && !draft && drafts.get('profil');
+  if (old && typeof old === 'object') draft = Object.fromEntries(['name', 'photo', 'bday', 'height', 'sex', 'kg'].map(k => [k, k === 'photo' && !L.isPhoto(old[k]) ? '' : String(old[k] ?? '')]));
   draft ||= { name: p.name, photo: p.photo, bday: p.bday || '', height: fmt(p.height), sex: p.sex, ...(first ? { kg: fmt(lastKg()?.kg) } : {}) };
   const f = (n, label, attr) => `<label for="d${n}">${label}</label><input id="d${n}" data-f="draft" data-n="${n}" value="${esc(draft[n])}" aria-describedby="e${n}" ${attr}><p class="err" id="e${n}"></p>`;
   return `<div class="photo">${face(draft)}<div><button data-a="pickPic">${draft.photo ? 'Anderes Bild wählen' : 'Profilbild wählen'}</button>${draft.photo ? '<button class="text" data-a="rmPic">Entfernen</button>' : ''}</div></div>`
@@ -26,7 +27,7 @@ function profileForm(first) {
 
 Object.assign(views, {
   setup() {
-    return `<div class="narrow"><h1>Leg dein Profil an</h1><p>Damit rechnet die App dein Alter und deine Tagesziele aus. Alles bleibt auf diesem Gerät.</p>
+    return `<div class="narrow"><h1>Leg dein Profil an</h1><p>Damit rechnet die App dein Alter und deine Tagesziele aus. Alles bleibt auf diesem Gerät.</p>${installHint()}
       <section class="card">${profileForm(true)}<button class="main wide" data-a="saveProf">Profil anlegen</button></section>
       <p class="soft">Du hast schon eine Sicherung? Dann lade sie, statt alles neu einzugeben.</p><button class="wide" data-a="import">Sicherung laden</button></div>`;
   },
@@ -38,7 +39,7 @@ Object.assign(views, {
     const week = S.sessions.filter(s => s.start >= since), sets = {};
     week.forEach(s => s.items.forEach(i => { const g = exOf(i).group; sets[g] = (sets[g] || 0) + L.done(i).length; }));
     const max = Math.max(1, ...Object.values(sets)), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), l = b[b.length - 1], old = l && b.find(x => x.d >= L.shift(l.d, -30));
-    return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><div class="cols">
+    return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
       <section class="card lead">${S.active ? `<h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button>`
         : n ? `<h2>Als Nächstes: ${esc(n.name)}</h2><p>${n.items.length} Übungen, los geht es mit ${esc(exOf(n.items[0]).name)}</p><button class="main wide" data-a="start" data-id="${esc(n.id)}">Training starten</button><button class="wide" data-a="tab" data-id="train">Anderes Workout wählen</button>`
         : '<h2>Leg dein erstes Workout an</h2><p>Stell dir Übungen zusammen oder lade unter „Profil“ eine Datei.</p><button class="main wide" data-a="newW">Workout erstellen</button>'}</section>
@@ -87,7 +88,7 @@ Object.assign(views, {
         <label>Alltag und Training<select id="pact" data-f="prof" data-n="act">${opt(1.4, 'Überwiegend sitzend', p.act)}${opt(1.6, 'Teils auf den Beinen, regelmäßig Sport', p.act)}${opt(1.8, 'Viel auf den Beinen, viel Sport', p.act)}</select></label>
         <label>Ziel<select id="paim" data-f="prof" data-n="aim">${p.aim ? '' : opt('', 'Bitte wählen', '')}${opt('hold', 'Gewicht halten', p.aim)}${opt('gain', 'Langsam aufbauen', p.aim)}${opt('lose', 'Langsam abnehmen', p.aim)}</select></label><div class="grid two">${L.MACROS.map(k => `<label>${NAMES[k]} (${k === 'kcal' ? 'kcal' : 'g'})<input id="g${k}" data-f="prof" data-n="${k}" inputmode="numeric" value="${fmt(p[k])}"></label>`).join('')}</div>
         <button class="wide" data-a="suggest">Vorschlag berechnen</button><p class="soft">Der Vorschlag nutzt die Mifflin-St-Jeor-Formel und ist nur ein Startwert. Wie sich dein Gewicht über zwei bis drei Wochen entwickelt, zählt mehr.</p></section>
-      <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
+      <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
       <section class="card"><h2>Übungen anpassen</h2><p class="soft">Name und kleinste Gewichtsstufe ändern, danach richtet sich der Steigerungshinweis.</p><button class="wide" data-a="exList">Übungen öffnen</button><h3>So wird gesteigert</h3><p class="soft">Schaffst du in allen Sätzen das obere Ende deines Bereichs, schlägt die App beim nächsten Mal die nächste Gewichtsstufe vor. Müdigkeit oder Schmerzen kennt sie nicht. Entscheide selbst.</p></section></div>
       <button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}. Die App sendet deine Einträge nirgendwohin.</p>`;
   }
@@ -146,7 +147,7 @@ Object.assign(actions, {
     if (bad) return (bad === 'sex' ? $('input[name=sex]') : $('#d' + bad)).focus();
     Object.assign(S.profile, { name: draft.name.trim(), photo: draft.photo, bday: draft.bday, height: num(draft.height), sex: draft.sex });
     if (first) S.body = [...S.body.filter(x => x.d !== L.day()), { d: L.day(), kg: num(draft.kg) }];
-    draft = null; save(); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
+    draft = null; drafts.set('profil', null); save(); navigator.storage?.persist?.().then(showStore, () => {}); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
   },
   allB() { V.allB = true; render(true); },
   suggest() {
@@ -174,6 +175,12 @@ document.addEventListener('change', async e => {
   catch (x) { toast('Dieses Bild kann ich nicht öffnen. Versuch es mit einem JPG oder PNG.'); }
 });
 
+// Sagt ehrlich, ob der Browser die Daten dauerhaft aufbewahrt.
+async function showStore() {
+  if (!$('#store')) return;
+  let ok = false; try { ok = await navigator.storage.persisted(); } catch (e) { /* unbekannt gilt als nein */ }
+  if ($('#store')) $('#store').textContent = ok ? 'Speicher: Der Browser hat zugesagt, deine Daten nicht von selbst zu löschen.' : 'Speicher: Der Browser gibt keine Zusage, deine Daten dauerhaft zu behalten. Leg deshalb regelmäßig eine Sicherung an.';
+}
 const LIMITS = { kcal: [500, 9000], p: [1, 900], c: [0, 1500], f: [1, 600] };
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
@@ -188,7 +195,17 @@ document.addEventListener('input', e => {
   }
 });
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
+new MutationObserver(showStore).observe($('#v'), { childList: true });
+addEventListener('pagehide', keep);
+document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 new ResizeObserver(draw).observe($('#v'));
-render();
+(async () => {
+  let raw = 1; try { raw = localStorage.getItem(KEY); } catch (e) { /* schon als broken erkannt */ }
+  if (raw === null) {
+    const old = await Promise.race([copy.read(), new Promise(r => setTimeout(r, 1500))]);
+    if (old) try { S = L.clean(JSON.parse(old)); save(); toast('Daten aus der zweiten Kopie wiederhergestellt'); } catch (e) { /* Kopie unbrauchbar */ }
+  } else if (!broken && raw !== 1) copy.write(raw);
+  render();
+})();
 if (broken) toast('Die gespeicherten Daten sind nicht lesbar. Siehe „Profil“.');
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

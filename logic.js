@@ -139,5 +139,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, check, goals, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, goals, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
 })();
