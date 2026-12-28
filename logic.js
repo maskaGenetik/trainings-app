@@ -101,12 +101,24 @@ const L = (() => {
     const cur = phases.filter(x => x.d <= d).pop();
     return tidy([...phases.filter(x => x.d !== d && !(x === cur && x.aim === aim)), { d, aim }]);
   };
-  // Tagesziel in kcal: gilt ab seinem Datum bis zum nächsten Eintrag, 0 bedeutet kein Ziel. Ohne Eintrag gilt ein Ziel aus Version 1.5.0 oder älter.
-  const kcalDay = (s, d) => {
-    const goal = (s.targets.filter(x => x.d <= d).pop() || { kcal: s.profile.kcal || 0 }).kcal, burned = s.burn.find(x => x.d === d)?.kcal || 0, eaten = total(s.log.filter(x => x.d === d)).kcal;
-    return { goal, burned, eaten, left: goal ? goal + burned - eaten : null, part: goal ? Math.min(1, eaten / (goal + burned)) : 0 };
+  // Makros in g zu einem Kalorienziel K. Gespeichert werden nur Protein und Fett; die Kohlenhydrate sind immer der Rest, so stimmt die Summe stets.
+  const split = (K, p, f) => { p = Math.min(p, K / 4); f = Math.min(f, (K - 4 * p) / 9); return { p, c: Math.max(0, (K - 4 * p - 9 * f) / 4), f }; };
+  // Startwert: 1,8 g Protein je kg Körpergewicht (höchstens 35 % der kcal, ohne Gewicht 25 %) und rund 30 % der kcal aus Fett.
+  const startSplit = (K, kg) => {
+    const p = kg ? Math.min(Math.round(kg * 1.8 / 5) * 5, Math.floor(K * .35 / 4)) : Math.round(K * .25 / 20) * 5; let f = Math.round(K * .3 / 9);
+    while (K % 1 === 0 && (K - 9 * f) % 4) f--;
+    return split(K, p, f);
   };
-  const setDay = (a, d, kcal) => [...a.filter(x => x.d !== d), { d, kcal }].sort((x, y) => x.d.localeCompare(y.d));
+  // Setzt einen Makronährstoff fest. Protein und Fett gleichen über die Kohlenhydrate aus, Kohlenhydrate über das Fett, und erst wenn das nicht reicht, über den dritten.
+  const setMacro = (K, m, k, g) => k === 'p' ? split(K, g, m.f) : k === 'f' ? split(K, Math.min(m.p, (K - 9 * g) / 4), g) : (K - 4 * m.p - 4 * g >= 0 ? { p: m.p, c: g, f: (K - 4 * m.p - 4 * g) / 9 } : { p: (K - 4 * g) / 4, c: g, f: 0 });
+  // Kalorienziel: gilt ab seinem Datum bis zum nächsten Eintrag, 0 bedeutet kein Ziel. Ohne Eintrag gilt ein Ziel aus Version 1.5.0 oder älter.
+  const kcalDay = (s, d) => {
+    const t = s.targets.filter(x => x.d <= d).pop() || { d, kcal: s.profile.kcal || 0, p: s.profile.p, f: s.profile.f }, goal = t.kcal;
+    const burned = s.burn.find(x => x.d === d)?.kcal || 0, ate = total(s.log.filter(x => x.d === d)), eaten = ate.kcal;
+    const body = [...s.body].sort((x, y) => x.d.localeCompare(y.d)), kg = (body.filter(x => x.d <= t.d).pop() || body[0])?.kg, st = goal ? startSplit(goal, kg) : null;
+    return { goal, burned, eaten, ate, macros: goal ? split(goal, t.p ?? st.p, t.f ?? st.f) : null, left: goal ? goal + burned - eaten : null, part: goal ? Math.min(1, eaten / (goal + burned)) : 0 };
+  };
+  const setDay = (a, d, o) => [...a.filter(x => x.d !== d), { d, ...o }].sort((x, y) => x.d.localeCompare(y.d));
   // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
   const spans = (phases, from, to) => {
     const stop = shift(to, 1), l = [{ d: '0000-01-01', aim: 'none' }, ...phases];
@@ -150,7 +162,7 @@ const L = (() => {
       profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', photo: isPhoto(pr.photo) ? pr.photo : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : '', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
       phases: tidy(arr(x.phases, 'Ernährungsziel').map(o => ({ d: date(o.d), aim: AIMS.includes(o.aim) ? o.aim : bad('Ernährungsziel') }))),
-      targets: days(x.targets, 'Tagesziel'), burn: days(x.burn, 'Verbrauch'),
+      targets: days(x.targets, 'Kalorienziel').map(t => { const o = x.targets.find(y => y.d === t.d); return { ...t, p: opt(o.p, 'Kalorienziel'), f: opt(o.f, 'Kalorienziel') }; }), burn: days(x.burn, 'Verbrauch'),
       backup: opt(x.backup, 'Sicherung')
     };
   };
@@ -161,5 +173,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, kcalDay, setDay, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
 })();

@@ -21,6 +21,7 @@ const STAENDE = (() => {
     '1.3.0 und 1.4.0': { ...basis, ...essen, profile: { ...profil, photo: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' } },
     '1.4.0 mit früherer Auswahl divers': { ...basis, ...essen, profile: { ...profil, sex: 'd', photo: '' } },
     '1.8.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }, { d: '2025-12-10', aim: 'cut' }], profile: profil },
-    '2.1.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }], targets: [{ d: '2025-10-01', kcal: 3100 }, { d: '2025-12-10', kcal: 0 }], burn: [{ d: '2025-12-20', kcal: 420 }], profile: profil }
+    '2.1.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }], targets: [{ d: '2025-10-01', kcal: 3100 }, { d: '2025-12-10', kcal: 0 }], burn: [{ d: '2025-12-20', kcal: 420 }], profile: profil },
+    '2.3.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }], targets: [{ d: '2025-10-01', kcal: 3100, p: 180, f: 88.5 }, { d: '2025-12-10', kcal: 0, p: null, f: null }], burn: [{ d: '2025-12-20', kcal: 420 }], profile: profil }
   };
 })();

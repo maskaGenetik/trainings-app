@@ -1,7 +1,7 @@
 'use strict';
 // Übersicht, Ernährung und Profil. Baut auf app.js auf und startet am Ende die App.
 const MEALS = ['Frühstück', 'Mittagessen', 'Abendessen', 'Snacks'];
-const NAMES = { kcal: 'Kalorien', p: 'Eiweiß', c: 'Kohlenhydrate', f: 'Fett' };
+const NAMES = { kcal: 'Kalorien', p: 'Protein', c: 'Kohlenhydrate', f: 'Fett' };
 const int = n => fmt(Math.round(n));
 const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), -1) ? 'Gestern' : new Date(noon(d)).toLocaleDateString('de-DE', d.slice(0, 4) === L.day().slice(0, 4) ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const dayLog = d => S.log.filter(x => x.d === d);
@@ -60,12 +60,13 @@ Object.assign(views, {
       ${aimPick(d)}
       ${kcalCard(d, log)}
       <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="card"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
-        <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Eiweiß'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
+        <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
         <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
-    return `<div class="narrow"><h1>Ziele bearbeiten</h1><section class="card"><h2>Tagesziel</h2><p>${k.goal ? `${int(k.goal)} kcal` : 'Noch nicht festgelegt'}</p><button class="wide" data-a="setGoal">${k.goal ? 'Ändern' : 'Festlegen'}</button></section>
+    return `<div class="narrow"><h1>Ziele bearbeiten</h1><section class="card"><h2>Tägliches Kalorienziel</h2><div class="row top mid"><p class="big">${k.goal ? `${int(k.goal)} kcal` : '–'}</p><button data-a="setGoal">${k.goal ? 'Ändern' : 'Festlegen'}</button></div>
+      ${k.goal ? `<h3>Verteilung</h3><div class="parts" aria-hidden="true">${['p', 'c', 'f'].map(m => `<i class="m${m}" id="w${m}"></i>`).join('')}</div>${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p><p class="soft">Änderst du einen Wert, passt die App die anderen an. Zusammen ergeben sie immer dein Kalorienziel.</p>` : '<p class="soft">Mit einem Kalorienziel zeigt die App hier die Verteilung auf Protein, Kohlenhydrate und Fett.</p>'}</section>
       <section class="card"><h2>Cut, Maintain, Bulk</h2><p class="soft">Eine Phase gilt, bis die nächste beginnt.</p><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
       ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
@@ -75,7 +76,7 @@ Object.assign(views, {
   },
   amount() {
     const f = V.f;
-    return `<h1>${esc(f.name)}</h1><p class="soft">${f.unit === 'Stück' ? 'Je Stück' : 'Je 100 ' + f.unit}: ${int(f.kcal)} kcal, ${fmt(f.p)} g Eiweiß, ${fmt(f.c)} g Kohlenhydrate, ${fmt(f.f)} g Fett${f.id.startsWith('b-') ? '. Gerundete Richtwerte, genauer ist die Packung.' : ''}</p>
+    return `<h1>${esc(f.name)}</h1><p class="soft">${f.unit === 'Stück' ? 'Je Stück' : 'Je 100 ' + f.unit}: ${int(f.kcal)} kcal, ${fmt(f.p)} g Protein, ${fmt(f.c)} g Kohlenhydrate, ${fmt(f.f)} g Fett${f.id.startsWith('b-') ? '. Gerundete Richtwerte, genauer ist die Packung.' : ''}</p>
       <label>Menge in ${f.unit}<input id="amt" data-f="amt" inputmode="decimal" value="${fmt(V.amount)}"></label><section class="card" id="calc">${calc()}</section>
       <button class="wide main" data-a="saveAmt">Eintragen</button><button class="wide" data-a="editFood">Nährwerte anpassen</button><button class="wide" data-a="toPick">Zurück</button>`;
   },
@@ -83,7 +84,7 @@ Object.assign(views, {
     const f = V.f, q = V.mode === 'quick', e = V.mode === 'entry', num_ = (id, t, v) => `<label>${t}<input id="${id}" inputmode="decimal" value="${fmt(v)}"></label>`;
     return `<h1>${q ? 'Nährwerte eintragen' : e ? 'Eintrag ändern' : 'Lebensmittel'}</h1><label>Name<input id="fn" maxlength="80" value="${esc(f.name)}"></label>
       ${q || e ? '' : `<label>Nährwerte gelten je<select id="fu"><option value="g" ${f.unit === 'g' ? 'selected' : ''}>100 g</option><option value="ml" ${f.unit === 'ml' ? 'selected' : ''}>100 ml</option><option value="Stück" ${f.unit === 'Stück' ? 'selected' : ''}>Stück</option></select></label>`}
-      <div class="grid two">${e && f.amount != null ? num_('famt', 'Menge in ' + f.unit, f.amount) : ''}${num_('fkcal', 'Kalorien (kcal)', f.kcal)}${num_('fp', 'Eiweiß (g)', f.p)}${num_('fc', 'Kohlenhydrate (g)', f.c)}${num_('ff', 'Fett (g)', f.f)}${q || e ? '' : num_('fport', 'Übliche Portion', f.portion)}</div>
+      <div class="grid two">${e && f.amount != null ? num_('famt', 'Menge in ' + f.unit, f.amount) : ''}${num_('fkcal', 'Kalorien (kcal)', f.kcal)}${num_('fp', 'Protein (g)', f.p)}${num_('fc', 'Kohlenhydrate (g)', f.c)}${num_('ff', 'Fett (g)', f.f)}${q || e ? '' : num_('fport', 'Übliche Portion', f.portion)}</div>
       ${e && f.amount != null ? '<p class="soft">Änderst du die Menge, rechnet die App die Nährwerte passend um.</p>' : ''}
       ${e ? `<label>Mahlzeit<select id="fmeal">${MEALS.map((m, k) => `<option value="${k}" ${k === f.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
       <button class="wide main" data-a="saveFood">Speichern</button><button class="wide" data-a="${e ? 'toFood' : 'toPick'}">Zurück</button>
@@ -108,11 +109,17 @@ function kcalCard(d, log) {
   const k = L.kcalDay(S, d), over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
   return `<section class="card kcal ${over ? 'over' : ''}"><div class="balance"><div class="ring"><svg viewBox="2.5 2.5 115 115" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
       <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
-    <div class="trio"><button data-a="setGoal" aria-label="Ziel ${k.goal ? int(k.goal) + ' kcal' : 'nicht festgelegt'}, ändern"><span>Ziel</span><b>${k.goal ? int(k.goal) : 'Festlegen'}</b></button><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div></div>
-    ${bars(L.total(log), ['p', 'c', 'f'])}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
+    <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div></div>
+    ${['p', 'c', 'f'].map(m => `<div class="prog"><div class="row top"><span>${NAMES[m]}</span><span><b>${int(k.ate[m])}</b>${k.macros ? ` von ${int(k.macros[m])}` : ''} g</span></div>${k.macros ? `<div class="track"><i class="m${m}" data-w="${k.macros[m] > 0 ? Math.min(100, k.ate[m] / k.macros[m] * 100) : k.ate[m] ? 100 : 0}"></i></div>` : ''}</div>`).join('')}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
 }
 
 // Die Auswahl gilt ab dem angezeigten Tag und bleibt an allen folgenden Tagen bestehen, bis sie geändert wird.
+function showSplit(m, K, skip) {
+  const kc = { p: Math.round(m.p * 4), f: Math.round(m.f * 9) }, pc = { p: Math.round(kc.p / K * 100), f: Math.round(kc.f / K * 100) }; kc.c = K - kc.p - kc.f; pc.c = 100 - pc.p - pc.f;
+  for (const k of ['p', 'c', 'f']) { $('#w' + k).style.width = kc[k] / K * 100 + '%'; $('#i' + k).textContent = `${int(kc[k])} kcal · ${pc[k]} %`; if (k !== skip) { $('#m' + k).value = int(m[k]); $('#m' + k).removeAttribute('aria-invalid'); } }
+}
+// Ausgangswerte beim Antippen eines Feldes, damit Zwischenstände beim Tippen nichts verfälschen.
+let macroBase = null;
 function aimPick(d) {
   const cur = S.phases.filter(x => x.d <= d).pop();
   return `<div class="aims" role="group" aria-label="Ernährungsziel">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>`;
@@ -135,7 +142,7 @@ function foodHits() {
   const q = V.q.trim().toLowerCase(), all = allFood(), hit = f => f.name.toLowerCase().includes(q);
   const recent = [...new Set([...S.log].reverse().map(e => e.food))].map(id => all.find(f => f.id === id)).filter(f => f && hit(f)).slice(0, 8), rest = all.filter(f => hit(f) && !recent.includes(f)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const own = rest.filter(f => S.foods.includes(f)), base = rest.filter(f => !S.foods.includes(f));
-  return [['Zuletzt verwendet', recent], ['Eigene', own], ['Grundnahrungsmittel', base]].map(([t, x]) => x.length ? `<h3>${t}</h3><div class="list">${x.map(f => `<button data-a="takeFood" data-id="${esc(f.id)}">${esc(f.name)}<br><span class="soft">${int(f.kcal)} kcal und ${fmt(f.p)} g Eiweiß je ${f.unit === 'Stück' ? 'Stück' : '100 ' + f.unit}</span></button>`).join('')}</div>` : '').join('') || '<p class="soft">Nichts gefunden.</p>';
+  return [['Zuletzt verwendet', recent], ['Eigene', own], ['Grundnahrungsmittel', base]].map(([t, x]) => x.length ? `<h3>${t}</h3><div class="list">${x.map(f => `<button data-a="takeFood" data-id="${esc(f.id)}">${esc(f.name)}<br><span class="soft">${int(f.kcal)} kcal und ${fmt(f.p)} g Protein je ${f.unit === 'Stück' ? 'Stück' : '100 ' + f.unit}</span></button>`).join('')}</div>` : '').join('') || '<p class="soft">Nichts gefunden.</p>';
 }
 const calc = () => { const a = V.amount; return a ? bars(L.portion(V.f, a)) : '<p class="soft">Gib eine Menge ein.</p>'; };
 const field = id => num($('#' + id).value.trim() || '0');
@@ -158,7 +165,7 @@ Object.assign(actions, {
     if (!m.kcal && !m.p && !m.c && !m.f) return toast('Trage mindestens einen Nährwert ein.');
     if (V.mode === 'food') {
       const portion = field('fport'), unit = $('#fu').value; if (!portion) return toast('Bitte prüfe die Portion.');
-      if (unit !== 'Stück' && m.p + m.c + m.f > 105) return toast('Eiweiß, Kohlenhydrate und Fett ergeben zusammen mehr als 100. Bitte prüfe die Werte.');
+      if (unit !== 'Stück' && m.p + m.c + m.f > 105) return toast('Protein, Kohlenhydrate und Fett ergeben zusammen mehr als 100. Bitte prüfe die Werte.');
       const food = { id: f.id, name, ...m, unit, portion }; S.foods = [...S.foods.filter(x => x.id !== f.id), food]; save();
       return go({ ...V, view: 'amount', f: food, amount: unit === f.unit && V.amount ? V.amount : portion });
     }
@@ -198,13 +205,14 @@ Object.assign(actions, {
   },
   async setGoal() {
     const k = L.kcalDay(S, V.d), from = V.d === L.day() ? 'heute' : dstr(noon(V.d));
-    const v = await askValue({ title: 'Tagesziel', text: `Gilt ab ${from}, bis du es wieder änderst. Leer lassen heißt kein Ziel.`, label: 'Ziel in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.goal || ''}"`, ok: 'Speichern', check: x => !x || (num(x) >= 500 && num(x) <= 9000) ? '' : 'Bitte gib ein Ziel zwischen 500 und 9000 kcal ein.' });
-    if (v != null) { S.targets = L.setDay(S.targets, V.d, v ? Math.round(num(v)) : 0); save(); render(true); toast(v ? `Tagesziel gilt ab ${from}` : 'Tagesziel entfernt'); }
+    const v = await askValue({ title: 'Tägliches Kalorienziel', text: `Gilt ab ${from}, bis du es wieder änderst. Leer lassen heißt kein Ziel.`, label: 'Ziel in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.goal || ''}"`, ok: 'Speichern', check: x => !x || (num(x) >= 500 && num(x) <= 9000) ? '' : 'Bitte gib ein Ziel zwischen 500 und 9000 kcal ein.' });
+    if (v != null) { const K = v ? Math.round(num(v)) : 0, m = k.macros || (K ? L.startSplit(K, lastKg()?.kg) : null), n = K ? L.split(K, m.p, m.f) : { p: null, f: null };
+      S.targets = L.setDay(S.targets, V.d, { kcal: K, p: n.p, f: n.f }); save(); render(true); toast(v ? `Kalorienziel gilt ab ${from}` : 'Kalorienziel entfernt');  }
   },
   async setBurn() {
     const k = L.kcalDay(S, V.d);
     const v = await askValue({ title: 'Verbrannte Kalorien', text: 'Summe für diesen Tag, zum Beispiel vom Training. Sie erhöht, was du noch essen kannst.', label: 'Verbrannt in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.burned || ''}"`, ok: 'Speichern', check: x => !x || (num(x) != null && num(x) <= 9000) ? '' : 'Bitte gib einen Wert zwischen 0 und 9000 kcal ein.' });
-    if (v != null) { const n = Math.round(num(v) || 0); S.burn = n ? L.setDay(S.burn, V.d, n) : S.burn.filter(x => x.d !== V.d); save(); render(true); toast('Gespeichert'); }
+    if (v != null) { const n = Math.round(num(v) || 0); S.burn = n ? L.setDay(S.burn, V.d, { kcal: n }) : S.burn.filter(x => x.d !== V.d); save(); render(true); toast('Gespeichert'); }
   },
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
@@ -239,11 +247,19 @@ document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
   if (d.f === 'fq') { V.q = el.value; $('#fhits').innerHTML = foodHits(); }
   if (d.f === 'amt') { V.amount = num(el.value) || 0; $('#calc').innerHTML = calc(); }
+  if (d.f === 'macro') {
+    const k = L.kcalDay(S, V.d), K = k.goal, g = num(el.value), max = Math.floor(K / (d.n === 'f' ? 9 : 4)), bad = g == null || g > max;
+    macroBase ||= k.macros; $('#em').textContent = bad ? `Bitte gib 0 bis ${max} g ein.` : ''; bad ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
+    const m = bad ? macroBase : L.setMacro(K, macroBase, d.n, g); S.targets = L.setDay(S.targets, V.d, { kcal: K, p: m.p, f: m.f }); save(); showSplit(m, K, d.n);
+  }
   if (d.f === 'theme') THEME.set(el.value);
   if (d.f === 'draft') { draft[d.n] = el.value; el.removeAttribute('aria-invalid'); $('#e' + d.n).textContent = ''; }
 });
 // Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
+document.addEventListener('focusin', e => { if (e.target.dataset.f === 'macro') { macroBase = L.kcalDay(S, V.d).macros; e.target.select(); } });
+document.addEventListener('focusout', e => { if (e.target.dataset.f === 'macro' && e.target.isConnected) { const k = L.kcalDay(S, V.d); macroBase = null; $('#em').textContent = ''; showSplit(k.macros, k.goal); } });
+new MutationObserver(() => { if ($('#wp')) { const k = L.kcalDay(S, V.d); macroBase = null; showSplit(k.macros, k.goal); } }).observe($('#v'), { childList: true });
 new MutationObserver(showStore).observe($('#v'), { childList: true });
 addEventListener('pagehide', keep);
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
