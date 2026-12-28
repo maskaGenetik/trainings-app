@@ -23,7 +23,8 @@
       await wait(25); n++;
       const bad = new Set(), at = `${w}×${h} Schrift ${px} ${name}: `, cw = d.documentElement.clientWidth;
       if (d.documentElement.scrollWidth > cw) bad.add('Seite zu breit');
-      d.querySelectorAll('main *, nav *').forEach(e => {
+      d.querySelectorAll('#splash *').forEach(e => { const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > h) bad.add('Ladebildschirm zu hoch'); });
+      d.querySelectorAll('main *, nav *, #splash *').forEach(e => {
         if (e.closest('svg') && e.tagName !== 'svg') return;
         const r = e.getBoundingClientRect(); if (!r.width) return; const t = `${e.tagName.toLowerCase()} „${(e.textContent || e.id).trim().slice(0, 24)}“`;
         if (r.right > cw + 1 || r.left < -1) bad.add('ragt heraus: ' + t);

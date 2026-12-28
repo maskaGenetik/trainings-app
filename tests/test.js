@@ -29,7 +29,8 @@
     const click = async s => { const b = $(s); if (!b) throw new Error('fehlt: ' + s); b.click(); await wait(30); };
     const type = (s, v) => { const i = $(s); i.value = v; i.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); };
     const store = () => JSON.parse(localStorage.getItem('trainings-app:v1'));
-    await open(); is('fragt zuerst nach dem Profil', [text().includes('Leg dein Profil an'), $('#tabs').hidden], [true, true]);
+    await open(); is('Ladebildschirm mit Version', $('#splash #ver').textContent, 'Version ' + (await (await fetch('../sw.js')).text()).match(/trainings-app-([\d.]+)/)[1]); await wait(1800); is('Ladebildschirm verschwindet', !!$('#splash'), false);
+    is('fragt zuerst nach dem Profil', [text().includes('Leg dein Profil an'), $('#tabs').hidden], [true, true]);
     await click('[data-a=saveProf]'); is('leeres Profil abgelehnt', [store(), [...f.contentDocument.querySelectorAll('.err')].filter(x => x.textContent).length], [null, 5]);
     type('#dname', '<u>Alex</u>'); type('#dbday', '1990-06-15'); type('#dheight', '190'); await wait(30); await open(); is('Profilentwurf übersteht Neuladen', [$('#dname').value, $('#dheight').value], ['<u>Alex</u>', '190']); type('#dkg', '88,5'); const m = $('input[name=sex][value=m]'); m.checked = true; m.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=saveProf]');
     is('Profil gespeichert', [store().profile.name, store().profile.bday, store().profile.height, store().profile.sex, store().body[0].kg], ['<u>Alex</u>', '1990-06-15', 190, 'm', 88.5]);

@@ -186,13 +186,17 @@ new MutationObserver(showStore).observe($('#v'), { childList: true });
 addEventListener('pagehide', keep);
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 new ResizeObserver(draw).observe($('#v'));
+// Ladebildschirm: bleibt, bis Daten und Ansicht bereit sind, mindestens aber gut eine Sekunde.
+async function endSplash() {
+  await new Promise(r => setTimeout(r, Math.max(0, 1200 - performance.now())));
+  $('#splash').classList.add('off'); await new Promise(r => setTimeout(r, 250)); $('#splash').remove();
+}
 (async () => {
-  let raw = 1; try { raw = localStorage.getItem(KEY); } catch (e) { /* schon als broken erkannt */ }
+  let raw = 1, note = broken ? 'Die gespeicherten Daten sind nicht lesbar. Siehe „Profil“.' : ''; try { raw = localStorage.getItem(KEY); } catch (e) { /* schon als broken erkannt */ }
   if (raw === null) {
     const old = await Promise.race([copy.read(), new Promise(r => setTimeout(r, 1500))]);
-    if (old) try { S = L.clean(JSON.parse(old)); save(); toast('Daten aus der zweiten Kopie wiederhergestellt'); } catch (e) { /* Kopie unbrauchbar */ }
+    if (old) try { S = L.clean(JSON.parse(old)); save(); note = 'Daten aus der zweiten Kopie wiederhergestellt'; } catch (e) { /* Kopie unbrauchbar */ }
   } else if (!broken && raw !== 1) copy.write(raw);
-  render();
+  render(); await endSplash(); if (note) toast(note);
 })();
-if (broken) toast('Die gespeicherten Daten sind nicht lesbar. Siehe „Profil“.');
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

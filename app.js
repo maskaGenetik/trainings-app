@@ -1,7 +1,8 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.6.0';
+const KEY = 'trainings-app:v1', VERSION = '1.7.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+$('#ver').textContent = `Version ${VERSION}`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const { fmt, num } = L;
 const dstr = (t, o = { day: '2-digit', month: '2-digit', year: 'numeric' }) => new Date(t).toLocaleDateString('de-DE', o);
