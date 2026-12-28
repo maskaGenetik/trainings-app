@@ -153,10 +153,9 @@ function weightCard() {
   const spans = inR.length ? L.spans(S.phases, from, today) : [], all = inR.length > 1 ? inR[inR.length - 1].kg - inR[0].kg : null;
   V.chart = inR.length ? { pts: inR.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht', from: noon(from), to: noon(today), spans: spans.some(s => s.aim !== 'none') ? spans.map(s => ({ aim: s.aim, name: AIM[s.aim], t0: noon(s.from), t1: noon(s.end) })) : null } : null;
   const list = [...b].reverse(), few = V.allB ? list : list.slice(0, 5);
-  return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2>
+  return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2><button class="quiet mid" data-a="weigh">Neues Gewicht eintragen</button>
         ${b.length ? `${inR.length ? `<p class="read" id="read">${all == null ? 'Ein Eintrag' : `${signed(all)} kg`} · ${RANGES[range][0]}</p><svg class="chart" id="chart" role="img"></svg>` : `<p>Kein Eintrag im Zeitraum „${RANGES[range][0]}“. Wähle einen längeren.</p>`}<button class="quiet" data-a="range">Zeitraum ändern</button>
         ${V.chart?.spans ? `<div class="phases">${[...spans].reverse().map(s => { const t = L.trend(inR, s), last = L.shift(s.end, -1); return `<div class="phase"><span class="key ${s.aim}"></span><span><b>${AIM[s.aim]}</b><br><span class="soft">${dstr(noon(s.from), SHORT)} bis ${last === today ? 'heute' : dstr(noon(last), SHORT)}</span></span><span>${t ? `<b>${signed(t.diff)} kg</b>${t.week == null ? '' : `<br><span class="soft">${signed(t.week)} kg pro Woche</span>`}` : '<span class="soft">Noch zu wenig Einträge</span>'}</span></div>`; }).join('')}</div>` : ''}` : '<p class="soft">Nach deinem ersten Eintrag erscheint hier der Verlauf.</p>'}
-        <h3>Neues Gewicht</h3><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${today}" max="${today}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
         ${b.length ? `<h3>Einträge</h3>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>`;
 }
 
@@ -220,7 +219,7 @@ Object.assign(actions, {
   allB() { V.allB = true; render(true); },
   range() {
     const d = $('#dlg'); let out = null;
-    d.innerHTML = `<h2>Zeitraum</h2><div class="pick">${Object.entries(RANGES).map(([k, r]) => `<button value="${k}" aria-pressed="${range === k}">${r[0]}</button>`).join('')}</div><button value="">Abbrechen</button>`;
+    d.innerHTML = `<h2>Zeitraum</h2><div class="opts">${Object.entries(RANGES).map(([k, r]) => `<button value="${k}" aria-pressed="${range === k}">${r[0]}</button>`).join('')}</div><button value="">Abbrechen</button>`;
     d.onclick = e => { const b = e.target.closest('button'); if (b) { out = b.value; d.close(); } else if (e.target === d) d.close(); };
     d.oncancel = null; d.onclose = () => { if (out) { range = out; render(true); } $('[data-a=range]')?.focus({ preventScroll: true }); };
     d.showModal(); d.querySelector('[aria-pressed=true]').focus();
@@ -246,7 +245,20 @@ Object.assign(actions, {
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
-  weigh() { go({ tab: 'food' }); $('#bkg').scrollIntoView({ block: 'center' }); $('#bkg').focus({ preventScroll: true }); }
+  weigh() {
+    const d = $('#dlg'), today = L.day(); let ok = false;
+    d.innerHTML = `<h2>Neues Gewicht</h2><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off" aria-describedby="be"></label><label>Datum<input id="bd" type="date" value="${today}" max="${today}"></label><p class="err" id="be" role="status"></p><button class="main" value="ja">Eintragen</button><button value="">Abbrechen</button>`;
+    const done = () => {
+      const kg = num($('#bkg').value), day = $('#bd').value, noKg = !kg || kg < 20 || kg > 400, noDay = !day || day > today;
+      $('#bkg').setAttribute('aria-invalid', noKg); $('#bd').setAttribute('aria-invalid', !noKg && noDay);
+      if (noKg || noDay) { $('#be').textContent = noKg ? 'Bitte gib ein Gewicht zwischen 20 und 400 kg ein.' : 'Bitte prüfe das Datum.'; $(noKg ? '#bkg' : '#bd').focus(); return; }
+      S.body = [...S.body.filter(x => x.d !== day), { d: day, kg }]; ok = true; d.close();
+    };
+    d.onclick = e => { const b = e.target.closest('button'); if (b) b.value ? done() : d.close(); };
+    d.onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'bkg') { e.preventDefault(); done(); } };
+    d.oncancel = null; d.onclose = () => { d.onkeydown = null; if (ok) { save(); render(true); toast('Gewicht eingetragen'); } $('[data-a=weigh]')?.focus({ preventScroll: true }); };
+    d.showModal(); $('#bkg').focus();
+  }
 });
 
 // Schneidet die Bildmitte quadratisch zu und verkleinert sie. Das neue Bild enthält keine Zusatzdaten wie den Aufnahmeort.
