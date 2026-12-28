@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.33.1';
+const KEY = 'trainings-app:v1', VERSION = '2.34.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -83,7 +83,9 @@ const nameField = (s, id, f = '') => `<label>Name<input id="${id}" ${f} maxlengt
 // Laufendes Training: Zeit und Volumen der abgehakten Sätze
 const runTime = ms => { const s = Math.max(0, Math.floor(ms / 1e3)); return `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min ${s % 60} s`; };
 const runVol = s => L.summary(s, null, i => exOf(i).unit === 'Sek.').volume.toLocaleString('de-DE') + ' kg';
-const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textContent = runTime(Date.now() - S.active.start); $('#lv').textContent = runVol(S.active); };
+const runSets = s => s.items.reduce((a, i) => a + L.done(i).length, 0);
+const prevText = (t, unit) => !t ? '–' : t.w ? `${fmt(t.w)}\u00a0kg ×\u00a0${fmt(t.r)}` : `${fmt(t.r)}\u00a0${unit}`;
+const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textContent = runTime(Date.now() - S.active.start); $('#lv').textContent = runVol(S.active); $('#ls').textContent = runSets(S.active); };
 setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
 const views = {
   train() {
@@ -125,20 +127,20 @@ const views = {
   session() {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
     if (!s) { V = { tab: 'train' }; return views.train(); }
-    return `${live ? `<div class="live"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div></div>` : ''}<h1 id="sh"${live && isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>${live ? '' : `${placeBtn(s)}${nameField(s, 'sname', 'data-f="sname"')}<br>`}
+    return `${live ? `<div class="live"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>` : ''}<h1 id="sh"${live && isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>${live ? '' : `${placeBtn(s)}${nameField(s, 'sname', 'data-f="sname"')}<br>`}
       ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
       ${s.items.map((it, i) => {
-        const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), tip = live && a.text && S.workouts.some(w => w.id === s.wid && w.items.some(x => x.ex === it.ex)); let n = -1;
+        const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), tip = live && a.text && S.workouts.some(w => w.id === s.wid && w.items.some(x => x.ex === it.ex)); let n = -1;
         return `<section class="card"><h2>${esc(ex.name)}</h2>
           ${tip ? `<p class="hint ${a.kind}">${esc(a.text)}</p>` : ''}
-          <div class="set head"><span class="n">Satz</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
-          ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button>
+          <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
+          ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
             <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
             <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div></div>`; }).join('')}
-          <div class="row"><button class="text" data-a="addSet" data-i="${i}">Satz hinzufügen</button></div></section>`;
+          <button class="text adds" data-a="addSet" data-i="${i}">Satz hinzufügen</button></section>`;
       }).join('')}
-      ${live ? (s.items.length ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button>' : '<button class="wide main" data-a="pickLive">Übung hinzufügen</button>') + '<div class="foot"><button class="text" data-a="discard">Training verwerfen</button></div>'
+      ${live ? (s.items.length ? '<button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button>' : '<button class="wide main" data-a="pickLive">Übung hinzufügen</button>') + '<div class="foot"><button class="text" data-a="discard">Training verwerfen</button></div>'
       : `<button class="wide main" data-a="look" data-id="${esc(s.id)}">Fertig</button><button class="text" data-a="delS">Training löschen</button>`}`;
   }
 };
@@ -247,7 +249,7 @@ const actions = {
   },
   addSet(d) { const a = cur().items[d.i].sets; a.push({ w: (a.filter(L.plain).pop() || a[a.length - 1])?.w ?? null, r: null, done: false }); save(); render(true); },
   async kind(d) {
-    const t = cur().items[d.i].sets[d.j], k = await sheet(`<h2 tabindex="-1" autofocus>Art des Satzes</h2>${Object.entries(KIND).map(([v, n]) => `<button value="${v}" aria-pressed="${v === (t.kind || 'norm')}">${n}</button>`).join('')}<button class="text" value="weg">Satz löschen</button><button value="">Abbrechen</button>`, () => false);
+    const t = cur().items[d.i].sets[d.j], k = await lowSheet(`<h2 tabindex="-1" autofocus>Art des Satzes</h2>${Object.entries(KIND).map(([v, n]) => `<button value="${v}" aria-pressed="${v === (t.kind || 'norm')}">${n}</button>`).join('')}<button class="text" value="weg">Satz löschen</button>`);
     if (!k) return; if (k === 'weg') return actions.dropSet(`${d.i}-${d.j}`);
     if (k === 'norm') delete t.kind; else t.kind = k;
     save(); render(true); $(`[data-s="${d.i}-${d.j}"] .sn`)?.focus({ preventScroll: true });

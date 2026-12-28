@@ -264,6 +264,21 @@ function sheet(html, check) {
     d.showModal();
   });
 }
+// Fenster, das von unten hochkommt; schließen durch Wegwischen nach unten, Tipp auf den Griff oder daneben
+function lowSheet(html) {
+  return new Promise(res => {
+    const d = $('#dlg'); let out = null, g = null, zu = false;
+    const shut = v => { if (zu) return; zu = true; out = v || null; d.classList.add('zu'); d.style.transform = 'translateY(100%)'; setTimeout(() => d.close(), 180); };
+    d.innerHTML = `<button class="grab" value="" aria-label="Schließen"><i></i></button>${html}`; d.classList.add('low');
+    d.onclick = e => { const b = e.target.closest('button'); if (b) shut(b.value); else if (e.target === d && e.clientY < d.getBoundingClientRect().top) shut(); };
+    d.oncancel = e => { e.preventDefault(); shut(); };
+    d.onpointerdown = e => { g = e.isPrimary !== false && (d.classList.contains('fits') || e.target.closest('.grab,h2')) ? { y: e.clientY, t: Date.now(), dy: 0, on: false } : null; };
+    d.onpointermove = e => { if (!g || zu) return; g.dy = Math.max(0, e.clientY - g.y); if (!g.on) { if (g.dy < 8) return; g.on = true; d.classList.add('zieh'); try { d.setPointerCapture(e.pointerId); } catch {} } d.style.transform = `translateY(${g.dy}px)`; };
+    d.onpointerup = d.onpointercancel = e => { const q = g; g = null; if (!q?.on) return; d.classList.remove('zieh'); swMute(); if (e.type === 'pointerup' && (q.dy > 90 || (q.dy > 25 && q.dy / (Date.now() - q.t + 1) > .5))) shut(); else d.style.transform = ''; };
+    d.onclose = () => { d.classList.remove('low', 'zu', 'zieh', 'fits'); d.style.transform = ''; d.onpointerdown = d.onpointermove = d.onpointerup = d.onpointercancel = d.oncancel = null; res(out); };
+    d.showModal(); d.classList.toggle('fits', d.scrollHeight <= d.clientHeight + 1);
+  });
+}
 // Alle selbst eingetragenen Orte, zuletzt benutzte zuerst
 const places = () => [...new Set([S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(Boolean))];
 const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
