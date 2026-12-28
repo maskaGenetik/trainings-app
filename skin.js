@@ -39,12 +39,13 @@ views.skinForm = () => {
       <label>Produkt (optional)<input id="sn" maxlength="60" autocomplete="off" value="${esc(f.name)}"></label>
       <fieldset><legend>Wann</legend><div class="pick bar">${Object.entries(SLOTS).map(([t, [n]]) => box('checkbox', 'sslot', t, n, f[t])).join('')}</div></fieldset>
       <fieldset><legend>Tage</legend><div class="pick bar wd">${WD.map((n, i) => box('checkbox', 'sday', i, n, f.days.includes(i))).join('')}</div></fieldset>
+      <label>Gilt ab<input id="sf" type="date" value="${f.from}" min="${L.skinMin(S, f)}" max="${L.day()}"></label>
       <button class="wide main" data-a="skinSave">Speichern</button><button class="wide" data-a="${f.id || S.skin.length ? 'skinEdit' : 'toSkin'}">Abbrechen</button>${f.id ? '<button class="text" data-a="skinDrop">Schritt entfernen</button>' : ''}</div>`;
 };
 Object.assign(actions, {
   toSkin: () => go({ tab: 'skin', d: V.d }),
   skinEdit: () => go({ tab: 'skin', d: V.d, view: 'skinEdit' }),
-  skinNew: () => go({ tab: 'skin', d: V.d, view: 'skinForm', f: { id: null, step: L.SKIN[0], name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6] } }),
+  skinNew: () => go({ tab: 'skin', d: V.d, view: 'skinForm', f: { id: null, step: L.SKIN[0], name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6], from: V.d || L.day() } }),
   skinForm(d) { const x = S.skin.find(o => o.id === d.id); if (x) go({ tab: 'skin', d: V.d, view: 'skinForm', f: structuredClone(x) }); },
   skinBase() { S.skin = [['Reinigung', true, true], ['Feuchtigkeitspflege', true, true], ['Sonnenschutz', true, false]].map(([step, am, pm]) => ({ id: 'h-' + uid(), step, name: '', am, pm, days: [0, 1, 2, 3, 4, 5, 6], from: V.d || L.day(), to: null })); save(); actions.toSkin(); },
   skinTick(d) {
@@ -61,11 +62,12 @@ Object.assign(actions, {
     const on = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value), slot = on('sslot'), days = on('sday').map(Number);
     if (!slot.length) return toast('Wähle morgens, abends oder beides.');
     if (!days.length) return toast('Wähle mindestens einen Tag.');
-    const x = { id: V.f.id, step: on('sstep')[0], name: $('#sn').value.trim(), am: slot.includes('am'), pm: slot.includes('pm'), days };
-    Object.assign(S, L.skinSave(S, x, 'h-' + uid(), L.day(), V.d || L.day())); save(); toast('Gespeichert'); actions.skinEdit();
+    const from = $('#sf').value; if (!from || from > L.day() || from < L.skinMin(S, V.f)) return toast('Bitte prüfe das Datum unter „Gilt ab“.');
+    const x = { id: V.f.id, step: on('sstep')[0], name: $('#sn').value.trim(), am: slot.includes('am'), pm: slot.includes('pm'), days, from };
+    Object.assign(S, L.skinSave(S, x, 'h-' + uid(), L.day(), from)); save(); toast('Gespeichert'); actions.skinEdit();
   },
   async skinDrop() {
-    if (await ask('Schritt entfernen?', 'Was du an früheren Tagen abgehakt hast, bleibt erhalten.', [['ja', 'Entfernen', 'main']]) !== 'ja') return;
+    if (await ask('Schritt entfernen?', 'Der Schritt entfällt ab heute. Frühere Tage bleiben unverändert.', [['ja', 'Entfernen', 'main']]) !== 'ja') return;
     Object.assign(S, L.skinDrop(S, V.f.id, L.day())); save(); actions[S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin']();
   }
 });

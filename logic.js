@@ -175,12 +175,15 @@ const L = (() => {
   const skinSave = (s, x, id, today, from) => {
     const old = s.skin.find(o => o.id === x.id);
     if (!old) return { skin: [...s.skin, { ...x, id, from, to: null }], skinDone: s.skinDone };
+    const start = x.from ?? old.from;
     const same = old.am === x.am && old.pm === x.pm && String(old.days) === String(x.days);
-    if (same || old.from >= today) return { skin: s.skin.map(o => o === old ? { ...x, from: old.from, to: null } : o), skinDone: s.skinDone };
-    return { skin: s.skin.flatMap(o => o === old ? [{ ...old, to: today }, { ...x, id, from: today, to: null }] : [o]), skinDone: s.skinDone.map(o => o.id === x.id && o.d >= today ? { ...o, id } : o) };
+    if (same || old.from >= today || start >= today) return { skin: s.skin.map(o => o === old ? { ...x, from: start, to: null } : o), skinDone: s.skinDone };
+    return { skin: s.skin.flatMap(o => o === old ? [{ ...old, from: start, to: today }, { ...x, id, from: today, to: null }] : [o]), skinDone: s.skinDone.map(o => o.id === x.id && o.d >= today ? { ...o, id } : o) };
   };
+  // Frühester Beginn: nicht vor dem Ende der Fassung, die dieser Schritt nach einer Planänderung abgelöst hat
+  const skinMin = (s, x) => x.id && s.skin.some(o => o.to && o.to === x.from && o.step === x.step) ? x.from : '2000-01-01';
   const skinDrop = (s, id, today) => {
-    const past = s.skinDone.some(o => o.id === id && o.d < today);
+    const past = s.skin.some(o => o.id === id && o.from < today);
     return { skin: past ? s.skin.map(o => o.id === id ? { ...o, to: today } : o) : s.skin.filter(o => o.id !== id), skinDone: s.skinDone.filter(o => o.id !== id || (past && o.d < today)) };
   };
   // Bewegung eines Tages: beendete Trainings, Minuten Cardio oder ein eingetragener Ruhetag (zählt nur ohne Training und Cardio).
@@ -252,5 +255,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinDrop, moved, week, spans, trend, empty, clean, merge };
+  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinMin, skinDrop, moved, week, spans, trend, empty, clean, merge };
 })();
