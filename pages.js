@@ -191,11 +191,17 @@ function peekFine(e, c) {
 // Übersicht: die Woche von Montag bis Sonntag, darunter was heute geschafft ist
 const MOVES = { train: ['Training', '<path d="M4.5 9v6M8 6.5v11M16 6.5v11M19.5 9v6M8 12h8"/>'], cardio: ['Cardio', '<path d="M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5H21"/>'], rest: ['Ruhetag', '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>'] };
 const moveIcon = k => `<span class="mv ${k}" aria-hidden="true">${MOVES[k] ? ICON(MOVES[k][1]) : ''}</span>`;
-const GOALS = { food: '<ellipse cx="14.7" cy="9.3" rx="6.6" ry="5" transform="rotate(-45 14.7 9.3)"/><path d="M9.3 12.8L6.4 15.7A1.9 1.9 0 1 0 4.9 19.1 1.9 1.9 0 1 0 8.3 17.6L11.2 14.7"/>', pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>' };
+const GOALS = { food: '<path d="M12 10V6.8M9.9 13.7l-2.8 1.8M14.1 13.7l2.8 1.8"/><circle cx="12" cy="12.5" r="2.5"/><circle cx="12" cy="4.6" r="2.2"/><circle cx="5.2" cy="16.7" r="2.2"/><circle cx="18.8" cy="16.7" r="2.2"/>', pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>' };
 // Kreis: part von 0 bis 1; ganz geschlossen nur, wenn das Ziel erreicht ist (runde Enden brauchen etwas Abstand)
 function pie(a, name, icon, part, note) {
   const ok = part >= 1, w = ok ? 100 : Math.min(92, Math.round(part * 100));
   return `<button class="pie ${a}${ok ? ' ok' : ''}" data-a="${a}" aria-label="${name}: ${ok ? 'erreicht' : note || (w ? 'teilweise erreicht' : 'offen')}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="bg" cx="24" cy="24" r="20.5"/>${w ? `<circle class="fg" cx="24" cy="24" r="20.5" pathLength="100" stroke-dasharray="${w} 100" transform="rotate(-90 24 24)"/>` : ''}<g class="ic" transform="translate(12 12)">${icon}</g></svg><b>${name}</b>${note ? `<span class="soft">${note}</span>` : ''}</button>`;
+}
+// Heute beendete Trainings: Name, Sätze, Volumen und geschätzte Kalorien
+function doneToday(d) {
+  const kg = ([...S.body].sort((a, b) => a.d.localeCompare(b.d)).filter(x => x.d <= d).pop() || lastKg())?.kg, big = n => n.toLocaleString('de-DE');
+  return S.sessions.filter(x => L.day(x.start) === d).sort((a, b) => a.start - b.start).map(x => { const q = L.summary(x, kg, i => exOf(i).unit === 'Sek.');
+    return `<div class="tdw"><h3>${esc(x.name)}</h3><div class="figs">${[[big(q.sets), q.sets === 1 ? 'Satz' : 'Sätze'], [big(q.volume) + ' kg', 'Volumen'], ...(q.kcal ? [['ca. ' + big(q.kcal), 'kcal']] : [])].map(([v, t]) => `<div class="soft"><b>${v}</b>${t}</div>`).join('')}</div></div>`; }).join('');
 }
 function todayCard() {
   const d = L.day(), k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
@@ -203,7 +209,7 @@ function todayCard() {
       <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.min && 'cardio', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
       <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p>
       <div class="wka"><button class="quiet hot" data-a="cardio">Cardio eintragen</button>${m.trained || m.min ? '' : `<button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button>`}</div>
-      <h2 class="tdh">Heute</h2><div class="pies">${pie('cardio', 'Bewegung', MOVES[m.trained || !m.ok ? 'train' : m.min ? 'cardio' : 'rest'][1], m.ok ? 1 : 0)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}</div></section>`;
+      <h2 class="tdh">Heute</h2><div class="pies">${pie('cardio', 'Bewegung', MOVES[m.trained || !m.ok ? 'train' : m.min ? 'cardio' : 'rest'][1], m.ok ? 1 : 0)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}</div>${doneToday(d)}</section>`;
 }
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);

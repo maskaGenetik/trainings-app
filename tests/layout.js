@@ -6,7 +6,7 @@
   const now = Date.now(), D = 864e5, ids = ['schulterdruecken-kurzhantel', 'langhantelrudern-untergriff', 'reverse-butterfly-maschine'];
   const plan = { sets: 3, lo: 8, hi: 12, weight: 112.5 }, data = L.empty();
   data.workouts = [{ id: 'a', name: 'Oberkörper mit Schwerpunkt Schulterstabilisation', items: ids.map(ex => ({ ex, ...plan })) }, { id: 'b', name: 'Unterkörper', items: [{ ex: 'kniebeuge', ...plan }] }];
-  data.sessions = [9, 5, 1].map((n, k) => ({ id: 's' + k, wid: 'b', name: 'Unterkörper', start: now - n * D, end: now - n * D + 5e6, items: ['kniebeuge', ...ids].map(ex => ({ ex, name: ex, plan, sets: [0, 1, 2].map(() => ({ w: 112.5 + k * 2.5, r: 12, done: true })) })) }));
+  data.sessions = [9, 5, 0].map((n, k) => ({ id: 's' + k, wid: 'b', name: 'Unterkörper', start: now - n * D, end: now - n * D + 5e6, items: ['kniebeuge', ...ids].map(ex => ({ ex, name: ex, plan, sets: [0, 1, 2].map(() => ({ w: 112.5 + k * 2.5, r: 12, done: true })) })) }));
   data.body = [40, 20, 1].map((n, k) => ({ d: L.day(now - n * D), kg: 101.25 + k }));
   data.phases = [{ d: L.day(now - 35 * D), aim: 'bulk' }, { d: L.day(now - 21 * D), aim: 'maintain' }, { d: L.day(now - 10 * D), aim: 'cut' }];
   data.targets = [{ d: L.day(now - 9 * D), kcal: 3250 }]; data.burn = [{ d: L.day(), kcal: 1420 }];

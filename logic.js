@@ -152,6 +152,13 @@ const L = (() => {
     return { goal, burned, eaten, ate, more: extras(list), fiber: own ?? FIBER, macros: goal ? split(goal, t.p ?? st.p, t.f ?? st.f) : null, left: goal ? goal + burned - eaten : null, part: goal ? Math.min(1, eaten / (goal + burned)) : 0 };
   };
   const setDay = (a, d, o) => [...a.filter(x => x.d !== d), { d, ...o }].sort((x, y) => x.d.localeCompare(y.d));
+  // Zusammenfassung eines beendeten Trainings. Volumen = Gewicht mal Wiederholungen, ohne Übungen auf Zeit (timed).
+  // Energie grob geschätzt: MET mal Körpergewicht mal Stunden, Ruheumsatz enthalten; 5 MET für Krafttraining mit Kniebeugen und Kreuzheben (2024 Adult Compendium of Physical Activities, Code 02052).
+  // Ohne Körpergewicht oder ab 4 Stunden (vermutlich vergessen zu beenden) keine Angabe.
+  const MET = 5, summary = (x, kg, timed = () => false) => {
+    const h = x.end ? (x.end - x.start) / 36e5 : 0, kcal = kg && h > 0 && h < 4 ? Math.round(MET * kg * h) : 0;
+    return { sets: x.items.reduce((a, i) => a + done(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(done).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
+  };
   // Bewegung eines Tages: beendete Trainings, Minuten Cardio oder ein eingetragener Ruhetag (zählt nur ohne Training und Cardio).
   const moved = (s, d) => { const count = s.sessions.filter(x => day(x.start) === d).length, trained = count > 0, min = s.cardio.find(x => x.d === d)?.min || 0, rest = !trained && !min && s.rest.some(x => x.d === d); return { d, count, trained, min, rest, ok: trained || min > 0 || rest }; };
   // Montag bis Sonntag der Woche von d. Vergangene Tage ohne Eintrag gelten ab dem ersten Tag mit Daten als Ruhetag.
@@ -219,5 +226,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, moved, week, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, moved, week, spans, trend, empty, clean, merge };
 })();
