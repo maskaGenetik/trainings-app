@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.32.0';
+const KEY = 'trainings-app:v1', VERSION = '2.33.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -76,6 +76,7 @@ const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5
 const backupDue = () => (S.sessions.length || S.log.length || S.skin.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
 
 const FREE = 'Freies Workout', isFree = s => s.wid.startsWith('frei-');
+const KIND = { norm: 'Normaler Satz', warm: 'Aufwärmsatz', fail: 'Failure-Satz', drop: 'Dropsatz' };
 // Name, falls das Feld leer bleibt
 const baseName = s => isFree(s) ? FREE : S.workouts.find(w => w.id === s.wid)?.name || 'Training';
 const nameField = (s, id, f = '') => `<label>Name<input id="${id}" ${f} maxlength="60" autocomplete="off" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></label>`;
@@ -124,19 +125,18 @@ const views = {
   session() {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
     if (!s) { V = { tab: 'train' }; return views.train(); }
-    return `${live ? `<div class="live"><div class="soft">Zeit<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div></div>` : ''}<h1 id="sh">${esc(s.name)}</h1>${live ? '' : `${placeBtn(s)}${nameField(s, 'sname', 'data-f="sname"')}<br>`}
+    return `${live ? `<div class="live"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div></div>` : ''}<h1 id="sh"${live && isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>${live ? '' : `${placeBtn(s)}${nameField(s, 'sname', 'data-f="sname"')}<br>`}
       ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
       ${s.items.map((it, i) => {
-        const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p);
+        const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), tip = live && a.text && S.workouts.some(w => w.id === s.wid && w.items.some(x => x.ex === it.ex)); let n = -1;
         return `<section class="card"><h2>${esc(ex.name)}</h2>
-          ${p ? `<p class="soft">Zuletzt am ${dstr(p.s.start)}: ${L.done(p.item).map(x => `${fmt(x.w)} × ${fmt(x.r)}`).join(', ')}</p>` : ''}
-          ${live ? `<p class="hint ${a.kind}">${esc(a.text)}</p>` : ''}
-          <div class="set head"><span></span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
-          ${it.sets.map((t, j) => `<div class="set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><span class="n">${j + 1}</span>
+          ${tip ? `<p class="hint ${a.kind}">${esc(a.text)}</p>` : ''}
+          <div class="set head"><span class="n">Satz</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
+          ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button>
             <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
-            <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(a.reps[Math.min(j, a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
-            <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div>`).join('')}
-          <div class="row"><button class="text" data-a="addSet" data-i="${i}">Satz hinzufügen</button>${it.sets.length > 1 ? `<button class="text" data-a="rmSet" data-i="${i}">Letzten Satz entfernen</button>` : ''}</div></section>`;
+            <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
+            <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div></div>`; }).join('')}
+          <div class="row"><button class="text" data-a="addSet" data-i="${i}">Satz hinzufügen</button></div></section>`;
       }).join('')}
       ${live ? (s.items.length ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button>' : '<button class="wide main" data-a="pickLive">Übung hinzufügen</button>') + '<div class="foot"><button class="text" data-a="discard">Training verwerfen</button></div>'
       : `<button class="wide main" data-a="look" data-id="${esc(s.id)}">Fertig</button><button class="text" data-a="delS">Training löschen</button>`}`;
@@ -245,8 +245,23 @@ const actions = {
     }
     save(); const row = $(`[data-s="${d.i}-${d.j}"]`); row.classList.toggle('done', t.done); row.querySelector('.tick').setAttribute('aria-pressed', t.done); showLive();
   },
-  addSet(d) { const a = cur().items[d.i].sets; a.push({ w: a[a.length - 1]?.w ?? null, r: null, done: false }); save(); render(true); },
-  rmSet(d) { cur().items[d.i].sets.pop(); save(); render(true); },
+  addSet(d) { const a = cur().items[d.i].sets; a.push({ w: (a.filter(L.plain).pop() || a[a.length - 1])?.w ?? null, r: null, done: false }); save(); render(true); },
+  async kind(d) {
+    const t = cur().items[d.i].sets[d.j], k = await sheet(`<h2 tabindex="-1" autofocus>Art des Satzes</h2>${Object.entries(KIND).map(([v, n]) => `<button value="${v}" aria-pressed="${v === (t.kind || 'norm')}">${n}</button>`).join('')}<button class="text" value="weg">Satz löschen</button><button value="">Abbrechen</button>`, () => false);
+    if (!k) return; if (k === 'weg') return actions.dropSet(`${d.i}-${d.j}`);
+    if (k === 'norm') delete t.kind; else t.kind = k;
+    save(); render(true); $(`[data-s="${d.i}-${d.j}"] .sn`)?.focus({ preventScroll: true });
+  },
+  // Mit dem letzten Satz verschwindet auch die Übung; „Rückgängig“ holt beides zurück.
+  dropSet(id) {
+    const [i, j] = id.split('-').map(Number), s = cur(), live = s === S.active, it = s?.items[i], t = it?.sets[j]; if (!t) return;
+    if (!live && s.items.length === 1 && it.sets.length === 1) return toast('Ein Training braucht mindestens einen Satz.');
+    it.sets.splice(j, 1); const gone = !it.sets.length; if (gone) s.items.splice(i, 1); save(); render(true);
+    toast(gone ? `${exOf(it).name} entfernt` : 'Satz gelöscht', () => {
+      if (live ? S.active !== s : !S.sessions.includes(s)) return;
+      it.sets.splice(j, 0, t); if (!s.items.includes(it)) s.items.splice(i, 0, it); save(); if (V.view === 'session') render(true);
+    });
+  },
   async finish() {
     const s = S.active, n = s.items.reduce((a, i) => a + L.done(i).length, 0), open = s.items.reduce((a, i) => a + i.sets.length, 0) - n;
     if (!n) return toast('Hake zuerst mindestens einen Satz ab.');
@@ -285,7 +300,7 @@ document.addEventListener('input', e => {
     const sets = cur().items[d.i].sets, t = sets[d.j], v = num(el.value), ok = el.value.trim() === '' ? !t.done : v != null && (d.n === 'w' || (Number.isInteger(v) && v > 0));
     bad(!ok); if (!ok) return;
     const old = t[d.n]; t[d.n] = el.value.trim() === '' ? null : v;
-    if (d.n === 'w') sets.forEach((x, j) => { if (j > d.j && !x.done && x.w === old) { x.w = t.w; $(`#w${d.i}-${j}`).value = fmt(x.w); } });
+    if (d.n === 'w' && L.plain(t)) sets.forEach((x, j) => { if (j > d.j && L.plain(x) && !x.done && x.w === old) { x.w = t.w; $(`#w${d.i}-${j}`).value = fmt(x.w); } });
     save();
   }
 });

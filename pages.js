@@ -226,7 +226,7 @@ function feed() {
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
   return `<h1>${esc(x.name)}</h1><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="card">${trainFigs(x)}</section>
-      ${x.items.map(i => { const e = exOf(i); return `<section class="card"><div class="lookh">${exPic(i.ex)}<h2>${esc(e.name)}</h2></div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td>${n + 1}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
+      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="card"><div class="lookh">${exPic(i.ex)}<h2>${esc(e.name)}</h2></div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
       ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
 };
 function todayCard() {
@@ -386,7 +386,7 @@ Object.assign(actions, {
     const x = S.sessions.find(s => s.id === d.id); if (!x) return;
     const p = await sheet(`<h2>Als Routine speichern</h2><label>Name<input id="rn" maxlength="60" autocomplete="off" value="${x.name === FREE ? '' : esc(x.name)}"></label><button class="main" value="ja">Speichern</button><button value="">Abbrechen</button>`, () => {
       const name = $('#rn').value.trim(); if (!name) { $('#rn').setAttribute('aria-invalid', 'true'); $('#rn').focus(); return false; }
-      const w = { id: uid(), name, items: x.items.map(i => { const q = L.done(i); return { ex: i.ex, sets: Math.min(20, q.length) || i.plan.sets, lo: i.plan.lo, hi: i.plan.hi, weight: Math.max(0, ...q.map(t => t.w)) || null }; }) };
+      const w = { id: uid(), name, items: x.items.map(i => { const q = L.main(i); return { ex: i.ex, sets: Math.min(20, q.length) || i.plan.sets, lo: i.plan.lo, hi: i.plan.hi, weight: Math.max(0, ...q.map(t => t.w)) || null }; }) };
       S.workouts.push(w); x.wid = w.id; x.name = name; save(); return true;
     });
     if (p === 'ja') { toast('Routine gespeichert'); render(true); }
@@ -459,11 +459,11 @@ document.addEventListener('input', e => {
 });
 // Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
-// Wischen nach links: leicht zeigt ein Kreuz zum Löschen, weit löscht sofort. Supplements mit Rückfrage, Lebensmittel mit „Rückgängig“.
+// Wischen nach links: leicht zeigt ein Kreuz zum Löschen, weit löscht sofort. Supplements mit Rückfrage, Lebensmittel und Sätze mit „Rückgängig“.
 const SW = 60; let sw = null, swOpen = null, swiped = false;
 const swSet = (el, x) => { el.querySelector('.front').style.transform = x ? `translateX(${x}px)` : ''; el.classList.toggle('on', x < 0); };
 const swShut = () => { if (swOpen) swSet(swOpen, 0); swOpen = null; };
-const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
+const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'set') actions.dropSet(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
 const swMute = () => { swiped = true; setTimeout(() => { swiped = false; }, 50); };
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest?.('.swipe'), was = swOpen; swiped = false; sw = null; if (e.isPrimary === false || e.target.closest?.('.del')) return;
