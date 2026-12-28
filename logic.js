@@ -153,7 +153,7 @@ const L = (() => {
   };
   const setDay = (a, d, o) => [...a.filter(x => x.d !== d), { d, ...o }].sort((x, y) => x.d.localeCompare(y.d));
   // Bewegung eines Tages: beendete Trainings und Minuten Cardio. Genug ist ein Training oder MOVE Minuten Cardio (150 Minuten pro Woche nach WHO, auf fünf Tage verteilt).
-  const MOVE = 30, moved = (s, d) => { const trained = s.sessions.some(x => day(x.start) === d), min = s.cardio.find(x => x.d === d)?.min || 0; return { d, trained, min, ok: trained || min >= MOVE }; };
+  const MOVE = 30, moved = (s, d) => { const count = s.sessions.filter(x => day(x.start) === d).length, trained = count > 0, min = s.cardio.find(x => x.d === d)?.min || 0; return { d, count, trained, min, ok: trained || min >= MOVE }; };
   // Montag bis Sonntag der Woche von d. Vergangene Tage ohne Eintrag gelten ab dem ersten Tag mit Daten als Ruhetag.
   const week = (s, d) => { const first = [...s.sessions.map(x => day(x.start)), ...[...s.cardio, ...s.log, ...s.taken].map(x => x.d)].sort()[0]; return Array.from({ length: 7 }, (_, i) => { const m = moved(s, shift(monday(d), i)); return { ...m, rest: !m.trained && !m.min && m.d < d && first != null && m.d >= first }; }); };
   // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
