@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.5.0';
+const KEY = 'trainings-app:v1', VERSION = '1.6.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -242,7 +242,7 @@ const actions = {
   async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'main']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'train', view: 'fort' }); },
   metric(d) { V.m = d.id; render(true); },
   moreS() { V.n = (V.n || 20) + 20; render(true); },
-  addB() { const kg = num($('#bkg').value), d = $('#bd').value; if (!kg || kg < 20 || kg > 400) return toast('Bitte gib ein Gewicht zwischen 20 und 400 kg ein.'); if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); S.body = [...S.body.filter(x => x.d !== d), { d, kg }]; save(); toast('Gewicht eingetragen'); render(); },
+  addB() { const kg = num($('#bkg').value), d = $('#bd').value; if (!kg || kg < 20 || kg > 400) return toast('Bitte gib ein Gewicht zwischen 20 und 400 kg ein.'); if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); S.body = [...S.body.filter(x => x.d !== d), { d, kg }]; save(); toast('Gewicht eingetragen'); render(true); },
   rmB(d) { S.body = S.body.filter(x => x.d !== d.id); save(); render(true); },
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Sicherung-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),

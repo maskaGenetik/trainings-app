@@ -43,8 +43,10 @@
     await click('[data-a=saveProf]'); const im = $('.id img'); await wait(50); is('Bild im Steckbrief', [im.naturalWidth, im.naturalHeight, store().profile.photo.length < 1e5], [320, 320, true]);
     is('Bild in der Sicherung', L.clean(store()).profile.photo === store().profile.photo, true); is('fremde Bildadresse abgelehnt', L.clean({ ...store(), profile: { ...store().profile, photo: 'https://example.com/a.png' } }).profile.photo, '');
     is('nur männlich und weiblich', [$('.id').textContent.includes('Männlich · '), /divers/i.test(text())], [true, false]);
-    const kg = () => $('.id').textContent.match(/([\d,]+) kg/)[1], add = async (d, v) => { type('#bd', d); type('#bkg', v); await click('[data-a=addB]'); };
+    const kg = () => $('.id').textContent.match(/([\d,]+) kg/)[1], add = async (d, v) => { await click('#tabs [data-id=food]'); type('#bd', d); type('#bkg', v); await click('[data-a=addB]'); await click('#tabs [data-id=prof]'); };
     await add(L.shift(L.day(), -3), '95'); is('älterer Eintrag ändert Steckbrief nicht', kg(), '88,5'); await add(L.day(), '87,9'); is('Steckbrief zeigt neues Gewicht sofort', kg(), '87,9');
+    is('Leiste', [...f.contentDocument.querySelectorAll('#tabs button')].map(b => b.dataset.id), ['over', 'train', 'food', 'prof']); is('Profil ohne Gewicht und Tagesziele', [!!$('#bkg'), text().includes('Tagesziel')], [false, false]); is('Zähler beginnt bei 0', $('.count b').textContent, '0');
+    await click('#tabs [data-id=over]'); await click('[data-a=weigh]'); is('Gewicht über Übersicht', f.contentDocument.activeElement.id, 'bkg');
     await click(`[data-a=rmB][data-id="${L.shift(L.day(), -3)}"]`);
     const prof = store().profile; await wait(100); localStorage.clear(); await open(); is('zweite Kopie stellt wieder her', [store()?.profile.name, text().includes('Leg dein Profil an')], ['Alex', false]);
     await open(); is('startet mit Übersicht', $('#tabs [aria-current]').textContent.trim(), 'Übersicht');
@@ -66,7 +68,7 @@
     await click('#tabs [data-id=train]'); await click('[data-a=start]'); is('schlägt 42,5 vor', [$('#w0-0').value, $('.hint.up') !== null], ['42,5', true]);
     type('#w0-0', '41'); is('Gewicht für Folgesätze', $('#w0-2').value, '41'); type('#w0-0', 'x'); is('Fehler markiert', $('#w0-0').getAttribute('aria-invalid'), 'true');
     await click('[data-a=discard]'); await click('#dlg button[value=ja]'); await wait(50); is('verworfen', store().active, null);
-    await click('#tabs [data-id=prof]'); type('#bkg', '90,4'); await click('[data-a=addB]'); is('Körpergewicht', store().body.map(b => b.kg), [90.4]);
+    await click('#tabs [data-id=prof]'); is('Zähler zählt nur Abgeschlossenes', [$('.count b').textContent, store().sessions.length], ['1', 1]); await click('#tabs [data-id=food]'); type('#bkg', '90,4'); await click('[data-a=addB]'); is('Körpergewicht', store().body.map(b => b.kg), [90.4]);
     await click('#tabs [data-id=train]'); await click('[data-a=fort]'); await click('[data-a=past]'); type('#r0-0', '7'); is('Vergangenes ändern', store().sessions[0].items[0].sets[0].r, 7);
     const before = JSON.stringify(store()); const c = L.clean(JSON.parse(before)); is('Sicherung vollständig', JSON.stringify(c), before);
     is('Zusammenführen ohne Dubletten', L.merge(c, c).sessions.length, 1);
@@ -75,7 +77,6 @@
     const near = (a, b) => Math.abs(a - b) < .06;
     is('Portion', L.portion({ kcal: 200, p: 10, c: 20, f: 5, unit: 'g' }, 150), { kcal: 300, p: 15, c: 30, f: 7.5 }); is('Portion Stück', L.portion({ kcal: 80, p: 7, c: .5, f: 5.5, unit: 'Stück' }, 2).kcal, 160);
     is('Monatswechsel', [L.shift('2026-12-31', 1), L.shift('2027-03-01', -1), L.shift('2026-03-28', 2)], ['2027-01-01', '2027-02-28', '2026-03-30']);
-    is('Zielvorschlag', L.goals({ kg: 90, height: 190, bday: '1990-01-01', sex: 'm', act: 1.6, aim: 'hold' }, '2026-06-01').kcal, 3050);
     is('Grundnahrungsmittel plausibel', L.BASE.filter(b => Math.abs(b.p * 4 + b.c * 4 + b.f * 9 - b.kcal) > Math.max(25, b.kcal * .15)).map(b => b.name), []);
     await click('#tabs [data-id=food]'); await click('[data-a=addFood][data-n="0"]'); type('#fq', 'hafer'); await click('[data-a=takeFood]'); type('#amt', '50'); await click('[data-a=saveAmt]');
     is('Essen eingetragen', [store().log[0].name, store().log[0].kcal, store().log[0].meal], ['Haferflocken', 185, 0]);
@@ -84,9 +85,6 @@
     type('#fp', '3'); await click('[data-a=saveFood]'); type('#amt', '300'); await click('[data-a=saveAmt]'); is('eigenes Lebensmittel', [store().foods[0].name, store().log[1].kcal], ['<i>Suppe</i>', 180]); is('kein HTML aus Lebensmittel', !!$('#v i:not([style])'), false);
     await click('[data-a=addFood][data-n="3"]'); await click('[data-a=quick]'); type('#fkcal', '250'); await click('[data-a=saveFood]'); is('Schnelleintrag', store().log[2].name, 'Schnelleintrag');
     localStorage.setItem('trainings-app:v1', JSON.stringify({ ...store(), log: store().log.map(e => ({ ...e, d: L.shift(e.d, -1) })) })); await open(); await click('#tabs [data-id=food]'); await click('[data-a=copy][data-n="0"]'); is('wie am Vortag', store().log.filter(e => e.d === L.day()).map(e => e.name), ['Haferflocken']);
-    await click('#tabs [data-id=prof]'); await click('[data-a=suggest]'); is('Vorschlag braucht Ziel', store().profile.kcal, null);
-    $('#paim').value = 'gain'; $('#paim').dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=suggest]'); is('Vorschlag übernommen', store().profile.kcal > 2000, true);
-    type('#gkcal', '50'); is('unmögliches Ziel abgelehnt', store().profile.kcal > 2000, true);
     is('Sicherung mit Ernährung vollständig', JSON.stringify(L.clean(store())), JSON.stringify(store()));
     const v1 = { app: 'trainings-app', v: 1, exercises: [], workouts: [{ id: 'a', name: 'Alt', items: [{ ex: 'latzug', sets: 3, lo: 5, hi: 8, weight: 40 }] }], sessions: [], active: null, body: [{ d: '2026-01-01', kg: 90 }], backup: null };
     localStorage.setItem('trainings-app:v1', JSON.stringify(v1)); await open(); is('alte Daten: Profil wird nachgefragt, Gewicht vorausgefüllt', [text().includes('Leg dein Profil an'), $('#dkg').value], [true, '90']);
@@ -98,8 +96,8 @@
     for (const [v, d] of Object.entries(STAENDE)) {
       localStorage.setItem('trainings-app:v1', JSON.stringify(d)); await open();
       if ($('#dname')) { type('#dname', 'Alex'); type('#dbday', '1990-06-15'); type('#dheight', '190'); $('input[value=m]').checked = true; $('input[value=m]').dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=saveProf]'); }
-      else { await click('#tabs [data-id=prof]'); type('#gkcal', '2900'); }
-      const { body, profile, ...rest } = d; is(`Daten aus ${v} vollständig`, [part(store(), rest), body.every(b => store().body.some(x => part(x, b))), ['name', 'bday', 'photo', 'height', 'sex', 'act', 'aim', 'p'].filter(k => profile?.[k] && k in profile && profile.bday).every(k => store().profile[k] === profile[k])], [true, true, true]);
+      else { await click('#tabs [data-id=food]'); type('#bkg', '88'); await click('[data-a=addB]'); }
+      const { body, profile, ...rest } = d; is(`Daten aus ${v} vollständig`, [part(store(), rest), body.every(b => store().body.some(x => part(x, b))), ['name', 'bday', 'photo', 'height', 'sex', 'act', 'aim', 'kcal', 'p', 'c', 'f'].filter(k => profile?.[k] && k in profile && profile.bday).every(k => store().profile[k] === profile[k])], [true, true, true]);
     }
     localStorage.setItem('trainings-app:v1', '{kaputt'); await open(); await click('[data-a=newW]'); is('defekte Daten bleiben', localStorage.getItem('trainings-app:v1'), '{kaputt');
     const fremd = performance.getEntriesByType('resource').concat(f.contentWindow.performance.getEntriesByType('resource')).filter(r => !r.name.startsWith(location.origin)); is('keine fremden Server', fremd.length, 0);

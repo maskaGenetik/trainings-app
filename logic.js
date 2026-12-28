@@ -83,20 +83,13 @@ const L = (() => {
     return e;
   };
 
-  // Zielvorschlag: Grundumsatz nach Mifflin-St Jeor mal Aktivität, plus Zuschlag oder Abzug.
-  // 'd' gab es bis Version 1.4.0 zur Auswahl und bleibt lesbar; dafür gilt der Mittelwert der beiden Formeln.
-  const goals = ({ kg, height, bday, sex, act, aim }, today = day()) => {
-    const base = 10 * kg + 6.25 * height - 5 * age(bday, today) + { m: 5, w: -161, d: -78 }[sex];
-    const kcal = Math.round((base * act + { hold: 0, gain: 250, lose: -400 }[aim]) / 50) * 50, p = Math.round(kg * 1.8 / 5) * 5, f = Math.round(kcal * .28 / 9 / 5) * 5;
-    return { kcal, p, f, c: Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4 / 5) * 5) };
-  };
-
   // Nächstes Workout: das in der Liste folgende nach dem zuletzt trainierten.
   const next = (workouts, sessions) => {
     const w = workouts.filter(x => x.items.length), l = [...sessions].sort((a, b) => b.start - a.start).find(s => w.some(x => x.id === s.wid));
     return w.length ? w[l ? (w.findIndex(x => x.id === l.wid) + 1) % w.length : 0] : null;
   };
 
+  // act, aim, kcal, p, c, f: Tagesziele bis Version 1.5.0. Werden nicht mehr angezeigt, bleiben aber erhalten.
   const PROFILE = { name: '', photo: '', height: null, bday: null, sex: '', act: 1.6, aim: '', kcal: null, p: null, c: null, f: null };
   const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
 
@@ -139,5 +132,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, goals, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
 })();

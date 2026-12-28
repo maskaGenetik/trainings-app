@@ -7,9 +7,7 @@ const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), -1) ? 'Ges
 const dayLog = d => S.log.filter(x => x.d === d);
 const allFood = () => [...S.foods, ...L.BASE.filter(b => !S.foods.some(f => f.id === b.id))];
 const amountText = x => x.amount == null ? '' : `${fmt(x.amount)} ${x.unit}`;
-// Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
-const bar = (k, v, goal, unit) => `<div class="bar ${k}"><div class="row top"><span>${NAMES[k] || esc(k)}</span><span><b>${int(v)}</b>${goal ? ` von ${int(goal)}` : ''} ${unit}</span></div>${goal ? `<div class="track"><i data-w="${Math.min(100, v / goal * 100)}"></i></div>` : ''}</div>`;
-const bars = (t, g, keys = L.MACROS) => keys.map(k => bar(k, t[k], g[k], k === 'kcal' ? 'kcal' : 'g')).join('');
+const bars = (t, keys = L.MACROS) => keys.map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${int(t[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
 
 const SEX = { m: 'Männlich', w: 'Weiblich' };
 const lastKg = () => [...S.body].sort((a, b) => b.d.localeCompare(a.d))[0];
@@ -27,7 +25,7 @@ function profileForm(first) {
 
 Object.assign(views, {
   setup() {
-    return `<div class="narrow"><h1>Leg dein Profil an</h1><p>Damit rechnet die App dein Alter und deine Tagesziele aus. Alles bleibt auf diesem Gerät.</p>${installHint()}
+    return `<div class="narrow"><h1>Leg dein Profil an</h1><p>Daraus entsteht dein Steckbrief. Alles bleibt auf diesem Gerät.</p>${installHint()}
       <section class="card">${profileForm(true)}<button class="main wide" data-a="saveProf">Profil anlegen</button></section>
       <p class="soft">Du hast schon eine Sicherung? Dann lade sie, statt alles neu einzugeben.</p><button class="wide" data-a="import">Sicherung laden</button></div>`;
   },
@@ -43,18 +41,18 @@ Object.assign(views, {
       <section class="card lead">${S.active ? `<h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button>`
         : n ? `<h2>Als Nächstes: ${esc(n.name)}</h2><p>${n.items.length} Übungen, los geht es mit ${esc(exOf(n.items[0]).name)}</p><button class="main wide" data-a="start" data-id="${esc(n.id)}">Training starten</button><button class="wide" data-a="tab" data-id="train">Anderes Workout wählen</button>`
         : '<h2>Leg dein erstes Workout an</h2><p>Stell dir Übungen zusammen oder lade unter „Profil“ eine Datei.</p><button class="main wide" data-a="newW">Workout erstellen</button>'}</section>
-      <section class="card"><h2>Ernährung heute</h2>${bars(t, p, ['kcal', 'p'])}<button class="wide" data-a="tab" data-id="food">Essen eintragen</button></section>
+      <section class="card"><h2>Ernährung heute</h2>${bars(t, ['kcal', 'p'])}<button class="wide" data-a="tab" data-id="food">Essen eintragen</button></section>
       <section class="card"><h2>Letzte 7 Tage</h2><p class="soft">${week.length} ${week.length === 1 ? 'Training' : 'Trainings'}${week.length ? ', Sätze pro Bereich' : ''}</p>${Object.entries(sets).sort((x, y) => y[1] - x[1]).map(([g, v]) => `<div class="line"><span>${esc(g)}</span><div class="track"><i data-w="${v / max * 100}"></i></div><b>${v}</b></div>`).join('')}</section>
-      <section class="card"><h2>Körpergewicht</h2>${l ? `<p class="big">${fmt(l.kg)} kg</p><p class="soft">${dstr(noon(l.d))}${old !== l ? `, ${l.kg >= old.kg ? '+' : '−'}${fmt(Math.abs(l.kg - old.kg))} kg seit ${dstr(noon(old.d))}` : ''}</p>` : '<p class="soft">Noch kein Eintrag</p>'}<button class="wide" data-a="tab" data-id="prof">Gewicht eintragen</button></section>
+      <section class="card"><h2>Körpergewicht</h2>${l ? `<p class="big">${fmt(l.kg)} kg</p><p class="soft">${dstr(noon(l.d))}${old !== l ? `, ${l.kg >= old.kg ? '+' : '−'}${fmt(Math.abs(l.kg - old.kg))} kg seit ${dstr(noon(old.d))}` : ''}</p>` : '<p class="soft">Noch kein Eintrag</p>'}<button class="wide" data-a="weigh">Gewicht eintragen</button></section>
       </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg unter „Profil“ wieder eine Sicherung an.</p>' : ''}`;
   },
   food() {
-    const d = V.d ||= L.day(), log = dayLog(d), p = S.profile, y = dayLog(L.shift(d, -1));
+    const d = V.d ||= L.day(), log = dayLog(d), y = dayLog(L.shift(d, -1));
     return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><h2>${longDay(d)}</h2><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
-      <section class="card">${bars(L.total(log), p)}${p.kcal ? '' : '<p class="soft">Noch kein Tagesziel. Du legst es unter „Profil“ fest.</p>'}</section>
+      <section class="card">${bars(L.total(log))}</section>
       <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="card"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
         <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Eiweiß'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
-        <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>`;
+        <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
   },
   foodPick() {
     return `<h1>${MEALS[V.meal]}</h1><label>Lebensmittel suchen<input id="fq" data-f="fq" value="${esc(V.q)}" autocomplete="off"></label><div id="fhits">${foodHits()}</div>
@@ -77,22 +75,22 @@ Object.assign(views, {
       ${e ? '<button class="text" data-a="delEntry">Eintrag löschen</button>' : S.foods.some(x => x.id === f.id) ? '<button class="text" data-a="delFood">Lebensmittel löschen</button>' : ''}`;
   },
   prof() {
-    const p = S.profile, b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), opt = (v, t, c) => `<option value="${v}" ${v === c ? 'selected' : ''}>${t}</option>`;
-    V.chart = b.length ? { pts: b.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht' } : null;
-    const list = b.reverse(), few = V.allB ? list : list.slice(0, 5);
+    const p = S.profile;
     return `<h1>Profil</h1>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
-      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · ${fmt(lastKg().kg)} kg` : ''}</p></div></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
-      <section class="card"><h2>Körpergewicht</h2><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${L.day()}" max="${L.day()}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
-        ${b.length ? `<svg class="chart" id="chart" role="img"></svg>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>
-      <section class="card"><h2>Tagesziele</h2>
-        <label>Alltag und Training<select id="pact" data-f="prof" data-n="act">${opt(1.4, 'Überwiegend sitzend', p.act)}${opt(1.6, 'Teils auf den Beinen, regelmäßig Sport', p.act)}${opt(1.8, 'Viel auf den Beinen, viel Sport', p.act)}</select></label>
-        <label>Ziel<select id="paim" data-f="prof" data-n="aim">${p.aim ? '' : opt('', 'Bitte wählen', '')}${opt('hold', 'Gewicht halten', p.aim)}${opt('gain', 'Langsam aufbauen', p.aim)}${opt('lose', 'Langsam abnehmen', p.aim)}</select></label><div class="grid two">${L.MACROS.map(k => `<label>${NAMES[k]} (${k === 'kcal' ? 'kcal' : 'g'})<input id="g${k}" data-f="prof" data-n="${k}" inputmode="numeric" value="${fmt(p[k])}"></label>`).join('')}</div>
-        <button class="wide" data-a="suggest">Vorschlag berechnen</button><p class="soft">Der Vorschlag nutzt die Mifflin-St-Jeor-Formel und ist nur ein Startwert. Wie sich dein Gewicht über zwei bis drei Wochen entwickelt, zählt mehr.</p></section>
+      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · ${fmt(lastKg().kg)} kg` : ''}</p></div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
       <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
       <section class="card"><h2>Übungen anpassen</h2><p class="soft">Name und kleinste Gewichtsstufe ändern, danach richtet sich der Steigerungshinweis.</p><button class="wide" data-a="exList">Übungen öffnen</button><h3>So wird gesteigert</h3><p class="soft">Schaffst du in allen Sätzen das obere Ende deines Bereichs, schlägt die App beim nächsten Mal die nächste Gewichtsstufe vor. Müdigkeit oder Schmerzen kennt sie nicht. Entscheide selbst.</p></section></div>
       <button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}. Die App sendet deine Einträge nirgendwohin.</p>`;
   }
 });
+
+function weightCard() {
+  const b = [...S.body].sort((x, y) => x.d.localeCompare(y.d));
+  V.chart = b.length ? { pts: b.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht' } : null;
+  const list = b.reverse(), few = V.allB ? list : list.slice(0, 5);
+  return `<section class="card"><h2>Körpergewicht</h2><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${L.day()}" max="${L.day()}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
+        ${b.length ? `<svg class="chart" id="chart" role="img"></svg>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>`;
+}
 
 function foodHits() {
   const q = V.q.trim().toLowerCase(), all = allFood(), hit = f => f.name.toLowerCase().includes(q);
@@ -100,7 +98,7 @@ function foodHits() {
   const own = rest.filter(f => S.foods.includes(f)), base = rest.filter(f => !S.foods.includes(f));
   return [['Zuletzt verwendet', recent], ['Eigene', own], ['Grundnahrungsmittel', base]].map(([t, x]) => x.length ? `<h3>${t}</h3><div class="list">${x.map(f => `<button data-a="takeFood" data-id="${esc(f.id)}">${esc(f.name)}<br><span class="soft">${int(f.kcal)} kcal und ${fmt(f.p)} g Eiweiß je ${f.unit === 'Stück' ? 'Stück' : '100 ' + f.unit}</span></button>`).join('')}</div>` : '').join('') || '<p class="soft">Nichts gefunden.</p>';
 }
-const calc = () => { const a = V.amount; return a ? bars(L.portion(V.f, a), {}) : '<p class="soft">Gib eine Menge ein.</p>'; };
+const calc = () => { const a = V.amount; return a ? bars(L.portion(V.f, a)) : '<p class="soft">Gib eine Menge ein.</p>'; };
 const field = id => num($('#' + id).value.trim() || '0');
 
 Object.assign(actions, {
@@ -150,12 +148,7 @@ Object.assign(actions, {
     draft = null; drafts.set('profil', null); save(); navigator.storage?.persist?.().then(showStore, () => {}); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
   },
   allB() { V.allB = true; render(true); },
-  suggest() {
-    const p = S.profile, l = lastKg();
-    if (!l) return toast('Trag zuerst dein Körpergewicht ein.');
-    if (!p.aim) return toast('Wähle zuerst dein Ziel aus.');
-    Object.assign(p, L.goals({ ...p, kg: l.kg })); save(); render(true); toast('Vorschlag eingetragen. Du kannst ihn anpassen.');
-  }
+  weigh() { go({ tab: 'food' }); $('#bkg').scrollIntoView({ block: 'center' }); $('#bkg').focus({ preventScroll: true }); }
 });
 
 // Schneidet die Bildmitte quadratisch zu und verkleinert sie. Das neue Bild enthält keine Zusatzdaten wie den Aufnahmeort.
@@ -181,19 +174,13 @@ async function showStore() {
   let ok = false; try { ok = await navigator.storage.persisted(); } catch (e) { /* unbekannt gilt als nein */ }
   if ($('#store')) $('#store').textContent = ok ? 'Speicher: Der Browser hat zugesagt, deine Daten nicht von selbst zu löschen.' : 'Speicher: Der Browser gibt keine Zusage, deine Daten dauerhaft zu behalten. Leg deshalb regelmäßig eine Sicherung an.';
 }
-const LIMITS = { kcal: [500, 9000], p: [1, 900], c: [0, 1500], f: [1, 600] };
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
   if (d.f === 'fq') { V.q = el.value; $('#fhits').innerHTML = foodHits(); }
   if (d.f === 'amt') { V.amount = num(el.value) || 0; $('#calc').innerHTML = calc(); }
   if (d.f === 'draft') { draft[d.n] = el.value; el.removeAttribute('aria-invalid'); $('#e' + d.n).textContent = ''; }
-  if (d.f === 'prof') {
-    let v = el.value; const lim = LIMITS[d.n];
-    if (d.n === 'act') v = Number(v);
-    if (lim) { v = v.trim() ? num(v) : null; const ok = v == null ? !el.value.trim() : v >= lim[0] && v <= lim[1]; ok ? el.removeAttribute('aria-invalid') : el.setAttribute('aria-invalid', 'true'); if (!ok) return; }
-    S.profile[d.n] = v; save();
-  }
 });
+// Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
 new MutationObserver(showStore).observe($('#v'), { childList: true });
 addEventListener('pagehide', keep);
