@@ -1,10 +1,12 @@
 # Trainings-App
 
-Trainings- und Ernährungstagebuch für das Handy mit vier Bereichen: Übersicht, Ernährung (Mahlzeiten, Nährwerte, Tagesbilanz aus Ziel, gegessen und verbrannt, Ziel Cut/Maintain/Bulk, Körpergewicht mit Verlauf je Phase), Training (eigene Workouts, Steigerungshinweis nach doppelter Progression, Verlaufskurven) und Profil (Steckbrief, Workout-Zähler, Einstellungen mit Design und Sicherung). Dazu kommen gesättigte und ungesättigte Fettsäuren, Ballaststoffe und Supplements zum Abhaken. Die Nährwerte der Grundnahrungsmittel sind gerundete Richtwerte. Läuft ohne Internet, ohne Konto und ohne fremde Bausteine.
+Trainings- und Ernährungstagebuch für das Handy mit vier Bereichen: Übersicht, Ernährung (Mahlzeiten, Nährwerte, Tagesbilanz aus Ziel, gegessen und verbrannt, Ziel Cut/Maintain/Bulk, Körpergewicht mit Verlauf je Phase), Training (eigene Workouts, Steigerungshinweis nach doppelter Progression, Verlaufskurven) und Profil (Steckbrief, Workout-Zähler, Einstellungen mit Design und Sicherung). Lebensmittel lassen sich suchen, per Barcode scannen, selbst anlegen, als Favorit merken und zu Rezepten zusammenstellen. Dazu kommen gesättigte und ungesättigte Fettsäuren, Ballaststoffe und Supplements zum Abhaken. Die Nährwerte der Grundnahrungsmittel sind gerundete Richtwerte. Läuft ohne Internet, ohne Konto und ohne fremde Bausteine.
 
 **Daten:** Alle Einträge bleiben im Speicher des Geräts. Die App sendet nichts. Sicherungen gehören nicht in dieses Repository.
 
-**Quelle:** Ballaststoffe und gesättigte Fettsäuren der Grundnahrungsmittel beruhen auf: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0, https://blsdb.de, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), gerundet und angepasst (siehe `logic.js`).
+**Quelle:** Ballaststoffe, Zucker und gesättigte Fettsäuren der Grundnahrungsmittel beruhen auf: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0, https://blsdb.de, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), gerundet und angepasst (siehe `logic.js`).
+
+**Produktdaten:** Der Ordner `db` enthält deutsche Produkte aus [Open Food Facts](https://de.openfoodfacts.org) (Stand siehe `db/stand.json`), ausgewählt, geprüft und gerundet. Diese Daten stehen unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Die App lädt sie nur von ihrer eigenen Adresse; Suchbegriffe bleiben auf dem Gerät.
 
 **Tests:** `python3 -m http.server` im Ordner starten und `http://localhost:8000/tests/test.html` (Funktionen) und `layout.html` (Bildschirmgrößen) öffnen. Achtung: Die Tests leeren den Speicher der App unter dieser Adresse.
 

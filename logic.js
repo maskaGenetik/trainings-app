@@ -56,25 +56,27 @@ const L = (() => {
   });
 
   // Grundnahrungsmittel: gerundete Richtwerte je 100 g oder ml, bei Stück je Stück: kcal, Eiweiß, Kohlenhydrate, Fett.
-  // Die letzten beiden Werte (gesättigte Fettsäuren, Ballaststoffe) beruhen auf: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, CC BY 4.0.
-  // Angepasst: gerundet; gesättigte Fettsäuren nach ihrem Anteil am Fett umgerechnet; Banane, Apfel und Brötchen auf das Stück (120, 138 und 57 g). Molkeneiweiß: Anteil wie bei Milchfett.
+  // Die letzten drei Werte (gesättigte Fettsäuren, Ballaststoffe, Zucker) beruhen auf: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, CC BY 4.0.
+  // Angepasst: gerundet; gesättigte Fettsäuren nach ihrem Anteil am Fett und Zucker nach seinem Anteil an den Kohlenhydraten umgerechnet; Banane, Apfel und Brötchen auf das Stück (120, 138 und 57 g). Molkeneiweiß: Anteil wie bei Milchfett, Zucker unbekannt.
   const BASE = [
-    ['Haferflocken', 370, 13, 59, 7, 'g', 60, 1.4, 11], ['Magerquark', 67, 12, 4, 0.2, 'g', 250, 0.1, 0], ['Skyr natur', 63, 11, 4, 0.2, 'g', 200, 0.1, 0.2], ['Joghurt natur 3,5 %', 65, 3.5, 4.5, 3.5, 'g', 150, 2.3, 0], ['Milch 1,5 %', 47, 3.4, 4.9, 1.5, 'ml', 200, 1, 0], ['Körniger Frischkäse', 98, 12, 3, 4, 'g', 200, 2.1, 0], ['Gouda', 356, 25, 0, 28, 'g', 30, 20, 0],
-    ['Ei (Größe M)', 80, 7, 0.5, 5.5, 'Stück', 1, 1.5, 0], ['Hähnchenbrust, roh', 106, 23, 0, 1.5, 'g', 200, 0.3, 0], ['Rinderhack, roh', 220, 20, 0, 15, 'g', 150, 6.8, 0], ['Lachs, roh', 200, 20, 0, 13, 'g', 150, 2.8, 0], ['Thunfisch im eigenen Saft', 110, 25, 0, 1, 'g', 130, 0.4, 0], ['Tofu', 130, 14, 2, 8, 'g', 150, 1.3, 1.3],
-    ['Reis, roh', 350, 7, 78, 0.8, 'g', 80, 0.2, 2.5], ['Nudeln, roh', 355, 12, 71, 1.5, 'g', 100, 0.2, 3.4], ['Kartoffeln', 76, 2, 16, 0.1, 'g', 250, 0, 1.4], ['Vollkornbrot', 210, 7, 39, 1.3, 'g', 50, 0.2, 10], ['Brötchen', 160, 5, 32, 1, 'Stück', 1, 0.2, 2.1], ['Linsen, trocken', 330, 24, 50, 1.5, 'g', 70, 0.2, 17.6], ['Kidneybohnen, Dose', 105, 8, 15, 0.6, 'g', 120, 0, 11.2],
-    ['Banane', 110, 1.3, 25, 0.3, 'Stück', 1, 0.1, 2.4], ['Apfel', 80, 0.5, 18, 0.2, 'Stück', 1, 0.1, 3.1], ['Beeren, gemischt', 45, 1, 8, 0.4, 'g', 125, 0, 3.5], ['Brokkoli', 34, 3.5, 3, 0.4, 'g', 200, 0.1, 3], ['Tomaten', 18, 1, 2.6, 0.2, 'g', 150, 0, 1.3], ['Avocado', 160, 2, 2, 15, 'g', 80, 3.1, 4.1],
-    ['Mandeln', 600, 21, 6, 52, 'g', 30, 4.5, 10], ['Erdnussmus', 610, 26, 12, 50, 'g', 20, 7.7, 8.4], ['Olivenöl', 880, 0, 0, 100, 'ml', 10, 12, 0], ['Molkeneiweiß-Pulver', 385, 78, 6, 6, 'g', 30, 3.9, 0]
-  ].map(([name, kcal, p, c, f, unit, portion, sat, fib]) => ({ id: 'b-' + slug(name), name, kcal, p, c, f, sat, fib, unit, portion }));
+    ['Haferflocken', 370, 13, 59, 7, 'g', 60, 1.4, 11, 0.8], ['Magerquark', 67, 12, 4, 0.2, 'g', 250, 0.1, 0, 4], ['Skyr natur', 63, 11, 4, 0.2, 'g', 200, 0.1, 0.2, 3.9], ['Joghurt natur 3,5 %', 65, 3.5, 4.5, 3.5, 'g', 150, 2.3, 0, 4.5], ['Milch 1,5 %', 47, 3.4, 4.9, 1.5, 'ml', 200, 1, 0, 4.9], ['Körniger Frischkäse', 98, 12, 3, 4, 'g', 200, 2.1, 0, 3], ['Gouda', 356, 25, 0, 28, 'g', 30, 20, 0, 0],
+    ['Ei (Größe M)', 80, 7, 0.5, 5.5, 'Stück', 1, 1.5, 0, 0.5], ['Hähnchenbrust, roh', 106, 23, 0, 1.5, 'g', 200, 0.3, 0, 0], ['Rinderhack, roh', 220, 20, 0, 15, 'g', 150, 6.8, 0, 0], ['Lachs, roh', 200, 20, 0, 13, 'g', 150, 2.8, 0, 0], ['Thunfisch im eigenen Saft', 110, 25, 0, 1, 'g', 130, 0.4, 0, 0], ['Tofu', 130, 14, 2, 8, 'g', 150, 1.3, 1.3, 0],
+    ['Reis, roh', 350, 7, 78, 0.8, 'g', 80, 0.2, 2.5, 0.3], ['Nudeln, roh', 355, 12, 71, 1.5, 'g', 100, 0.2, 3.4, 2.1], ['Kartoffeln', 76, 2, 16, 0.1, 'g', 250, 0, 1.4, 0.8], ['Vollkornbrot', 210, 7, 39, 1.3, 'g', 50, 0.2, 10, 0.8], ['Brötchen', 160, 5, 32, 1, 'Stück', 1, 0.2, 2.1, 1.8], ['Linsen, trocken', 330, 24, 50, 1.5, 'g', 70, 0.2, 17.6, 1.5], ['Kidneybohnen, Dose', 105, 8, 15, 0.6, 'g', 120, 0, 11.2, 0.9],
+    ['Banane', 110, 1.3, 25, 0.3, 'Stück', 1, 0.1, 2.4, 21.9], ['Apfel', 80, 0.5, 18, 0.2, 'Stück', 1, 0.1, 3.1, 16.1], ['Beeren, gemischt', 45, 1, 8, 0.4, 'g', 125, 0, 3.5, 7.1], ['Brokkoli', 34, 3.5, 3, 0.4, 'g', 200, 0.1, 3, 1.8], ['Tomaten', 18, 1, 2.6, 0.2, 'g', 150, 0, 1.3, 2.6], ['Avocado', 160, 2, 2, 15, 'g', 80, 3.1, 4.1, 2],
+    ['Mandeln', 600, 21, 6, 52, 'g', 30, 4.5, 10, 5.6], ['Erdnussmus', 610, 26, 12, 50, 'g', 20, 7.7, 8.4, 5.9], ['Olivenöl', 880, 0, 0, 100, 'ml', 10, 12, 0, 0], ['Molkeneiweiß-Pulver', 385, 78, 6, 6, 'g', 30, 3.9, 0]
+  ].map(([name, kcal, p, c, f, unit, portion, sat, fib, sug = null]) => ({ id: 'b-' + slug(name), name, kcal, p, c, f, sat, fib, sug, unit, portion }));
   const MACROS = ['kcal', 'p', 'c', 'f'];
-  // Gesättigte Fettsäuren und Ballaststoffe sind freiwillig: null heißt unbekannt, nicht 0.
-  const EXTRA = ['sat', 'fib'];
-  const portion = (food, amount) => Object.fromEntries([...MACROS, ...EXTRA].map(k => [k, food[k] == null ? null : Math.round(food[k] * amount / (food.unit === 'Stück' ? 1 : 100) * 10) / 10]));
+  // Gesättigte Fettsäuren, Ballaststoffe und Zucker sind freiwillig: null heißt unbekannt, nicht 0.
+  const EXTRA = ['sat', 'fib', 'sug'], single = u => u === 'Stück' || u === 'Portion';
+  const portion = (food, amount) => Object.fromEntries([...MACROS, ...EXTRA].map(k => [k, food[k] == null ? null : Math.round(food[k] * amount / (single(food.unit) ? 1 : 100) * 10) / 10]));
   // Ergänzt fehlende Angaben älterer Einträge, wenn sie unverändert von einem Grundnahrungsmittel stammen. Der gespeicherte Eintrag bleibt, wie er ist.
   const fill = e => {
-    const o = { sat: e.sat ?? null, fib: e.fib ?? null }; if (o.sat != null && o.fib != null) return o;
+    const o = Object.fromEntries(EXTRA.map(k => [k, e[k] ?? null])); if (EXTRA.every(k => o[k] != null)) return o;
     const b = e.amount && BASE.find(x => x.id === e.food && x.unit === e.unit), p = b && portion(b, e.amount);
-    return p && MACROS.every(k => Math.abs(p[k] - e[k]) < .11) ? { sat: o.sat ?? p.sat, fib: o.fib ?? p.fib } : o;
+    return p && MACROS.every(k => Math.abs(p[k] - e[k]) < .11) ? Object.fromEntries(EXTRA.map(k => [k, o[k] ?? p[k]])) : o;
   };
+  // Rezept als Lebensmittel mit Nährwerten je Portion; fehlt eine freiwillige Angabe bei einer Zutat, bleibt sie unbekannt.
+  const recipeFood = r => ({ id: r.id, name: r.name, ...Object.fromEntries([...MACROS, ...EXTRA].map(k => [k, r.items.some(i => i[k] == null) ? null : Math.round(r.items.reduce((a, i) => a + i[k], 0) / r.portions * 10) / 10])), unit: 'Portion', portion: 1 });
   // Summen über die Einträge: gesättigt, ungesättigt (übriges Fett), Fett ohne Angabe, Ballaststoffe und Zahl der Einträge ohne Ballaststoffangabe
   const extras = list => list.reduce((a, e) => { const x = fill(e); if (x.sat == null) a.rest += e.f; else { a.sat += x.sat; a.uns += Math.max(0, e.f - x.sat); } if (x.fib == null) a.miss += e.kcal > 0 ? 1 : 0; else a.fib += x.fib; return a; }, { sat: 0, uns: 0, rest: 0, fib: 0, miss: 0 });
   const FIBER = 30; // g am Tag, Richtwert der DGE für Erwachsene: mindestens 30 g
@@ -117,7 +119,7 @@ const L = (() => {
 
   // act, aim, kcal, p, c, f: Tagesziele bis Version 1.5.0. Werden nicht mehr angezeigt, bleiben aber erhalten.
   const PROFILE = { name: '', photo: '', height: null, bday: null, sex: '', act: 1.6, aim: '', kcal: null, p: null, c: null, f: null };
-  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
+  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], foods: [], favs: [], recipes: [], log: [], profile: { ...PROFILE }, backup: null });
 
   // Ernährungsphasen: Jeder Eintrag gilt ab seinem Datum bis zum nächsten. 'none' beendet eine Phase ohne neues Ziel.
   const AIMS = ['cut', 'maintain', 'bulk', 'none'];
@@ -168,7 +170,7 @@ const L = (() => {
     const opt = (v, w) => v == null ? null : n(v, w);
     const date = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : bad('Datum');
     const days = (a, w) => arr(a, w).map(o => ({ d: date(o.d), kcal: n(o.kcal, w) })).sort((p, q) => p.d.localeCompare(q.d));
-    const UNITS = ['g', 'ml', 'Stück'], pr = x.profile && typeof x.profile === 'object' ? x.profile : {};
+    const UNITS = ['g', 'ml', 'Stück', 'Portion'], pr = x.profile && typeof x.profile === 'object' ? x.profile : {};
     const mac = o => Object.fromEntries(MACROS.map(k => [k, n(o[k], 'Nährwerte')]));
     const ext = o => Object.fromEntries(EXTRA.map(k => [k, opt(o[k], 'Nährwerte')]));
     const session = s => ({
@@ -184,7 +186,9 @@ const L = (() => {
       workouts: arr(x.workouts, 'Workouts').map(w => ({ id: str(w.id, 'Workout'), name: str(w.name, 'Workout'), items: arr(w.items, 'Workout').map(i => ({ ex: str(i.ex, 'Übung'), sets: int(i.sets, 'Sätze'), lo: int(i.lo, 'Bereich'), hi: int(i.hi, 'Bereich'), weight: opt(i.weight, 'Gewicht') })) })),
       sessions: arr(x.sessions, 'Trainings').map(session),
       active: x.active ? session(x.active) : null,
-      foods: arr(x.foods, 'Lebensmittel').map(o => ({ id: str(o.id, 'Lebensmittel'), name: str(o.name, 'Lebensmittel'), ...mac(o), ...ext(o), unit: UNITS.includes(o.unit) ? o.unit : 'g', portion: n(o.portion, 'Portion') || 100 })),
+      foods: arr(x.foods, 'Lebensmittel').map(o => ({ id: str(o.id, 'Lebensmittel'), name: str(o.name, 'Lebensmittel'), ...mac(o), ...ext(o), unit: UNITS.includes(o.unit) ? o.unit : 'g', portion: n(o.portion, 'Portion') || 100, brand: typeof o.brand === 'string' ? o.brand.slice(0, 80) : '', code: /^\d{8,14}$/.test(o.code) ? o.code : '', src: o.src === 'off' ? 'off' : '' })),
+      favs: arr(x.favs, 'Favoriten').map(o => str(o, 'Favoriten')),
+      recipes: arr(x.recipes, 'Rezepte').map(o => ({ id: str(o.id, 'Rezepte'), name: str(o.name, 'Rezepte'), portions: n(o.portions, 'Rezepte') || 1, items: arr(o.items, 'Rezepte').map(i => ({ food: i.food == null ? null : str(i.food, 'Rezepte'), name: str(i.name, 'Rezepte'), amount: n(i.amount, 'Rezepte'), unit: UNITS.includes(i.unit) ? i.unit : 'g', ...mac(i), ...ext(i) })) })),
       log: arr(x.log, 'Ernährung').map(o => ({ id: str(o.id, 'Ernährung'), d: date(o.d), meal: [0, 1, 2, 3].includes(o.meal) ? o.meal : 3, food: o.food == null ? null : str(o.food, 'Ernährung'), name: str(o.name, 'Ernährung'), amount: opt(o.amount, 'Menge'), unit: UNITS.includes(o.unit) ? o.unit : 'g', ...mac(o), ...ext(o) })),
       profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', photo: isPhoto(pr.photo) ? pr.photo : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : '', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
@@ -200,8 +204,8 @@ const L = (() => {
   // Führt zwei Stände zusammen; bei gleicher Kennung gewinnt die geladene Datei.
   const merge = (a, b) => {
     const by = (x, y, k) => [...new Map([...x, ...y].map(o => [o[k], o])).values()];
-    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
+    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
 })();

@@ -1,0 +1,128 @@
+'use strict';
+// Lebensmittel suchen, Barcode scannen, Favoriten und Rezepte. Die Produktdaten liegen als Dateien im Ordner db und kommen von der Seite der App selbst.
+const FOOD = (() => {
+  const plain = s => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); let names = null;
+  const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r; };
+  const food = (code, [name, brand, kcal, p, c, f, sat = null, fib = null, sug = null, ml = 0, portion = 0]) => ({ id: 'p-' + code, name, kcal, p, c, f, sat, fib, sug, unit: ml ? 'ml' : 'g', portion: portion || 100, brand, code, src: 'off' });
+  // Produkt zu einer Nummer oder null, wenn es nicht verzeichnet ist; ohne Verbindung ein Fehler
+  const product = async code => { const x = (await (await get(`db/p/${code.slice(-3)}.json`)).json())[code]; return x ? food(code, x) : null; };
+  const load = () => names ||= get('db/namen.txt').then(r => r.text()).then(t => t.split('\n').map(z => { const [code, name, brand, kcal, p, ml] = z.split('\t'); return { code, name, brand, kcal: +kcal, p: +p, unit: ml === '1' ? 'ml' : 'g', s: ' ' + plain(name + ' ' + brand) }; })).catch(e => { names = null; throw e; });
+  // Alle Wörter müssen vorkommen. Treffer am Wortanfang zuerst, sonst nach Verbreitung (Reihenfolge der Datei).
+  const search = async q => { const w = plain(q).split(/\s+/).filter(Boolean), hit = (await load()).filter(x => w.every(t => x.s.includes(t))), top = x => w.every(t => x.s.includes(' ' + t)); return [...hit.filter(top), ...hit.filter(x => !top(x))].slice(0, 30); };
+  return { plain, product, search };
+})();
+
+const ICON = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const foodById = id => allFood().find(f => f.id === id) || S.recipes.filter(r => r.id === id).map(L.recipeFood)[0];
+const per = f => f.unit === 'Stück' || f.unit === 'Portion' ? f.unit : '100 ' + f.unit;
+const foodRow = (f, a = 'takeFood', id = f.id) => `<button class="frow" data-a="${a}" data-id="${esc(id)}"><span>${esc(f.name)}</span><span class="soft">${[esc(f.brand || ''), `${int(f.kcal)} kcal je ${per(f)}`].filter(Boolean).join(' · ')}</span></button>`;
+const rows = l => `<div class="card rows">${l.join('')}</div>`;
+let pickTab = 'last', rec = null; // gewählte Schnellauswahl; Rezept in Bearbeitung
+
+// Ohne Suchwort die Schnellauswahl, sonst Treffer aus eigenen Daten und aus der Produktdatenbank
+function foodHits() {
+  const q = FOOD.plain(V.q.trim()), recent = [...new Set([...S.log].reverse().map(e => e.food))].map(foodById).filter(f => f && !(V.rec && f.unit === 'Portion'));
+  if (!q) {
+    const tabs = [['last', 'Zuletzt'], ['fav', 'Favoriten'], ...(V.rec ? [] : [['rez', 'Rezepte']])], on = tabs.some(t => t[0] === pickTab) ? pickTab : 'last'; let body;
+    if (on === 'last') {
+      const g = V.rec || dayLog(V.d).some(e => e.meal === V.meal) ? [] : dayLog(L.shift(V.d, -1)).filter(e => e.meal === V.meal);
+      const l = [...(g.length ? [`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`] : []), ...recent.slice(0, 10).map(f => foodRow(f))];
+      body = l.length ? rows(l) : '<p class="soft">Noch nichts eingetragen</p>';
+    } else if (on === 'fav') { const l = S.favs.map(foodById).filter(f => f && !(V.rec && f.unit === 'Portion')); body = l.length ? rows(l.map(f => foodRow(f))) : '<p class="soft">Noch keine Favoriten. Der Stern bei einem Lebensmittel merkt es hier vor.</p>'; }
+    else body = (S.recipes.length ? rows(S.recipes.map(r => foodRow(L.recipeFood(r)))) : '') + '<button class="wide" data-a="newRecipe">Rezept anlegen</button>';
+    return `<div class="aims" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
+  }
+  const w = q.split(/\s+/), hit = f => { const s = FOOD.plain(f.name + ' ' + (f.brand || '')); return w.every(t => s.includes(t)); }, all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
+  const own = [...new Map(all.filter(hit).map(f => [f.id, f])).values()].slice(0, 12), db = V.db, known = new Set(S.foods.map(f => f.code).filter(Boolean)), list = (db?.list || []).filter(x => !known.has(x.code));
+  return (own.length ? `<h3>Eigene und Grundnahrungsmittel</h3>${rows(own.map(f => foodRow(f)))}` : '')
+    + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`);
+}
+const showHits = () => { const h = $('#fhits'); if (h) h.innerHTML = foodHits(); };
+let findT = 0, findN = 0;
+function findFood(ms) {
+  clearTimeout(findT); const q = V.q.trim(), n = ++findN; V.db = FOOD.plain(q).length < 3 ? null : V.db?.q === q && V.db.list ? V.db : { q, wait: true }; showHits(); if (!V.db?.wait) return;
+  findT = setTimeout(async () => { let r; try { r = { q, list: await FOOD.search(q) }; } catch { r = { q, err: true }; } if (n === findN && V.view === 'foodPick') { V.db = r; showHits(); } }, ms);
+}
+// Lebensmittel in der Form, in der es gespeichert wird
+const toStore = f => ({ id: f.id, name: f.name, ...Object.fromEntries([...L.MACROS, ...L.EXTRA].map(k => [k, f[k] ?? null])), unit: f.unit, portion: f.portion, brand: f.brand || '', code: f.code || '', src: f.src || '' });
+const keepFood = f => { if (f.src === 'off' && !S.foods.some(x => x.id === f.id)) S.foods.push(toStore(f)); };
+const openFood = f => { const l = [...S.log].reverse().find(e => e.food === f.id && e.unit === f.unit); go({ ...V, view: 'amount', miss: null, f, amount: l?.amount ?? f.portion }); };
+async function openCode(code) {
+  const own = S.foods.find(f => f.code === code); if (own) return openFood(own);
+  const at = V; let p; try { p = await FOOD.product(code); } catch { if (V === at) { toast('Produkte lassen sich nur mit Internetverbindung laden.'); if (V.view === 'scan') startCam(); } return; }
+  if (V !== at) return; p ? openFood(p) : go({ ...V, view: 'scan', miss: code });
+}
+async function startCam() {
+  const v = $('#cam'), m = $('#camMsg'); if (!v) return;
+  try { const c = await SCAN.camera(v); if (c && v.isConnected) { m.textContent = 'Nummer erkannt: ' + c; await openCode(c); } }
+  catch (e) { if (v.isConnected) { v.parentElement.hidden = true; m.textContent = e.name === 'NotAllowedError' ? 'Die Kamera ist nicht freigegeben. Erlaube sie in den Einstellungen deines Handys oder tippe die Nummer ein.' : 'Die Kamera lässt sich nicht öffnen. Tippe die Nummer ein.'; } }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#cam') && !$('#cam').srcObject) startCam(); });
+
+Object.assign(views, {
+  foodPick() {
+    return `<h1>${V.rec ? 'Zutat wählen' : MEALS[V.meal]}</h1><div class="find"><input id="fq" type="search" data-f="fq" value="${esc(V.q)}" placeholder="Lebensmittel suchen, z.B. Magerquark" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="find" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
+      <div class="pair"><button data-a="scan">${ICON('<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"/>')}Barcode scannen</button><button data-a="newFood">${ICON('<path d="M12 5v14M5 12h14"/>')}Selbst hinzufügen</button></div>
+      <div id="fhits">${foodHits()}</div>${V.rec ? '' : '<button class="quiet mid" data-a="quick">Nur Nährwerte eintragen</button>'}<button class="wide" data-a="${V.rec ? 'toRecipe' : 'toFood'}">Zurück</button>`;
+  },
+  scan() {
+    return `<div class="narrow"><h1>Barcode scannen</h1>${V.miss ? `<section class="card"><h2>Produkt nicht gefunden</h2><p class="soft">Nummer ${esc(V.miss)}</p><button class="wide main" data-a="newFood">Selbst hinzufügen</button><button class="wide" data-a="scan">Noch einmal scannen</button></section>`
+      : `<div class="cam"><video id="cam" playsinline muted autoplay aria-label="Kamerabild"></video><span aria-hidden="true"></span></div><p class="soft" id="camMsg" role="status">Halte den Barcode in den Rahmen.</p>
+      <label for="ean">Nummer eintippen</label><div class="find"><input id="ean" inputmode="numeric" maxlength="18" autocomplete="off"><button class="icon" data-a="typeCode" aria-label="Nummer suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>`}<button class="wide" data-a="toPick">Zurück</button></div>`;
+  },
+  amount() {
+    const f = V.f, r = f.unit === 'Portion', fav = S.favs.includes(f.id), x = (k, t) => f[k] == null ? '' : ` (${t} ${fmt(f[k])} g)`;
+    return `<div class="row top"><h1>${esc(f.name)}</h1>${V.rec ? '' : `<button class="icon star" data-a="fav" aria-pressed="${fav}" aria-label="Favorit">${ICON('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>')}</button>`}</div>
+      <p class="soft">${f.brand ? esc(f.brand) + '<br>' : ''}Je ${per(f)}: ${int(f.kcal)} kcal, ${fmt(f.p)} g Protein, ${fmt(f.c)} g Kohlenhydrate${x('sug', 'davon Zucker')}, ${fmt(f.f)} g Fett${x('sat', 'davon gesättigt')}${f.fib == null ? '' : `, ${fmt(f.fib)} g Ballaststoffe`}${f.id.startsWith('b-') ? '. Gerundete Richtwerte, genauer ist die Packung.' : f.src === 'off' ? '. Angaben aus Open Food Facts, bitte mit der Packung vergleichen.' : ''}</p>
+      <label>${r ? 'Portionen' : 'Menge in ' + f.unit}<input id="amt" data-f="amt" inputmode="decimal" value="${fmt(V.amount)}"></label><section class="card" id="calc">${calc()}</section>
+      <button class="wide main" data-a="saveAmt">${V.rec ? 'Zum Rezept hinzufügen' : 'Eintragen'}</button>${r ? '<button class="wide" data-a="editRecipe">Rezept bearbeiten</button>' : '<button class="wide" data-a="editFood">Nährwerte anpassen</button>'}<button class="wide" data-a="toPick">Zurück</button>`;
+  },
+  recipe() {
+    const t = rec.items.length ? L.recipeFood({ ...rec, portions: rec.portions || 1 }) : null;
+    return `<h1>${rec.neu ? 'Rezept anlegen' : 'Rezept bearbeiten'}</h1><label>Name<input id="rn" data-f="recName" maxlength="80" autocomplete="off" value="${esc(rec.name)}"></label><label>Ergibt Portionen<input id="rp" data-f="recPort" inputmode="decimal" autocomplete="off" value="${fmt(rec.portions)}"></label>
+      <h3>Zutaten</h3>${rec.items.length ? `<div class="card rows">${rec.items.map((i, k) => `<div class="swipe" data-k="ing" data-id="${k}">${delX(i.name)}<div class="front"><button class="frow" data-a="ing" data-id="${k}"><span>${esc(i.name)}</span><span class="soft">${amountText(i)} · ${int(i.kcal)} kcal</span></button></div></div>`).join('')}</div>` : ''}<button class="wide" data-a="addIng">Zutat hinzufügen</button>
+      ${t ? `<h3>Je Portion</h3><section class="card" id="recSum">${bars(t, ORDER.filter(k => t[k] != null))}</section>` : ''}<button class="wide main" data-a="saveRecipe">Speichern</button><button class="wide" data-a="leaveRecipe">Zurück</button>${rec.neu ? '' : '<button class="text" data-a="delRecipe">Rezept löschen</button>'}`;
+  }
+});
+
+Object.assign(actions, {
+  pickTab(d) { pickTab = d.id; showHits(); $(`[data-a=pickTab][data-id=${d.id}]`).focus({ preventScroll: true }); },
+  find() { $('#fq').blur(); findFood(0); },
+  toPick() { go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: V.q || '', rec: V.rec, db: V.db }); if (V.q) findFood(0); },
+  takeFood: d => openFood(foodById(d.id)),
+  takeCode: d => openCode(d.id),
+  scan() { go({ ...V, view: 'scan', miss: null }); startCam(); },
+  typeCode() { const t = $('#ean').value.replace(/\D/g, ''), c = SCAN.norm(t); if (t.length < 8 || !SCAN.valid(c)) return toast('Bitte prüfe die Nummer.'); openCode(c); },
+  fav() { const id = V.f.id, on = S.favs.includes(id); if (!on) keepFood(V.f); S.favs = on ? S.favs.filter(x => x !== id) : [id, ...S.favs]; save(); render(true); toast(on ? 'Aus den Favoriten entfernt' : 'Zu den Favoriten hinzugefügt'); $('.star').focus({ preventScroll: true }); },
+  newFood: () => go({ ...V, view: 'foodForm', mode: 'food', f: { id: V.miss ? 'p-' + V.miss : 'f-' + uid(), name: V.view === 'foodPick' ? V.q.trim() : '', kcal: null, p: null, c: null, f: null, unit: 'g', portion: 100, brand: '', code: V.miss || '' } }),
+  saveAmt() {
+    if (!V.amount) return toast('Bitte prüfe die Menge.'); const f = V.f, x = { food: f.id, name: f.name, amount: V.amount, unit: f.unit, ...L.portion(f, V.amount) };
+    if (V.rec) { rec.items.push(x); return actions.toRecipe(); }
+    keepFood(f); S.log.push({ id: uid(), d: V.d, meal: V.meal, ...x }); save(); toast(`${f.name} eingetragen`); actions.toFood();
+  },
+  // Ein angefangenes neues Rezept bleibt erhalten, solange die App offen ist
+  newRecipe() { if (!(rec?.neu && rec.items.length)) rec = { id: 'r-' + uid(), name: '', portions: 1, items: [], neu: true }; actions.toRecipe(); },
+  editRecipe() { const r = S.recipes.find(x => x.id === V.f.id); rec = { ...structuredClone(r) }; actions.toRecipe(); },
+  toRecipe: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'recipe' }),
+  addIng: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'foodPick', q: '', rec: true }),
+  async ing(d) {
+    const i = rec.items[d.id], out = await sheet(`<h2>${esc(i.name)}</h2><label>${i.unit === 'Portion' ? 'Portionen' : 'Menge in ' + i.unit}<input id="ia" inputmode="decimal" autocomplete="off" value="${fmt(i.amount)}"></label><p class="err" id="ie" role="status"></p><button class="main" value="ja">Speichern</button><button class="text" value="weg">Löschen</button><button value="">Abbrechen</button>`, () => {
+      const a = num($('#ia').value); if (!a) { $('#ie').textContent = 'Bitte prüfe die Menge.'; return false; }
+      const f = foodById(i.food), k = a / i.amount; Object.assign(i, f && f.unit === i.unit ? L.portion(f, a) : Object.fromEntries([...L.MACROS, ...L.EXTRA].map(q => [q, i[q] == null ? null : Math.round(i[q] * k * 10) / 10])), { amount: a }); return true;
+    });
+    if (out === 'weg') return actions.dropIng(+d.id); if (out) render(true);
+  },
+  dropIng(k) { const [i] = rec.items.splice(k, 1), r = rec; render(true); toast(`${i.name} gelöscht`, () => { r.items.splice(k, 0, i); if (V.view === 'recipe' && rec === r) render(true); }); },
+  saveRecipe() {
+    const name = rec.name.trim(); if (!name) { $('#rn').focus(); return toast('Gib dem Rezept einen Namen.'); } if (!rec.portions || rec.portions > 100) { $('#rp').focus(); return toast('Bitte prüfe die Zahl der Portionen.'); } if (!rec.items.length) return toast('Füge mindestens eine Zutat hinzu.');
+    const r = { id: rec.id, name, portions: rec.portions, items: rec.items }, i = S.recipes.findIndex(x => x.id === r.id); i < 0 ? S.recipes.push(r) : S.recipes.splice(i, 1, r); rec = null; save(); toast('Rezept gespeichert'); pickTab = 'rez'; go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' });
+  },
+  async leaveRecipe() {
+    const old = S.recipes.find(x => x.id === rec.id), same = rec.neu ? !rec.items.length && !rec.name.trim() : JSON.stringify(old) === JSON.stringify(rec);
+    if (!same && await ask('Änderungen verwerfen?', 'Das Rezept ist noch nicht gespeichert.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return;
+    rec = null; pickTab = 'rez'; go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' });
+  },
+  async delRecipe() { if (await ask('Rezept löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.recipes = S.recipes.filter(r => r.id !== rec.id); S.favs = S.favs.filter(x => x !== rec.id); rec = null; save(); go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' }); }
+});
+document.addEventListener('input', e => { const f = e.target.dataset.f; if (f === 'fq') { V.q = e.target.value; findFood(350); } if (f === 'recName') rec.name = e.target.value; if (f === 'recPort') { rec.portions = num(e.target.value) || 0; const s = $('#recSum'); if (s && rec.portions) { const t = L.recipeFood(rec); s.innerHTML = bars(t, ORDER.filter(k => t[k] != null)); } } });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'fq') actions.find(); if (e.target.id === 'ean') actions.typeCode(); });
