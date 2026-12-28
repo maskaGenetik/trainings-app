@@ -215,7 +215,7 @@ function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
   const timed = i => exOf(i).unit === 'Sek.', q = L.summary(x, null, timed), rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0, many = x.items.length > 3;
   return `<section class="card" id="feed"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
-      <h3>${esc(x.name)}</h3><div class="figs">${[[min ? min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–', 'Zeit'], [q.volume.toLocaleString('de-DE') + ' kg', 'Volumen'], [rec, rec === 1 ? 'Rekord' : 'Rekorde']].map(([v, t]) => `<div class="soft"><b>${v}</b>${t}</div>`).join('')}</div>
+      <h3>${esc(x.name)}</h3><div class="figs">${[[min ? min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–', 'Zeit'], [q.volume.toLocaleString('de-DE') + ' kg', 'Volumen'], [rec, rec === 1 ? 'Rekord' : 'Rekorde']].map(([v, t]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>
       <ul class="fx${many ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.done(i).length; return `<li>${exPic(i.ex)}<span>${n} ${n === 1 ? 'Satz' : 'Sätze'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
 }
 function todayCard() {
@@ -367,8 +367,9 @@ Object.assign(actions, {
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
-    const known = [...new Set([...[...S.sessions].sort((a, b) => b.start - a.start).map(s => s.place).filter(Boolean), 'McFIT', 'John Reed'])].slice(0, 6);
-    const p = await sheet(`<h2>Ort</h2>${known.map((n, i) => `<button value="o${i}" aria-pressed="${n === x.place}">${esc(n)}</button>`).join('')}<label>Anderer Ort<input id="op" maxlength="60" autocomplete="off" value="${known.includes(x.place) ? '' : esc(x.place || '')}"></label><button class="main" value="ja">Speichern</button>${x.place ? '<button class="text" value="weg">Ort entfernen</button>' : ''}<button value="">Abbrechen</button>`, () => { const v = $('#op').value.trim(); if (!v) { $('#op').setAttribute('aria-invalid', 'true'); $('#op').focus(); return false; } x.place = v; return true; });
+    // Auswahl: alle selbst eingetragenen Orte, zuletzt benutzte zuerst
+    const known = [...new Set([S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(Boolean))];
+    const p = await sheet(`<h2>Ort</h2>${known.map((n, i) => `<button value="o${i}" aria-pressed="${n === x.place}">${esc(n)}</button>`).join('')}<label>${known.length ? 'Anderer Ort' : 'Name'}<input id="op" maxlength="60" autocomplete="off" value="${known.includes(x.place) ? '' : esc(x.place || '')}"></label><button class="main" value="ja">Speichern</button>${x.place ? '<button class="text" value="weg">Ort entfernen</button>' : ''}<button value="">Abbrechen</button>`, () => { const v = $('#op').value.trim(); if (!v) { $('#op').setAttribute('aria-invalid', 'true'); $('#op').focus(); return false; } x.place = v; return true; });
     if (!p) return; if (p === 'weg') x.place = ''; else if (p !== 'ja') x.place = known[+p.slice(1)];
     save(); render(true); refocus('place', x.id);
   },
