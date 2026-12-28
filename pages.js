@@ -50,6 +50,7 @@ Object.assign(views, {
     const d = V.d ||= L.day(), log = dayLog(d), y = dayLog(L.shift(d, -1));
     return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><h2>${longDay(d)}</h2><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
       <section class="card">${bars(L.total(log))}</section>
+      ${aimCard()}
       <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="card"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
         <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Eiweiß'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
         <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
@@ -77,19 +78,38 @@ Object.assign(views, {
   prof() {
     const p = S.profile;
     return `<h1>Profil</h1>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
-      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · ${fmt(lastKg().kg)} kg` : ''}</p></div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
+      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button>` : ''}</p></div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
       <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
       <section class="card"><h2>Übungen anpassen</h2><p class="soft">Name und kleinste Gewichtsstufe ändern, danach richtet sich der Steigerungshinweis.</p><button class="wide" data-a="exList">Übungen öffnen</button><h3>So wird gesteigert</h3><p class="soft">Schaffst du in allen Sätzen das obere Ende deines Bereichs, schlägt die App beim nächsten Mal die nächste Gewichtsstufe vor. Müdigkeit oder Schmerzen kennt sie nicht. Entscheide selbst.</p></section></div>
       <button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}. Die App sendet deine Einträge nirgendwohin.</p>`;
   }
 });
 
+const AIM = { cut: 'Cut', maintain: 'Maintain', bulk: 'Bulk', none: 'Ohne Ziel' }, AIM_TEXT = { cut: 'abnehmen', maintain: 'Gewicht halten', bulk: 'aufbauen' };
+const RANGES = { w1: ['1 Wo.', '1 Woche', 7], m1: ['1 Mon.', '1 Monat', 30], m3: ['3 Mon.', '3 Monate', 91], m6: ['6 Mon.', 'Halbes Jahr', 182], y1: ['1 Jahr', '1 Jahr', 365], max: ['Max.', 'Gesamter Zeitraum', 0] };
+const SHORT = { day: '2-digit', month: '2-digit', year: '2-digit' };
+let range = 'max';
+const signed = v => { const r = Math.round(v * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '±') + fmt(Math.abs(r)); };
+
+function aimCard() {
+  const today = L.day(), now = S.phases[S.phases.length - 1], cur = S.phases.filter(x => x.d <= today).pop();
+  return `<section class="card"><h2>Ernährungsziel</h2><div class="seg flow">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>
+    <p class="soft">${cur && cur.aim !== 'none' ? `${AIM[cur.aim]} (${AIM_TEXT[cur.aim]}) seit ${dstr(noon(cur.d))}` : 'Wähle dein Ziel. Es gilt ab heute.'}</p>
+    ${V.ph ? `<h3>Phase eintragen</h3><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([k, t]) => `<option value="${k}" ${k === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button><p class="soft">Eine Phase gilt, bis die nächste beginnt.</p>
+      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}<button class="wide" data-a="phEdit">Fertig</button>` : '<button class="text" data-a="phEdit">Beginn ändern oder frühere Phasen eintragen</button>'}</section>`;
+}
+
 function weightCard() {
-  const b = [...S.body].sort((x, y) => x.d.localeCompare(y.d));
-  V.chart = b.length ? { pts: b.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht' } : null;
-  const list = b.reverse(), few = V.allB ? list : list.slice(0, 5);
-  return `<section class="card"><h2>Körpergewicht</h2><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${L.day()}" max="${L.day()}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
-        ${b.length ? `<svg class="chart" id="chart" role="img"></svg>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>`;
+  const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][2]), inR = b.filter(x => x.d >= from);
+  const spans = inR.length ? L.spans(S.phases, from, today) : [], all = inR.length > 1 ? inR[inR.length - 1].kg - inR[0].kg : null;
+  V.chart = inR.length ? { pts: inR.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht', from: noon(from), to: noon(today), spans: spans.some(s => s.aim !== 'none') ? spans.map(s => ({ aim: s.aim, name: AIM[s.aim], t0: noon(s.from), t1: noon(s.end) })) : null } : null;
+  const list = [...b].reverse(), few = V.allB ? list : list.slice(0, 5);
+  return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2>
+        ${b.length ? `<div class="seg flow" role="group" aria-label="Zeitraum">${Object.entries(RANGES).map(([k, r]) => `<button data-a="range" data-id="${k}" aria-label="${r[1]}" aria-pressed="${range === k}">${r[0]}</button>`).join('')}</div>
+        ${inR.length ? `<p class="read" id="read">${all == null ? 'Ein Eintrag im Zeitraum' : `${signed(all)} kg im Zeitraum`}</p><svg class="chart" id="chart" role="img"></svg>` : '<p>Kein Eintrag in diesem Zeitraum. Wähle einen längeren.</p>'}
+        ${V.chart?.spans ? `<div class="phases">${[...spans].reverse().map(s => { const t = L.trend(inR, s), last = L.shift(s.end, -1); return `<div class="phase"><span class="key ${s.aim}"></span><span><b>${AIM[s.aim]}</b><br><span class="soft">${dstr(noon(s.from), SHORT)} bis ${last === today ? 'heute' : dstr(noon(last), SHORT)}</span></span><span>${t ? `<b>${signed(t.diff)} kg</b>${t.week == null ? '' : `<br><span class="soft">${signed(t.week)} kg pro Woche</span>`}` : '<span class="soft">Noch zu wenig Einträge</span>'}</span></div>`; }).join('')}</div>` : ''}` : '<p class="soft">Nach deinem ersten Eintrag erscheint hier der Verlauf.</p>'}
+        <h3>Neues Gewicht</h3><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${today}" max="${today}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
+        ${b.length ? `<h3>Einträge</h3>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>`;
 }
 
 function foodHits() {
@@ -148,6 +168,13 @@ Object.assign(actions, {
     draft = null; drafts.set('profil', null); save(); navigator.storage?.persist?.().then(showStore, () => {}); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
   },
   allB() { V.allB = true; render(true); },
+  range(d) { range = d.id; render(true); },
+  weight() { go({ tab: 'food' }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
+  setAim(d, aim) { S.phases = L.tidy([...S.phases.filter(x => x.d !== d), { d, aim }]); save(); render(true); },
+  aim(d) { if (S.phases.filter(x => x.d <= L.day()).pop()?.aim === d.id) return; actions.setAim(L.day(), d.id); toast(`${AIM[d.id]} ab heute`); },
+  phEdit() { V.ph = !V.ph; render(true); },
+  addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); actions.setAim(d, aim); toast('Phase eingetragen'); },
+  rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
   weigh() { go({ tab: 'food' }); $('#bkg').scrollIntoView({ block: 'center' }); $('#bkg').focus({ preventScroll: true }); }
 });
 

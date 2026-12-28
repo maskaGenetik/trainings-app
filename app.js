@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.7.0';
+const KEY = 'trainings-app:v1', VERSION = '1.8.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -140,16 +140,30 @@ function hits() {
 }
 function draw() {
   const c = $('#chart'); if (!c || !V.chart) return;
-  const { pts, unit, label } = V.chart, W = c.clientWidth, H = 220, l = 44, r = 16, t = 28, b = 28;
-  const vs = pts.map(p => p.v), pad = Math.max((Math.max(...vs) - Math.min(...vs)) * .15, 1), lo = Math.max(0, Math.min(...vs) - pad), hi = Math.max(...vs) + pad, t0 = pts[0].t, t1 = pts[pts.length - 1].t;
-  const x = p => t1 === t0 ? (l + W - r) / 2 : l + (p.t - t0) / (t1 - t0) * (W - l - r), y = v => H - b - (v - lo) / (hi - lo) * (H - t - b), e = pts[pts.length - 1], r1 = v => fmt(Math.round(v * 10) / 10);
+  const { pts, unit, label, from, to, spans } = V.chart, W = c.clientWidth, H = 220, l = 44, r = 16, t = spans ? 36 : 28, b = 28;
+  const vs = pts.map(p => p.v), pad = Math.max((Math.max(...vs) - Math.min(...vs)) * .15, 1), lo = Math.max(0, Math.min(...vs) - pad), hi = Math.max(...vs) + pad, t0 = from ?? pts[0].t, t1 = to ?? pts[pts.length - 1].t;
+  const X = t => t1 === t0 ? (l + W - r) / 2 : l + (t - t0) / (t1 - t0) * (W - l - r), x = p => X(p.t), y = v => H - b - (v - lo) / (hi - lo) * (H - t - b), e = pts[pts.length - 1], r1 = v => fmt(Math.round(v * 10) / 10);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + x(p).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(''), dots = pts.length > 60 ? [e] : pts, ds = { day: '2-digit', month: '2-digit', year: '2-digit' };
+  // Je Ernährungsphase ein Farbfeld; die Kurve wird an den Grenzen eingefärbt.
+  const zone = (spans || []).map((s, i, a) => ({ ...s, x0: i ? Math.max(l, X(s.t0)) : l, x1: i < a.length - 1 ? X(s.t1) : W - r }));
   c.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  c.setAttribute('aria-label', `${label}: von ${r1(pts[0].v)} auf ${r1(e.v)} ${unit}, ${pts.length} Einträge`);
-  c.innerHTML = [lo, (lo + hi) / 2, hi].map(v => `<line class="g" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${r1(v)}</text>`).join('')
-    + `<path class="l" d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>` + pts.map(p => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p === e ? 5 : 3}"/>`).join('')
-    + `<text class="now" x="${Math.min(x(e), W - r)}" y="${y(e.v) + (pts.length > 1 && pts[pts.length - 2].v > e.v ? 22 : -11)}" text-anchor="${pts.length > 1 ? 'end' : 'middle'}">${r1(e.v)} ${unit}</text>`
-    + (pts.length > 1 ? `<text x="${l}" y="${H - 6}">${dstr(t0, { day: '2-digit', month: '2-digit', year: '2-digit' })}</text>` : '') + `<text x="${W - r}" y="${H - 6}" text-anchor="end">${dstr(t1, { day: '2-digit', month: '2-digit', year: '2-digit' })}</text>`;
+  c.setAttribute('aria-label', `${label}: von ${r1(pts[0].v)} auf ${r1(e.v)} ${unit}, ${pts.length} ${pts.length === 1 ? 'Eintrag' : 'Einträge'}`);
+  c.innerHTML = zone.map((z, i) => `<clipPath id="z${i}"><rect x="${i ? z.x0 : 0}" y="0" width="${Math.max(0, (i < zone.length - 1 ? z.x1 : W) - (i ? z.x0 : 0))}" height="${H}"/></clipPath><rect class="zone ${z.aim}" x="${z.x0}" y="${t - 26}" width="${Math.max(0, z.x1 - z.x0)}" height="${H - t - b + 26}"/>${z.aim !== 'none' && z.x1 - z.x0 > z.name.length * 8 + 10 ? `<text x="${z.x0 + 5}" y="${t - 11}">${z.name}</text>` : ''}`).join('')
+    + [lo, (lo + hi) / 2, hi].map(v => `<line class="g" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${r1(v)}</text>`).join('')
+    + (zone.length ? zone : [{ aim: '' }]).map((z, i) => `<g class="${z.aim}" ${zone.length ? `clip-path="url(#z${i})"` : ''}><path class="l" d="${line}"/>${dots.map(p => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p === e ? 5 : 3}"/>`).join('')}</g>`).join('')
+    + `<line class="cross" id="cross" y1="${t}" y2="${H - b}" visibility="hidden"/>`
+    + `<text class="now" x="${Math.max(l + 62, Math.min(x(e), W - r))}" y="${y(e.v) + (pts.length > 1 && pts[pts.length - 2].v > e.v ? 22 : -11)}" text-anchor="end">${r1(e.v)} ${unit}</text>`
+    + (t1 !== t0 ? `<text x="${l}" y="${H - 6}">${dstr(t0, ds)}</text>` : '') + `<text x="${W - r}" y="${H - 6}" text-anchor="end">${dstr(t1, ds)}</text>`;
+  V.chart.at = px => pts.reduce((m, p) => Math.abs(x(p) - px) < Math.abs(x(m) - px) ? p : m);
+  V.chart.x = x;
 }
+// Tippen oder Ziehen im Diagramm zeigt den nächstgelegenen Wert.
+const peek = e => {
+  const c = e.target.closest?.('#chart'), out = $('#read'); if (!c || !out || !V.chart?.at) return;
+  const p = V.chart.at(e.clientX - c.getBoundingClientRect().left), z = V.chart.spans?.find(s => p.t >= s.t0 && p.t < s.t1), k = $('#cross'); k.setAttribute('x1', V.chart.x(p)); k.setAttribute('x2', V.chart.x(p)); k.setAttribute('visibility', 'visible');
+  out.textContent = `${dstr(p.t)}: ${fmt(p.v)} ${V.chart.unit}${z && z.aim !== 'none' ? ', ' + z.name : ''}`;
+};
+document.addEventListener('pointerdown', peek); document.addEventListener('pointermove', peek);
 function render(stay) {
   if (!broken && !ready()) V = { tab: 'prof', view: 'setup' };
   $('#tabs').hidden = V.view === 'setup';

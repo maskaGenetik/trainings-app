@@ -34,7 +34,7 @@
     await click('[data-a=saveProf]'); is('leeres Profil abgelehnt', [store(), [...f.contentDocument.querySelectorAll('.err')].filter(x => x.textContent).length], [null, 5]);
     type('#dname', '<u>Alex</u>'); type('#dbday', '1990-06-15'); type('#dheight', '190'); await wait(30); await open(); is('Profilentwurf übersteht Neuladen', [$('#dname').value, $('#dheight').value], ['<u>Alex</u>', '190']); type('#dkg', '88,5'); const m = $('input[name=sex][value=m]'); m.checked = true; m.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); await click('[data-a=saveProf]');
     is('Profil gespeichert', [store().profile.name, store().profile.bday, store().profile.height, store().profile.sex, store().body[0].kg], ['<u>Alex</u>', '1990-06-15', 190, 'm', 88.5]);
-    is('Steckbrief', [$('.id h2').textContent, $('.id').textContent.includes('190 cm · 88,5 kg'), !!$('.id u'), !!$('.id button'), $('#tabs').hidden], ['<u>Alex</u>', true, false, false, false]);
+    is('Steckbrief', [$('.id h2').textContent, $('.id').textContent.includes('190 cm · 88,5 kg'), !!$('.id u'), !!$('.id [data-a=editProf]'), $('#tabs').hidden], ['<u>Alex</u>', true, false, false, false]);
     is('Alter', [L.age('1990-06-15', '2026-06-14'), L.age('1990-06-15', '2026-06-15'), L.age('2000-02-29', '2026-02-28')], [35, 36, 25]);
     await click('[data-a=editProf]'); type('#dheight', '191'); await click('[data-a=toProf]'); is('Abbrechen ändert nichts', store().profile.height, 190); await click('[data-a=editProf]'); is('Entwurf verworfen', $('#dheight').value, '190'); type('#dheight', '191,5'); await click('[data-a=saveProf]'); is('Profil geändert', [store().profile.height, store().body.length], [191.5, 1]);
     await click('[data-a=editProf]'); type('#dname', 'Alex'); const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 800; cv.getContext('2d').fillRect(0, 0, 1200, 800);
@@ -48,6 +48,19 @@
     await add(L.shift(L.day(), -3), '95'); is('älterer Eintrag ändert Steckbrief nicht', kg(), '88,5'); await add(L.day(), '87,9'); is('Steckbrief zeigt neues Gewicht sofort', kg(), '87,9');
     is('Leiste', [...f.contentDocument.querySelectorAll('#tabs button')].map(b => b.dataset.id), ['over', 'train', 'food', 'prof']); is('Profil ohne Gewicht und Tagesziele', [!!$('#bkg'), text().includes('Tagesziel')], [false, false]); is('Zähler beginnt bei 0', $('.count b').textContent, '0');
     await click('#tabs [data-id=over]'); await click('[data-a=weigh]'); is('Gewicht über Übersicht', f.contentDocument.activeElement.id, 'bkg');
+    await click('#tabs [data-id=prof]'); await click('.id [data-a=weight]'); is('Gewicht im Steckbrief führt zum Verlauf', [f.contentDocument.activeElement.id, $('#weight').getBoundingClientRect().top < 100], ['weight', true]);
+    is('Diagramm vor Eingabe', !!($('#chart').compareDocumentPosition($('#bkg')) & 4), true);
+    await click('[data-a=aim][data-id=cut]'); await click('[data-a=aim][data-id=bulk]'); is('Ziel ab heute, Umentscheiden ersetzt', store().phases, [{ d: L.day(), aim: 'bulk' }]);
+    await click('[data-a=phEdit]'); type('#phd', L.shift(L.day(), -3)); $('#pha').value = 'cut'; await click('[data-a=addPh]'); is('frühere Phase', store().phases.map(p => p.aim), ['cut', 'bulk']);
+    is('Diagramm zeigt Phasen', [!!$('#chart .zone.cut'), $('.phases').textContent.includes('Cut'), $('.phases').textContent.includes('Bulk')], [true, true, true]);
+    await click('[data-a=range][data-id=w1]'); is('Zeitraum 1 Woche', [$('[data-id=w1]').getAttribute('aria-pressed'), $('#read').textContent], ['true', '−7,1 kg im Zeitraum']);
+    $('#chart').dispatchEvent(new f.contentWindow.PointerEvent('pointerdown', { bubbles: true, clientX: 0 })); is('Tippen zeigt Wert', $('#read').textContent.includes('95 kg, Cut'), true);
+    await click(`[data-a=rmPh][data-id="${L.day()}"]`); is('Phase löschen', store().phases.length, 1); await click('[data-a=range][data-id=max]');
+    const ph = [{ d: '2026-01-10', aim: 'cut' }, { d: '2026-03-01', aim: 'bulk' }];
+    is('Abschnitte', L.spans(ph, '2026-01-01', '2026-03-31').map(s => [s.aim, s.from, s.end]), [['none', '2026-01-01', '2026-01-10'], ['cut', '2026-01-10', '2026-03-01'], ['bulk', '2026-03-01', '2026-04-01']]);
+    is('Zeitraum innerhalb einer Phase', L.spans(ph, '2026-02-01', '2026-02-10').map(s => s.aim), ['cut']);
+    is('Tempo je Phase', [L.trend([{ d: '2026-01-10', kg: 90 }, { d: '2026-02-07', kg: 88 }, { d: '2026-03-01', kg: 80 }], L.spans(ph, '2026-01-01', '2026-03-31')[1])], [{ diff: -2, week: -.5 }]);
+    is('gleiche Phasen zusammengefasst', L.tidy([{ d: '2026-02-01', aim: 'cut' }, { d: '2026-01-01', aim: 'cut' }]), [{ d: '2026-01-01', aim: 'cut' }]);
     await click(`[data-a=rmB][data-id="${L.shift(L.day(), -3)}"]`);
     const prof = store().profile; await wait(100); localStorage.clear(); await open(); is('zweite Kopie stellt wieder her', [store()?.profile.name, text().includes('Leg dein Profil an')], ['Alex', false]);
     await open(); is('startet mit Übersicht', $('#tabs [aria-current]').textContent.trim(), 'Übersicht');

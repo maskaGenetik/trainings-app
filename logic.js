@@ -91,7 +91,22 @@ const L = (() => {
 
   // act, aim, kcal, p, c, f: Tagesziele bis Version 1.5.0. Werden nicht mehr angezeigt, bleiben aber erhalten.
   const PROFILE = { name: '', photo: '', height: null, bday: null, sex: '', act: 1.6, aim: '', kcal: null, p: null, c: null, f: null };
-  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
+  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
+
+  // Ernährungsphasen: Jeder Eintrag gilt ab seinem Datum bis zum nächsten. 'none' beendet eine Phase ohne neues Ziel.
+  const AIMS = ['cut', 'maintain', 'bulk', 'none'];
+  const tidy = a => [...a].sort((x, y) => x.d.localeCompare(y.d)).filter((x, i, l) => x.aim !== (i ? l[i - 1].aim : 'none'));
+  // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
+  const spans = (phases, from, to) => {
+    const stop = shift(to, 1), l = [{ d: '0000-01-01', aim: 'none' }, ...phases];
+    return l.map((p, i) => ({ aim: p.aim, from: p.d > from ? p.d : from, end: l[i + 1] && l[i + 1].d < stop ? l[i + 1].d : stop })).filter(s => s.from < s.end);
+  };
+  // Veränderung innerhalb eines Abschnitts, vom ersten bis zum letzten Eintrag; Tempo erst ab zwei Wochen.
+  const trend = (body, s) => {
+    const b = body.filter(x => x.d >= s.from && x.d < s.end).sort((x, y) => x.d.localeCompare(y.d)); if (b.length < 2) return null;
+    const diff = b[b.length - 1].kg - b[0].kg, days = Math.round((Date.parse(b[b.length - 1].d) - Date.parse(b[0].d)) / 864e5);
+    return { diff, week: days >= 14 ? diff / days * 7 : null };
+  };
 
   // Prüft fremde oder gespeicherte Daten und übernimmt nur bekannte Felder.
   const clean = x => {
@@ -122,6 +137,7 @@ const L = (() => {
       log: arr(x.log, 'Ernährung').map(o => ({ id: str(o.id, 'Ernährung'), d: date(o.d), meal: [0, 1, 2, 3].includes(o.meal) ? o.meal : 3, food: o.food == null ? null : str(o.food, 'Ernährung'), name: str(o.name, 'Ernährung'), amount: opt(o.amount, 'Menge'), unit: UNITS.includes(o.unit) ? o.unit : 'g', ...mac(o) })),
       profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', photo: isPhoto(pr.photo) ? pr.photo : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : '', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
+      phases: tidy(arr(x.phases, 'Ernährungsziel').map(o => ({ d: date(o.d), aim: AIMS.includes(o.aim) ? o.aim : bad('Ernährungsziel') }))),
       backup: opt(x.backup, 'Sicherung')
     };
   };
@@ -129,8 +145,8 @@ const L = (() => {
   // Führt zwei Stände zusammen; bei gleicher Kennung gewinnt die geladene Datei.
   const merge = (a, b) => {
     const by = (x, y, k) => [...new Map([...x, ...y].map(o => [o[k], o])).values()];
-    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
+    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, spans, trend, empty, clean, merge };
 })();

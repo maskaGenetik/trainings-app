@@ -51,6 +51,12 @@ fieldset{border:0;padding:0;margin:0}legend{font-size:.88rem;color:var(--soft);p
 .face{flex:none;display:grid;place-items:center;width:4.4rem;height:4.4rem;border-radius:50%;overflow:hidden;background:var(--red);color:var(--onred);font-size:1.9rem;font-weight:700}.face img{display:block;width:100%;height:100%;object-fit:cover}
 .photo{display:flex;gap:.9rem;align-items:center;margin-bottom:.9rem}.photo>div{flex:1}
 button.quiet{display:block;margin:0 0 .5rem auto;border:0;background:none;color:var(--soft);font-size:.88rem;padding:.3rem .25rem;text-decoration:underline;text-underline-offset:.2em}
+/* Ernährungsphasen: Farben auch bei Farbsehschwäche unterscheidbar, der Name steht immer dabei */
+.cut{--ph:light-dark(#257de0,#338ced)}.maintain{--ph:light-dark(#00b894,#00a888)}.bulk{--ph:light-dark(#f47230,#e76624)}.none{--ph:light-dark(#8a8d92,#85888d)}
+.chart g .l{stroke:var(--ph,var(--blue))}.chart g circle{fill:var(--ph,var(--blue))}.zone{fill:var(--ph);opacity:.13}.zone.none{opacity:0}.cross{stroke:var(--soft);stroke-dasharray:3 3}#weight .chart{touch-action:pan-y}
+#weight{outline:0;scroll-margin-top:calc(.8rem + env(safe-area-inset-top))}.seg.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr))}.read{margin:0;font-weight:650}
+.phases{margin:.5rem 0 1rem}.phase{display:flex;flex-wrap:wrap;gap:.2rem .7rem;align-items:start;padding:.55rem 0;border-top:1px solid var(--line)}.phase>:nth-child(2){flex:1 1 9rem}.phase>:last-child{margin-left:auto;text-align:right}.key{flex:none;width:.8rem;height:.8rem;border-radius:3px;margin-top:.35rem;background:var(--ph)}
+button.link{display:inline-flex;align-items:center;border:0;background:none;padding:0 .4rem;margin:-1rem -.4rem;color:var(--ink);text-decoration:underline;text-underline-offset:.2em}
 /* Querformat: flachere Leiste, damit mehr Platz bleibt */
 @media(max-height:480px) and (orientation:landscape){:root{--nav:3rem}#tabs button{display:flex;align-items:center;justify-content:center;gap:.4rem}#tabs svg{margin:0;width:1.25rem;height:1.25rem}main{padding-top:calc(.7rem + env(safe-area-inset-top))}}
 /* Ladebildschirm: verschwindet notfalls nach 8 Sekunden von selbst, damit ein Fehler beim Start die App nicht verdeckt. */
