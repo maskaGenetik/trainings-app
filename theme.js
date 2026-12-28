@@ -6,7 +6,7 @@ const THEME = {
   set(v) { try { v === 'auto' ? localStorage.removeItem(THEME.key) : localStorage.setItem(THEME.key, v); } catch (e) { /* gilt dann nur bis zum Schließen */ } THEME.show(v); },
   show(v) {
     v === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', v);
-    const bg = { light: '#f6f5f2', dark: '#131416' };
+    const bg = { light: '#ffffff', dark: '#131416' };
     document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = bg[v === 'auto' ? (m.media.includes('dark') ? 'dark' : 'light') : v]; });
   }
 };

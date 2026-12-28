@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.10.0';
+const KEY = 'trainings-app:v1', VERSION = '2.0.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -29,7 +29,7 @@ function keep() {
   if (V.view === 'setup' && draft) drafts.set('profil', draft);
 }
 const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-const installHint = () => installed() || !matchMedia('(pointer: coarse)').matches ? '' : `<section class="card warn"><h2>Installiere die App zuerst</h2><p>Im Browser können deine Daten verloren gehen, im privaten Modus sogar bei jedem Schließen.</p><p>${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Tippe in Safari auf „Teilen“ und dann auf <b>„Zum Home-Bildschirm“</b>.' : 'Öffne das Browsermenü und wähle <b>„App installieren“</b>.'} Öffne sie danach nur noch über das neue Symbol. Die installierte App hat einen eigenen Speicher und beginnt dort leer.</p></section>`;
+const installHint = () => installed() || !matchMedia('(pointer: coarse)').matches ? '' : `<section class="sec warn"><h2>Installiere die App zuerst</h2><p>Im Browser können deine Daten verloren gehen, im privaten Modus sogar bei jedem Schließen.</p><p>${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Tippe in Safari auf „Teilen“ und dann auf <b>„Zum Home-Bildschirm“</b>.' : 'Öffne das Browsermenü und wähle <b>„App installieren“</b>.'} Öffne sie danach nur noch über das neue Symbol. Die installierte App hat einen eigenen Speicher und beginnt dort leer.</p></section>`;
 let draft = null; // Eingaben im Profilformular, bis sie gespeichert sind
 let V = { tab: 'over' }; // aktuelle Ansicht: Bereich und darin geöffnete Seite
 
@@ -62,30 +62,30 @@ const views = {
   train() {
     const w = S.workouts.map(o => {
       const l = S.sessions.filter(s => s.wid === o.id).sort((a, b) => b.start - a.start)[0];
-      return `<section class="card"><h2>${esc(o.name)}</h2><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p><p class="soft">${o.items.map(i => esc(exOf(i).name)).join(', ')}</p>
+      return `<section class="sec"><h2>${esc(o.name)}</h2><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p><p class="soft">${o.items.map(i => esc(exOf(i).name)).join(', ')}</p>
       <div class="row"><button class="main grow" data-a="start" data-id="${esc(o.id)}" ${S.active || !o.items.length ? 'disabled' : ''}>Starten</button><button data-a="editW" data-id="${esc(o.id)}">Bearbeiten</button></div></section>`;
     }).join('');
     const u = drafts.workout();
     return `<h1>Training</h1>${seg('train')}
-      ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neues Workout')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
-      ${S.active ? `<section class="card"><h2>${esc(S.active.name)} läuft</h2><p class="soft">Begonnen ${ago(S.active.start)} um ${new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
+      ${u ? `<section class="sec"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neues Workout')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text del" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
+      ${S.active ? `<section class="sec"><h2>${esc(S.active.name)} läuft</h2><p class="soft">Begonnen ${ago(S.active.start)} um ${new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
       ${w || '<p>Noch keine Workouts. Stell dir eins zusammen oder lade in den Einstellungen (Profil, dann Zahnrad) eine Datei.</p>'}
-      <button class="wide" data-a="newW">Neues Workout erstellen</button>
+      <button class="wide add" data-a="newW">Neues Workout erstellen</button>
       ${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
   },
   workout() {
     const w = V.w;
     return `<h1>${V.isNew ? 'Neues Workout' : 'Workout bearbeiten'}</h1>
       <label>Name<input id="wname" data-f="wname" maxlength="60" value="${esc(w.name)}" placeholder="z. B. Oberkörper"></label><h3>Übungen</h3>
-      ${w.items.map((i, k) => `<section class="card"><div class="row top"><h2>${esc(exOf(i).name)}</h2><div class="row"><button class="icon" data-a="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach oben">↑</button><button class="icon" data-a="down" data-k="${k}" ${k < w.items.length - 1 ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach unten">↓</button></div></div>
+      ${w.items.map((i, k) => `<section class="sec"><div class="row top"><h2>${esc(exOf(i).name)}</h2><div class="row"><button class="icon" data-a="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach oben">↑</button><button class="icon" data-a="down" data-k="${k}" ${k < w.items.length - 1 ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach unten">↓</button></div></div>
         <div class="grid">${[['sets', 'Sätze'], ['lo', 'von ' + exOf(i).unit], ['hi', 'bis ' + exOf(i).unit], ['weight', 'Start kg']].map(([f, t]) => `<label>${t}<input id="i${k}${f}" inputmode="${f === 'weight' ? 'decimal' : 'numeric'}" data-f="plan" data-k="${k}" data-n="${f}" value="${fmt(i[f])}"></label>`).join('')}</div>
-        <button class="text" data-a="rmItem" data-k="${k}">Übung entfernen</button></section>`).join('') || '<p class="soft">Noch keine Übung ausgewählt.</p>'}
-      <button class="wide" data-a="pick">Übung hinzufügen</button><button class="wide main" data-a="saveW">Workout speichern</button><button class="wide" data-a="leaveW">Abbrechen</button>
-      ${V.isNew ? '' : '<button class="text" data-a="delW">Workout löschen</button>'}`;
+        <button class="text del" data-a="rmItem" data-k="${k}">Übung entfernen</button></section>`).join('') || '<p class="soft">Noch keine Übung ausgewählt.</p>'}
+      <button class="wide add" data-a="pick">Übung hinzufügen</button><button class="wide main" data-a="saveW">Workout speichern</button><button class="wide" data-a="leaveW">Abbrechen</button>
+      ${V.isNew ? '' : '<button class="text del" data-a="delW">Workout löschen</button>'}`;
   },
   pick() {
     return `<h1>Übung auswählen</h1><label>Suchen<input id="q" data-f="q" value="${esc(V.q)}" autocomplete="off"></label><div id="hits">${hits()}</div>
-      <h3>Nicht dabei?</h3><button class="wide" data-a="newEx">Eigene Übung anlegen</button><button class="wide" data-a="back">Zurück</button>`;
+      <h3>Nicht dabei?</h3><button class="wide add" data-a="newEx">Eigene Übung anlegen</button><button class="wide" data-a="back">Zurück</button>`;
   },
   exercise() {
     const e = V.e;
@@ -103,7 +103,7 @@ const views = {
       ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
       ${s.items.map((it, i) => {
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p);
-        return `<section class="card"><h2>${esc(ex.name)}</h2>
+        return `<section class="sec"><h2>${esc(ex.name)}</h2>
           ${p ? `<p class="soft">Zuletzt am ${dstr(p.s.start)}: ${L.done(p.item).map(x => `${fmt(x.w)} × ${fmt(x.r)}`).join(', ')}</p>` : ''}
           ${live ? `<p class="hint ${a.kind}">${esc(a.text)}</p>` : ''}
           <div class="set head"><span></span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
@@ -111,10 +111,10 @@ const views = {
             <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
             <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(a.reps[Math.min(j, a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div>`).join('')}
-          <div class="row"><button class="text" data-a="addSet" data-i="${i}">Satz hinzufügen</button>${it.sets.length > 1 ? `<button class="text" data-a="rmSet" data-i="${i}">Letzten Satz entfernen</button>` : ''}</div></section>`;
+          <div class="row"><button class="text add" data-a="addSet" data-i="${i}">Satz hinzufügen</button>${it.sets.length > 1 ? `<button class="text del" data-a="rmSet" data-i="${i}">Letzten Satz entfernen</button>` : ''}</div></section>`;
       }).join('')}
-      ${live ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button><button class="text" data-a="discard">Training verwerfen</button>'
-      : '<button class="wide main" data-a="fort">Fertig</button><button class="text" data-a="delS">Training löschen</button>'}`;
+      ${live ? '<p class="soft">Lässt du die Wiederholungen leer, übernimmt der Haken die graue Zahl.</p><button class="wide add" data-a="pickLive">Übung hinzufügen</button><button class="wide main" data-a="finish">Training beenden</button><button class="text del" data-a="discard">Training verwerfen</button>'
+      : '<button class="wide main" data-a="fort">Fertig</button><button class="text del" data-a="delS">Training löschen</button>'}`;
   },
   fort() {
     const used = allEx().concat(S.sessions.flatMap(s => s.items.map(exOf))).filter((e, k, a) => a.findIndex(x => x.id === e.id) === k && L.series(S.sessions, e.id).length).sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -148,7 +148,7 @@ function draw() {
   const zone = (spans || []).map((s, i, a) => ({ ...s, x0: i ? Math.max(l, X(s.t0)) : l, x1: i < a.length - 1 ? X(s.t1) : W - r }));
   c.setAttribute('viewBox', `0 0 ${W} ${H}`);
   c.setAttribute('aria-label', `${label}: von ${r1(pts[0].v)} auf ${r1(e.v)} ${unit}, ${pts.length} ${pts.length === 1 ? 'Eintrag' : 'Einträge'}`);
-  c.innerHTML = zone.map((z, i) => `<clipPath id="z${i}"><rect x="${i ? z.x0 : 0}" y="0" width="${Math.max(0, (i < zone.length - 1 ? z.x1 : W) - (i ? z.x0 : 0))}" height="${H}"/></clipPath><rect class="zone ${z.aim}" x="${z.x0}" y="${t - 26}" width="${Math.max(0, z.x1 - z.x0)}" height="${H - t - b + 26}"/>${z.aim !== 'none' && z.x1 - z.x0 > z.name.length * 8 + 10 ? `<text x="${z.x0 + 5}" y="${t - 11}">${z.name}</text>` : ''}`).join('')
+  c.innerHTML = zone.map((z, i) => `<clipPath id="z${i}"><rect x="${i ? z.x0 : 0}" y="0" width="${Math.max(0, (i < zone.length - 1 ? z.x1 : W) - (i ? z.x0 : 0))}" height="${H}"/></clipPath><rect class="zone ${z.aim}" x="${z.x0}" y="${t - 26}" width="${Math.max(0, z.x1 - z.x0)}" height="${H - t - b + 26}"/>${z.aim === 'none' ? '' : `<rect class="strip ${z.aim}" x="${z.x0}" y="${H - b}" width="${Math.max(0, z.x1 - z.x0)}" height="5"/>`}${z.aim !== 'none' && z.x1 - z.x0 > z.name.length * 8 + 10 ? `<text x="${z.x0 + 5}" y="${t - 11}">${z.name}</text>` : ''}`).join('')
     + [lo, (lo + hi) / 2, hi].map(v => `<line class="g" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${r1(v)}</text>`).join('')
     + (zone.length ? zone : [{ aim: '' }]).map((z, i) => `<g class="${z.aim}" ${zone.length ? `clip-path="url(#z${i})"` : ''}><path class="l" d="${line}"/>${dots.map(p => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p === e ? 5 : 3}"/>`).join('')}</g>`).join('')
     + `<line class="cross" id="cross" y1="${t}" y2="${H - b}" visibility="hidden"/>`
@@ -196,14 +196,14 @@ async function deliver(text, name) {
 }
 
 const dirty = () => JSON.stringify(S.workouts.find(x => x.id === V.w.id) || { id: V.w.id, name: '', items: [] }) !== JSON.stringify(V.w);
-const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an diesem Workout gehen verloren.', [['ja', 'Verwerfen', 'main']]) === 'ja' && (drafts.set('workout', null), true);
+const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an diesem Workout gehen verloren.', [['ja', 'Verwerfen', 'kill']]) === 'ja' && (drafts.set('workout', null), true);
 
 const actions = {
   async tab(d) { if (V.view === 'workout' && dirty() && !await confirmLeave()) return; go({ tab: d.id }); },
   fort: () => go({ tab: 'train', view: 'fort' }),
   start(d) { const w = S.workouts.find(x => x.id === d.id); if (S.active) return; S.active = { id: uid(), wid: w.id, name: w.name, start: Date.now(), end: null, items: w.items.map(i => sessionItem(i, w.id)) }; save(); go({ tab: 'train', view: 'session' }); navigator.storage?.persist?.(); },
   openDraft() { const u = drafts.workout(); if (u) go({ tab: 'train', view: 'workout', ...u }); },
-  async dropDraft() { if (await ask('Entwurf verwerfen?', 'Das nicht gespeicherte Workout wird gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; drafts.set('workout', null); render(); },
+  async dropDraft() { if (await ask('Entwurf verwerfen?', 'Das nicht gespeicherte Workout wird gelöscht.', [['ja', 'Verwerfen', 'kill']]) !== 'ja') return; drafts.set('workout', null); render(); },
   resume: () => go({ tab: 'train', view: 'session' }),
   newW: () => go({ tab: 'train', view: 'workout', isNew: true, w: { id: uid(), name: '', items: [] } }),
   editW: d => go({ tab: 'train', view: 'workout', w: structuredClone(S.workouts.find(x => x.id === d.id)) }),
@@ -234,7 +234,7 @@ const actions = {
   },
   saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); save(); toast('Workout gespeichert'); go({ tab: 'train' }); },
   async leaveW() { if (dirty() && !await confirmLeave()) return; go({ tab: 'train' }); },
-  async delW() { if (await ask('Workout löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Workout löschen', 'main']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
+  async delW() { if (await ask('Workout löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Workout löschen', 'kill']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
   tick(d) {
     const it = cur().items[d.i], t = it.sets[d.j], W = $(`#w${d.i}-${d.j}`), R = $(`#r${d.i}-${d.j}`);
     if (t.done) t.done = false;
@@ -253,9 +253,9 @@ const actions = {
     if (open && await ask('Training beenden?', `${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.`, [['ja', 'Beenden', 'main']]) !== 'ja') return;
     s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = Date.now(); S.sessions.push(s); S.active = null; save(); toast(`Training gespeichert: ${n} Sätze`); go({ tab: 'train', view: 'fort' });
   },
-  async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
+  async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'kill']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
   past: d => go({ tab: 'train', view: 'session', past: d.id }),
-  async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'main']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'train', view: 'fort' }); },
+  async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'kill']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'train', view: 'fort' }); },
   metric(d) { V.m = d.id; render(true); },
   moreS() { V.n = (V.n || 20) + 20; render(true); },
   addB() { const kg = num($('#bkg').value), d = $('#bd').value; if (!kg || kg < 20 || kg > 400) return toast('Bitte gib ein Gewicht zwischen 20 und 400 kg ein.'); if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); S.body = [...S.body.filter(x => x.d !== d), { d, kg }]; save(); toast('Gewicht eingetragen'); render(true); },
@@ -263,7 +263,7 @@ const actions = {
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Sicherung-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Sicherung sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Sicherung sind sie endgültig weg.', [['ja', 'Alles löschen', 'kill']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }

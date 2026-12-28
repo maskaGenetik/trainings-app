@@ -7,7 +7,7 @@ const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), -1) ? 'Ges
 const dayLog = d => S.log.filter(x => x.d === d);
 const allFood = () => [...S.foods, ...L.BASE.filter(b => !S.foods.some(f => f.id === b.id))];
 const amountText = x => x.amount == null ? '' : `${fmt(x.amount)} ${x.unit}`;
-const bars = (t, keys = L.MACROS) => keys.map(k => `<div class="row top sum"><span>${NAMES[k]}</span><span><b>${int(t[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</span></div>`).join('');
+const bars = (t, keys = L.MACROS) => `<div class="nut ${keys.length > 2 ? 'all' : ''}">` + keys.map(k => `<div><span>${NAMES[k]}</span><b>${int(t[k])}</b> ${k === 'kcal' ? 'kcal' : 'g'}</div>`).join('') + '</div>';
 
 const SEX = { m: 'Männlich', w: 'Weiblich' };
 const lastKg = () => [...S.body].sort((a, b) => b.d.localeCompare(a.d))[0];
@@ -17,7 +17,7 @@ function profileForm(first) {
   if (old && typeof old === 'object') draft = Object.fromEntries(['name', 'photo', 'bday', 'height', 'sex', 'kg'].map(k => [k, k === 'photo' && !L.isPhoto(old[k]) ? '' : String(old[k] ?? '')]));
   draft ||= { name: p.name, photo: p.photo, bday: p.bday || '', height: fmt(p.height), sex: p.sex, ...(first ? { kg: fmt(lastKg()?.kg) } : {}) };
   const f = (n, label, attr) => `<label for="d${n}">${label}</label><input id="d${n}" data-f="draft" data-n="${n}" value="${esc(draft[n])}" aria-describedby="e${n}" ${attr}><p class="err" id="e${n}"></p>`;
-  return `<div class="photo">${face(draft)}<div><button data-a="pickPic">${draft.photo ? 'Anderes Bild wählen' : 'Profilbild wählen'}</button>${draft.photo ? '<button class="text" data-a="rmPic">Entfernen</button>' : ''}</div></div>`
+  return `<div class="photo">${face(draft)}<div><button data-a="pickPic">${draft.photo ? 'Anderes Bild wählen' : 'Profilbild wählen'}</button>${draft.photo ? '<button class="text del" data-a="rmPic">Entfernen</button>' : ''}</div></div>`
     + f('name', 'Nutzername', 'maxlength="40" autocomplete="off"') + f('bday', 'Geburtstag', `type="date" min="1900-01-01" max="${L.day()}"`)
     + `<fieldset><legend>Geschlecht</legend><div class="pick">${Object.entries(SEX).map(([v, t]) => `<label><input type="radio" name="sex" data-f="draft" data-n="sex" value="${v}" ${draft.sex === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div><p class="err" id="esex"></p></fieldset>`
     + `<div class="grid two tops"><div>${f('height', 'Körpergröße in cm', 'inputmode="decimal" autocomplete="off"')}</div>${first ? `<div>${f('kg', 'Aktuelles Gewicht in kg', 'inputmode="decimal" autocomplete="off"')}</div>` : ''}</div>`;
@@ -26,51 +26,51 @@ function profileForm(first) {
 Object.assign(views, {
   setup() {
     return `<div class="narrow"><h1>Leg dein Profil an</h1><p>Daraus entsteht dein Steckbrief. Alles bleibt auf diesem Gerät.</p>${installHint()}
-      <section class="card">${profileForm(true)}<button class="main wide" data-a="saveProf">Profil anlegen</button></section>
+      <section class="sec form">${profileForm(true)}<button class="main wide" data-a="saveProf">Profil anlegen</button></section>
       <p class="soft">Du hast schon eine Sicherung? Dann lade sie, statt alles neu einzugeben.</p><button class="wide" data-a="import">Sicherung laden</button></div>`;
   },
   settings() {
     const now = THEME.get();
-    return `<div class="narrow"><h1>Einstellungen</h1>${ready() ? '<section class="card"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
-      <section class="card"><h2 id="dh">Design</h2><div class="pick stack" role="radiogroup" aria-labelledby="dh">${[['auto', 'Automatisch (wie iPhone)'], ['light', 'Helles Design'], ['dark', 'Dunkles Design']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+    return `<div class="narrow"><h1>Einstellungen</h1>${ready() ? '<section class="sec"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
+      <section class="sec"><h2 id="dh">Design</h2><div class="pick stack" role="radiogroup" aria-labelledby="dh">${[['auto', 'Automatisch (wie iPhone)'], ['light', 'Helles Design'], ['dark', 'Dunkles Design']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
       <p class="soft">Automatisch wechselt mit der Einstellung deines Handys zwischen Hell und Dunkel.</p></section>
-      <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
+      <section class="sec"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
       <button class="wide" data-a="toProf">Zurück</button></div>`;
   },
   profEdit() {
-    return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
+    return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="sec form">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
   },
   over() {
     const p = S.profile, n = L.next(S.workouts, S.sessions), t = L.total(dayLog(L.day())), since = noon(L.shift(L.day(), -6)) - 432e5;
     const week = S.sessions.filter(s => s.start >= since), sets = {};
     week.forEach(s => s.items.forEach(i => { const g = exOf(i).group; sets[g] = (sets[g] || 0) + L.done(i).length; }));
     const max = Math.max(1, ...Object.values(sets)), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), l = b[b.length - 1], old = l && b.find(x => x.d >= L.shift(l.d, -30));
-    return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
-      <section class="card lead">${S.active ? `<h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button>`
-        : n ? `<h2>Als Nächstes: ${esc(n.name)}</h2><p>${n.items.length} Übungen, los geht es mit ${esc(exOf(n.items[0]).name)}</p><button class="main wide" data-a="start" data-id="${esc(n.id)}">Training starten</button><button class="wide" data-a="tab" data-id="train">Anderes Workout wählen</button>`
+    return `<h1 class="hello">${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
+      <section class="lead">${S.active ? `<h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button>`
+        : n ? `<h2><span>Als Nächstes: </span>${esc(n.name)}</h2><p>${n.items.length} Übungen, los geht es mit ${esc(exOf(n.items[0]).name)}</p><button class="main wide" data-a="start" data-id="${esc(n.id)}">Training starten</button><button class="wide" data-a="tab" data-id="train">Anderes Workout wählen</button>`
         : '<h2>Leg dein erstes Workout an</h2><p>Stell dir Übungen zusammen oder lade eine Datei (Profil, dann Zahnrad).</p><button class="main wide" data-a="newW">Workout erstellen</button>'}</section>
-      <section class="card"><h2>Ernährung heute</h2>${bars(t, ['kcal', 'p'])}<button class="wide" data-a="tab" data-id="food">Essen eintragen</button></section>
-      <section class="card"><h2>Letzte 7 Tage</h2><p class="soft">${week.length} ${week.length === 1 ? 'Training' : 'Trainings'}${week.length ? ', Sätze pro Bereich' : ''}</p>${Object.entries(sets).sort((x, y) => y[1] - x[1]).map(([g, v]) => `<div class="line"><span>${esc(g)}</span><div class="track"><i data-w="${v / max * 100}"></i></div><b>${v}</b></div>`).join('')}</section>
-      <section class="card"><h2>Körpergewicht</h2>${l ? `<p class="big">${fmt(l.kg)} kg</p><p class="soft">${dstr(noon(l.d))}${old !== l ? `, ${l.kg >= old.kg ? '+' : '−'}${fmt(Math.abs(l.kg - old.kg))} kg seit ${dstr(noon(old.d))}` : ''}</p>` : '<p class="soft">Noch kein Eintrag</p>'}<button class="wide" data-a="weigh">Gewicht eintragen</button></section>
+      <section class="sec"><h2>Ernährung heute</h2><div class="split">${bars(t, ['kcal', 'p'])}<button data-a="tab" data-id="food">Essen eintragen</button></div></section>
+      <section class="sec"><h2>Letzte 7 Tage</h2><p class="soft">${week.length} ${week.length === 1 ? 'Training' : 'Trainings'}${week.length ? ', Sätze pro Bereich' : ''}</p>${Object.entries(sets).sort((x, y) => y[1] - x[1]).map(([g, v]) => `<div class="line"><span>${esc(g)}</span><div class="track"><i data-w="${v / max * 100}"></i></div><b>${v}</b></div>`).join('')}</section>
+      <section class="sec"><h2>Körpergewicht</h2><div class="split">${l ? `<p class="big">${fmt(l.kg)} kg</p>` : '<p class="soft">Noch kein Eintrag</p>'}<button data-a="weigh">Gewicht eintragen</button></div>${l ? `<p class="soft">${dstr(noon(l.d))}${old !== l ? `, ${l.kg >= old.kg ? '+' : '−'}${fmt(Math.abs(l.kg - old.kg))} kg seit ${dstr(noon(old.d))}` : ''}</p>` : ''}</section>
       </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
   },
   food() {
     const d = V.d ||= L.day(), log = dayLog(d), y = dayLog(L.shift(d, -1));
     return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><h2>${longDay(d)}</h2><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
-      <section class="card">${bars(L.total(log))}</section>
+      <section class="sec">${bars(L.total(log))}</section>
       ${aimCard()}
-      <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="card"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
+      <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="sec"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
         <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Eiweiß'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
-        <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
+        <button class="text add" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
   },
   foodPick() {
     return `<h1>${MEALS[V.meal]}</h1><label>Lebensmittel suchen<input id="fq" data-f="fq" value="${esc(V.q)}" autocomplete="off"></label><div id="fhits">${foodHits()}</div>
-      <h3>Nicht dabei?</h3><button class="wide" data-a="newFood">Eigenes Lebensmittel anlegen</button><button class="wide" data-a="quick">Nur Nährwerte eintragen</button><button class="wide" data-a="toFood">Zurück</button>`;
+      <h3>Nicht dabei?</h3><button class="wide add" data-a="newFood">Eigenes Lebensmittel anlegen</button><button class="wide" data-a="quick">Nur Nährwerte eintragen</button><button class="wide" data-a="toFood">Zurück</button>`;
   },
   amount() {
     const f = V.f;
     return `<h1>${esc(f.name)}</h1><p class="soft">${f.unit === 'Stück' ? 'Je Stück' : 'Je 100 ' + f.unit}: ${int(f.kcal)} kcal, ${fmt(f.p)} g Eiweiß, ${fmt(f.c)} g Kohlenhydrate, ${fmt(f.f)} g Fett${f.id.startsWith('b-') ? '. Gerundete Richtwerte, genauer ist die Packung.' : ''}</p>
-      <label>Menge in ${f.unit}<input id="amt" data-f="amt" inputmode="decimal" value="${fmt(V.amount)}"></label><section class="card" id="calc">${calc()}</section>
+      <label>Menge in ${f.unit}<input id="amt" data-f="amt" inputmode="decimal" value="${fmt(V.amount)}"></label><section class="sec form" id="calc">${calc()}</section>
       <button class="wide main" data-a="saveAmt">Eintragen</button><button class="wide" data-a="editFood">Nährwerte anpassen</button><button class="wide" data-a="toPick">Zurück</button>`;
   },
   foodForm() {
@@ -81,13 +81,13 @@ Object.assign(views, {
       ${e && f.amount != null ? '<p class="soft">Änderst du die Menge, rechnet die App die Nährwerte passend um.</p>' : ''}
       ${e ? `<label>Mahlzeit<select id="fmeal">${MEALS.map((m, k) => `<option value="${k}" ${k === f.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
       <button class="wide main" data-a="saveFood">Speichern</button><button class="wide" data-a="${e ? 'toFood' : 'toPick'}">Zurück</button>
-      ${e ? '<button class="text" data-a="delEntry">Eintrag löschen</button>' : S.foods.some(x => x.id === f.id) ? '<button class="text" data-a="delFood">Lebensmittel löschen</button>' : ''}`;
+      ${e ? '<button class="text del" data-a="delEntry">Eintrag löschen</button>' : S.foods.some(x => x.id === f.id) ? '<button class="text del" data-a="delFood">Lebensmittel löschen</button>' : ''}`;
   },
   prof() {
     const p = S.profile;
-    return `<div class="row top"><h1>Profil</h1><button class="icon gear" data-a="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 4.9L10.3 2.1L13.7 2.1L13.9 4.9L15.7 5.7L17.8 3.9L20.1 6.2L18.3 8.4L19.1 10.1L21.9 10.3L21.9 13.7L19.1 13.9L18.3 15.6L20.1 17.8L17.8 20.1L15.7 18.3L13.9 19.1L13.7 21.9L10.3 21.9L10.1 19.1L8.4 18.3L6.2 20.1L3.9 17.8L5.7 15.6L4.9 13.9L2.1 13.7L2.1 10.3L4.9 10.1L5.7 8.3L3.9 6.2L6.2 3.9L8.3 5.7z"/><circle cx="12" cy="12" r="3"/></svg></button></div>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
-      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre · ${fmt(p.height)}&nbsp;cm</p>${lastKg() ? `<p>Aktuelles Gewicht: <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button></p>` : ''}</div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}
-      <div class="foot"><button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}</p></div>`;
+    return `<div class="row top"><h1>Profil</h1><button class="icon gear" data-a="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 4.9L10.3 2.1L13.7 2.1L13.9 4.9L15.7 5.7L17.8 3.9L20.1 6.2L18.3 8.4L19.1 10.1L21.9 10.3L21.9 13.7L19.1 13.9L18.3 15.6L20.1 17.8L17.8 20.1L15.7 18.3L13.9 19.1L13.7 21.9L10.3 21.9L10.1 19.1L8.4 18.3L6.2 20.1L3.9 17.8L5.7 15.6L4.9 13.9L2.1 13.7L2.1 10.3L4.9 10.1L5.7 8.3L3.9 6.2L6.2 3.9L8.3 5.7z"/><circle cx="12" cy="12" r="3"/></svg></button></div>${broken ? '<section class="sec"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
+      ${ready() ? `<section class="id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre · ${fmt(p.height)}&nbsp;cm</p>${lastKg() ? `<p>Aktuelles Gewicht: <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button></p>` : ''}</div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}
+      <div class="foot"><button class="text del" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}</p></div>`;
   }
 });
 
@@ -99,10 +99,10 @@ const signed = v => { const r = Math.round(v * 10) / 10; return (r > 0 ? '+' : r
 
 function aimCard() {
   const today = L.day(), now = S.phases[S.phases.length - 1], cur = S.phases.filter(x => x.d <= today).pop();
-  return `<section class="card"><h2>Ernährungsziel</h2><div class="seg flow">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>
+  return `<section class="sec"><h2>Ernährungsziel</h2><div class="seg flow">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>
     <p class="soft">${cur && cur.aim !== 'none' ? `${AIM[cur.aim]} (${AIM_TEXT[cur.aim]}) seit ${dstr(noon(cur.d))}` : 'Wähle dein Ziel. Es gilt ab heute.'}</p>
     ${V.ph ? `<h3>Phase eintragen</h3><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([k, t]) => `<option value="${k}" ${k === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button><p class="soft">Eine Phase gilt, bis die nächste beginnt.</p>
-      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}<button class="wide" data-a="phEdit">Fertig</button>` : '<button class="text" data-a="phEdit">Beginn ändern oder frühere Phasen eintragen</button>'}</section>`;
+      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text del" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}<button class="wide" data-a="phEdit">Fertig</button>` : '<button class="text" data-a="phEdit">Beginn ändern oder frühere Phasen eintragen</button>'}</section>`;
 }
 
 function weightCard() {
@@ -110,12 +110,12 @@ function weightCard() {
   const spans = inR.length ? L.spans(S.phases, from, today) : [], all = inR.length > 1 ? inR[inR.length - 1].kg - inR[0].kg : null;
   V.chart = inR.length ? { pts: inR.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht', from: noon(from), to: noon(today), spans: spans.some(s => s.aim !== 'none') ? spans.map(s => ({ aim: s.aim, name: AIM[s.aim], t0: noon(s.from), t1: noon(s.end) })) : null } : null;
   const list = [...b].reverse(), few = V.allB ? list : list.slice(0, 5);
-  return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2>
-        ${b.length ? `<div class="seg flow" role="group" aria-label="Zeitraum">${Object.entries(RANGES).map(([k, r]) => `<button data-a="range" data-id="${k}" aria-label="${r[1]}" aria-pressed="${range === k}">${r[0]}</button>`).join('')}</div>
+  return `<section class="sec" id="weight" tabindex="-1"><h2>Körpergewicht</h2>
+        ${b.length ? `<div class="seg span" role="group" aria-label="Zeitraum">${Object.entries(RANGES).map(([k, r]) => `<button data-a="range" data-id="${k}" aria-label="${r[1]}" aria-pressed="${range === k}">${r[0]}</button>`).join('')}</div>
         ${inR.length ? `<p class="read" id="read">${all == null ? 'Ein Eintrag im Zeitraum' : `${signed(all)} kg im Zeitraum`}</p><svg class="chart" id="chart" role="img"></svg>` : '<p>Kein Eintrag in diesem Zeitraum. Wähle einen längeren.</p>'}
         ${V.chart?.spans ? `<div class="phases">${[...spans].reverse().map(s => { const t = L.trend(inR, s), last = L.shift(s.end, -1); return `<div class="phase"><span class="key ${s.aim}"></span><span><b>${AIM[s.aim]}</b><br><span class="soft">${dstr(noon(s.from), SHORT)} bis ${last === today ? 'heute' : dstr(noon(last), SHORT)}</span></span><span>${t ? `<b>${signed(t.diff)} kg</b>${t.week == null ? '' : `<br><span class="soft">${signed(t.week)} kg pro Woche</span>`}` : '<span class="soft">Noch zu wenig Einträge</span>'}</span></div>`; }).join('')}</div>` : ''}` : '<p class="soft">Nach deinem ersten Eintrag erscheint hier der Verlauf.</p>'}
         <h3>Neues Gewicht</h3><div class="grid two"><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off"></label><label>Datum<input id="bd" type="date" value="${today}" max="${today}"></label></div><button class="main wide" data-a="addB">Eintragen</button>
-        ${b.length ? `<h3>Einträge</h3>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>`;
+        ${b.length ? `<h3>Einträge</h3>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text del" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>`;
 }
 
 function foodHits() {
@@ -158,7 +158,7 @@ Object.assign(actions, {
     save(); toast('Gespeichert'); actions.toFood();
   },
   delEntry() { S.log = S.log.filter(x => x.id !== V.f.id); save(); toast('Eintrag gelöscht'); actions.toFood(); },
-  async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); save(); actions.toPick(); },
+  async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'kill']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); save(); actions.toPick(); },
   copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); render(true); },
   editProf() { draft = null; go({ tab: 'prof', view: 'profEdit', from: V.view }); },
   pickPic() { $('#pic').value = ''; $('#pic').click(); },
