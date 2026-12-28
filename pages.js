@@ -63,7 +63,7 @@ Object.assign(views, {
       <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
         const head = `<b>${m}</b><span class="soft">${int(t.kcal)} kcal</span>`;
         return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-        ${on ? `<div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${suppCard(d)}${weightCard()}`;
+        ${on ? `<div class="list">${x.map(e => `<div class="swipe" data-k="entry" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button></div></div>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${suppCard(d)}${weightCard()}`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
@@ -80,7 +80,7 @@ Object.assign(views, {
         ${[...l].reverse().map(x => { const pr = b[b.indexOf(x) - 1]; return `<button class="went" data-a="weigh" data-id="${x.d}"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="soft">${pr ? signed(Math.round((x.kg - pr.kg) * 100) / 100) : ''}</span><b>${fmt(x.kg)} kg</b></button>`; }).join('')}</details>`; }).join('') || '<p class="soft">Noch keine Einträge</p>'}<button class="wide" data-a="toWeight">Zurück</button></div>`;
   },
   supps() {
-    return `<div class="narrow"><h1>Supplements anpassen</h1><section class="card supps">${L.suppList(S).map(x => `<div class="swipe" data-id="${esc(x.id)}"><span class="del" aria-hidden="true">Löschen</span><div class="row mid front">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<button class="quiet" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten">Bearbeiten</button></div></div>`).join('') || '<p class="soft">Noch keine Supplements</p>'}</section>
+    return `<div class="narrow"><h1>Supplements anpassen</h1><section class="card supps">${L.suppList(S).map(x => `<div class="swipe" data-k="supp" data-id="${esc(x.id)}">${delX(x.name)}<div class="row mid front">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<button class="quiet" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten">Bearbeiten</button></div></div>`).join('') || '<p class="soft">Noch keine Supplements</p>'}</section>
       <button class="wide" data-a="suppEdit">Eigenes Supplement hinzufügen</button><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
   foodPick() {
@@ -126,6 +126,7 @@ function prog(m, name, ate, goal, parts, note) {
 }
 // Fett aufgeteilt; Einträge ohne Angabe zählen als unbekannt statt als ungesättigt
 const fatParts = k => k.ate.f > 0 ? [['mf', 'ungesättigt', k.more.uns], ['ms', 'gesättigt', k.more.sat], ['mu', 'unbekannt', k.more.rest]].filter(p => p[0] !== 'mu' || Math.round(p[2]) > 0) : null;
+const delX = name => `<button class="del" data-a="swDel" aria-label="${esc(name)} löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 const TICK = '<span class="sdot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
 const doseText = x => x.dose ? `${x.dose.toLocaleString('de-DE')} ${x.unit}` : '';
 const suppRow = (a, x, on, info) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}${info ? `<span class="soft sinfo">${info}</span>` : ''}</span></button>`;
@@ -264,7 +265,12 @@ Object.assign(actions, {
     }
     save(); toast('Gespeichert'); actions.toFood();
   },
-  delEntry() { S.log = S.log.filter(x => x.id !== V.f.id); save(); toast('Eintrag gelöscht'); actions.toFood(); },
+  delEntry() { const id = V.f.id; actions.toFood(); actions.dropEntry(id); },
+  dropEntry(id) {
+    const i = S.log.findIndex(x => x.id === id), e = S.log[i]; if (!e) return; S.log = S.log.filter(x => x.id !== id); save(); render(true);
+    toast(`${e.name} gelöscht`, () => { if (S.log.some(x => x.id === id)) return; S.log.splice(Math.min(i, S.log.length), 0, e); save(); if (V.tab === 'food' && !V.view) render(true); });
+  },
+  swDel: () => swOpen && swDrop(swOpen),
   async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); save(); actions.toPick(); },
   copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); toast('Vom Vortag übernommen'); actions.toFood(); },
   editProf() { draft = null; go({ tab: 'prof', view: 'profEdit', from: V.view }); },
@@ -387,18 +393,27 @@ document.addEventListener('input', e => {
 });
 // Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
-// Nach links wischen löscht ein Supplement (mit Rückfrage). Ein kurzer oder senkrechter Wisch ändert nichts.
-let sw = null, swiped = false;
-document.addEventListener('pointerdown', e => { const el = e.target.closest?.('.swipe'); sw = el && e.isPrimary !== false ? { el, f: el.querySelector('.front'), x: e.clientX, y: e.clientY, dx: 0, on: false } : null; });
+// Wischen nach links: leicht zeigt ein Kreuz zum Löschen, weit löscht sofort. Supplements mit Rückfrage, Lebensmittel mit „Rückgängig“.
+const SW = 60; let sw = null, swOpen = null, swiped = false;
+const swSet = (el, x) => { el.querySelector('.front').style.transform = x ? `translateX(${x}px)` : ''; el.classList.toggle('on', x < 0); };
+const swShut = () => { if (swOpen) swSet(swOpen, 0); swOpen = null; };
+const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
+const swMute = () => { swiped = true; setTimeout(() => { swiped = false; }, 50); };
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest?.('.swipe'), was = swOpen; swiped = false; sw = null; if (e.isPrimary === false || e.target.closest?.('.del')) return;
+  if (was && was !== el) swShut();
+  if (el) sw = { el, x: e.clientX, y: e.clientY, from: was === el ? -SW : 0, dx: 0, on: false, was: was === el };
+});
 document.addEventListener('pointermove', e => {
   if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (dx > -10) return; sw.on = true; sw.el.classList.add('on'); try { sw.f.setPointerCapture(e.pointerId); } catch {} }
-  sw.dx = Math.min(0, dx); sw.f.style.transform = `translateX(${sw.dx}px)`;
+  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (sw.was ? Math.abs(dx) < 10 : dx > -10) return; sw.on = true; sw.el.classList.add('drag'); try { sw.el.querySelector('.front').setPointerCapture(e.pointerId); } catch {} }
+  sw.dx = Math.min(0, sw.from + dx); swSet(sw.el, sw.dx || -.1);
 });
-const swipeEnd = async e => {
-  const s = sw; sw = null; if (!s?.on) return; swiped = true; setTimeout(() => { swiped = false; }, 50);
-  if (e.type === 'pointerup' && s.dx < -Math.min(110, s.el.clientWidth * .35)) await actions.rmSupp({ id: s.el.dataset.id });
-  s.f.style.transform = ''; s.el.classList.remove('on');
+const swipeEnd = e => {
+  const s = sw; sw = null; if (!s) return; s.el.classList.remove('drag');
+  if (!s.on) { if (s.was && e.type === 'pointerup') { swShut(); swMute(); } return; }
+  swMute(); if (e.type === 'pointerup' && s.dx < -Math.max(140, s.el.clientWidth * .5)) return swDrop(s.el);
+  if (e.type === 'pointerup' && s.dx < -SW / 2) { swOpen = s.el; swSet(s.el, -SW); } else { if (swOpen === s.el) swOpen = null; swSet(s.el, 0); }
 };
 document.addEventListener('pointerup', swipeEnd); document.addEventListener('pointercancel', swipeEnd);
 document.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);

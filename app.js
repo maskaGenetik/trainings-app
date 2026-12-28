@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.13.0';
+const KEY = 'trainings-app:v1', VERSION = '2.14.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -40,7 +40,12 @@ function save() {
   catch (e) { toast('Speichern hat nicht geklappt. Bitte in den Einstellungen (Profil, dann Zahnrad) eine Sicherung anlegen.'); }
 }
 let tt;
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); }
+// Kurze Meldung; mit back erscheint zusätzlich „Rückgängig“.
+function toast(m, back) {
+  const t = $('#toast'), off = () => { t.classList.remove('on', 'act'); t.querySelector('button')?.remove(); };
+  t.textContent = m; t.classList.toggle('act', !!back); t.classList.add('on'); clearTimeout(tt); tt = setTimeout(off, back ? 7000 : 3500);
+  if (back) { const b = document.createElement('button'); b.textContent = 'Rückgängig'; b.onclick = () => { off(); back(); }; t.append(b); }
+}
 function ask(title, text, options) { // options: [[Wert, Text, Klasse]]
   return new Promise(res => {
     const d = $('#dlg');
