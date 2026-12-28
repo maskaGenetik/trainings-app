@@ -191,7 +191,7 @@ function peekFine(e, c) {
   out.innerHTML = `<b>${fmt(p.v)} kg</b><span class="soft">${dstr(p.t)}${z && z.aim !== 'none' ? ' · ' + z.name : ''}</span>`;
 }
 // Übersicht: die Woche von Montag bis Sonntag, darunter was heute geschafft ist
-const MOVES = { train: ['Training', '<path d="M4.5 9v6M8 6.5v11M16 6.5v11M19.5 9v6M8 12h8"/>'], cardio: ['Cardio', '<path d="M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5H21"/>'], rest: ['Ruhetag', '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>'] };
+const MOVES = { train: ['Training', '<path d="M4.5 9v6M8 6.5v11M16 6.5v11M19.5 9v6M8 12h8"/>'], rest: ['Ruhetag', '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>'] };
 const moveIcon = k => `<span class="mv ${k}" aria-hidden="true">${MOVES[k] ? ICON(MOVES[k][1]) : ''}</span>`;
 const GOALS = { drop: '<path d="M12 3c3.6 4.2 6 7.4 6 11a6 6 0 0 1-12 0c0-3.6 2.4-6.8 6-11zM9.3 14.3a2.8 2.8 0 0 0 2.4 2.7"/>', food: '<path d="M12 10V6.8M9.9 13.7l-2.8 1.8M14.1 13.7l2.8 1.8"/><circle cx="12" cy="12.5" r="2.5"/><circle cx="12" cy="4.6" r="2.2"/><circle cx="5.2" cy="16.7" r="2.2"/><circle cx="18.8" cy="16.7" r="2.2"/>', pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>' };
 // Kreis: part von 0 bis 1; ganz geschlossen nur, wenn das Ziel erreicht ist (runde Enden brauchen etwas Abstand)
@@ -230,12 +230,12 @@ views.look = () => {
       ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
 };
 function todayCard() {
-  const d = L.day(), sk = L.skinDay(S, d), skinN = S.skinOn ? sk.am.n + sk.pm.n : 0, k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0), min = w.reduce((a, x) => a + x.min, 0);
-  return `<section class="card" id="today"><div class="wkh"><h2>Diese Woche</h2><span class="soft">${[`${tr} ${tr === 1 ? 'Training' : 'Trainings'}`, min ? `${int(min)} min Cardio` : ''].filter(Boolean).join(' · ')}</span></div>
-      <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.min && 'cardio', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
+  const d = L.day(), sk = L.skinDay(S, d), skinN = S.skinOn ? sk.am.n + sk.pm.n : 0, k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d), tr = w.reduce((a, x) => a + x.count, 0);
+  return `<section class="card" id="today"><div class="wkh"><h2>Diese Woche</h2><span class="soft">${tr} ${tr === 1 ? 'Training' : 'Trainings'}</span></div>
+      <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
       <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p>
-      <div class="wka"><button class="quiet hot" data-a="cardio">Cardio eintragen</button>${m.trained || m.min ? '' : `<button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button>`}</div>
-      <h2 class="tdh">Heute</h2>${doneToday(d)}<div class="pies">${pie('cardio', 'Bewegung', MOVES[m.trained || !m.ok ? 'train' : m.min ? 'cardio' : 'rest'][1], m.ok ? 1 : 0)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></section>`;
+      ${m.trained ? '' : `<div class="wka"><button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button></div>`}
+      <h2 class="tdh">Heute</h2>${doneToday(d)}<div class="pies">${pie('toTrain', 'Bewegung', MOVES[m.rest ? 'rest' : 'train'][1], m.ok ? 1 : 0)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></section>`;
 }
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
@@ -414,19 +414,7 @@ Object.assign(actions, {
     if (!p) return; if (p === 'weg') x.place = ''; else if (p !== 'ja') x.place = known[+p.slice(1)];
     save(); render(true); refocus('place', x.id);
   },
-  async cardio() {
-    const today = L.day(), at = d => S.cardio.find(x => x.d === d)?.min; let day = today;
-    const p = sheet(`<h2>Cardio</h2><label>Minuten an diesem Tag<input id="cm" inputmode="numeric" autocomplete="off" value="${at(today) ?? ''}" aria-describedby="ce"></label><label>Datum<input id="cd" type="date" value="${today}" max="${today}"></label><p class="err" id="ce" role="status"></p><button class="main" value="ja">Speichern</button><button class="text" id="cw" value="weg" ${at(today) ? '' : 'hidden'}>Löschen</button><button value="">Abbrechen</button>`, () => {
-      const min = num($('#cm').value), noMin = !min || min > 1000 || min % 1 > 0, noDay = !$('#cd').value || $('#cd').value > today;
-      $('#cm').setAttribute('aria-invalid', noMin); $('#cd').setAttribute('aria-invalid', !noMin && noDay);
-      if (noMin || noDay) { $('#ce').textContent = noMin ? 'Bitte gib ganze Minuten von 1 bis 1000 ein.' : 'Bitte prüfe das Datum.'; $(noMin ? '#cm' : '#cd').focus(); return false; }
-      S.cardio = L.setDay(S.cardio, day, { min }); S.rest = S.rest.filter(x => x.d !== day); return true;
-    });
-    $('#cd').oninput = e => { day = e.target.value; $('#cm').value = at(day) ?? ''; $('#cw').hidden = !at(day); };
-    $('#cm').focus(); const out = await p;
-    if (out === 'weg') S.cardio = S.cardio.filter(x => x.d !== day);
-    if (out) { save(); render(true); toast(out === 'weg' ? 'Cardio gelöscht' : 'Cardio gespeichert'); } $('.quiet[data-a=cardio]')?.focus({ preventScroll: true });
-  },
+  toTrain: () => go({ tab: 'train' }),
   async weigh(d) {
     const today = L.day(), old = d?.id ? S.body.find(x => x.d === d.id) : null, p = sheet(`<h2>${old ? 'Gewicht ändern' : 'Neues Gewicht'}</h2><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off" value="${old ? fmt(old.kg) : ''}" aria-describedby="be"></label><label>Datum<input id="bd" type="date" value="${old ? old.d : today}" max="${today}"></label><p class="err" id="be" role="status"></p><button class="main" value="ja">${old ? 'Speichern' : 'Eintragen'}</button>${old ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
       const kg = num($('#bkg').value), day = $('#bd').value, noKg = !kg || kg < 20 || kg > 400, twin = old && day !== old.d && S.body.some(x => x.d === day), noDay = !day || day > today || twin;
