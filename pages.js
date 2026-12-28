@@ -57,7 +57,7 @@ Object.assign(views, {
   },
   food() {
     const d = V.d ||= L.day(), log = dayLog(d);
-    return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
+    return `<h1>Ernährung</h1>${dayNav(d)}
       ${aimPick(d)}
       ${kcalCard(d, log)}
       <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
@@ -141,7 +141,7 @@ let macroBase = null;
 // Eigener Kalender: ein Fenster, ein Tipp auf den Tag genügt. Punkte zeigen Tage mit Essenseinträgen.
 function askDay(cur) {
   return new Promise(res => {
-    const d = $('#dlg'), today = L.day(), has = new Set(S.log.map(e => e.d)); let m = cur.slice(0, 7), out = null;
+    const d = $('#dlg'), today = L.day(), has = new Set((V.tab === 'skin' ? S.skinDone : S.log).map(e => e.d)); let m = cur.slice(0, 7), out = null;
     const show = () => {
       const first = m + '-01', name = new Date(noon(first)).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), gap = (new Date(noon(first)).getDay() + 6) % 7, days = [];
       for (let x = first; x.slice(0, 7) === m; x = L.shift(x, 1)) days.push(x);

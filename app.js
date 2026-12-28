@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.26.0';
+const KEY = 'trainings-app:v1', VERSION = '2.27.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -73,14 +73,14 @@ function askValue({ title, text, label, attr, ok, check }) {
 const allEx = () => [...new Map([...L.LIB, ...S.exercises].map(e => [e.id, e])).values()];
 const exOf = i => allEx().find(e => e.id === i.ex) || { id: i.ex, name: i.name || i.ex, group: 'Sonstiges', step: 2.5, unit: 'Wdh.' };
 const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5); return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`; };
-const backupDue = () => (S.sessions.length || S.log.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
+const backupDue = () => (S.sessions.length || S.log.length || S.skin.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
 
 const FREE = 'Freies Workout', isFree = s => s.wid.startsWith('frei-');
 const views = {
   train() {
     const w = S.workouts.map(o => {
       const l = S.sessions.filter(s => s.wid === o.id).sort((a, b) => b.start - a.start)[0];
-      return `<section class="card"><div class="row top"><h2>${esc(o.name)}</h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON('<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/>')}</button></div><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p><p class="soft">${o.items.map(i => esc(exOf(i).name)).join(', ')}</p>
+      return `<section class="card rcard"><div class="row top"><h2>${esc(o.name)}</h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON(PEN)}</button></div><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p><p class="soft">${o.items.map(i => esc(exOf(i).name)).join(', ')}</p>
       <button class="main wide" data-a="start" data-id="${esc(o.id)}" ${S.active || !o.items.length ? 'disabled' : ''}>Starten</button></section>`;
     }).join('');
     const u = drafts.workout();
@@ -245,11 +245,11 @@ const actions = {
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Skincare, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }
-  const has = S.workouts.length || S.sessions.length || S.body.length || S.log.length || S.foods.length || S.active;
+  const has = S.workouts.length || S.sessions.length || S.body.length || S.log.length || S.foods.length || S.skin.length || S.active;
   const how = has ? await ask('Backup importieren', `Die Datei enthält ${d.workouts.length} Routinen, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
   if (!how) return;
   S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; if (ready()) { draft = null; drafts.set('profil', null); } save(); toast('Backup importiert'); go({ tab: 'over' });
