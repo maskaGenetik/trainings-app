@@ -29,8 +29,14 @@ Object.assign(views, {
       <section class="card">${profileForm(true)}<button class="main wide" data-a="saveProf">Profil anlegen</button></section>
       <p class="soft">Du hast schon eine Sicherung? Dann lade sie, statt alles neu einzugeben.</p><button class="wide" data-a="import">Sicherung laden</button></div>`;
   },
+  settings() {
+    const now = THEME.get();
+    return `<div class="narrow"><h1>Einstellungen</h1>${ready() ? '<section class="card"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
+      <section class="card"><h2 id="dh">Design</h2><div class="pick stack" role="radiogroup" aria-labelledby="dh">${[['auto', 'Automatisch (wie iPhone)'], ['light', 'Helles Design'], ['dark', 'Dunkles Design']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+      <p class="soft">Automatisch wechselt mit der Einstellung deines Handys zwischen Hell und Dunkel.</p></section><button class="wide" data-a="toProf">Zurück</button></div>`;
+  },
   profEdit() {
-    return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="toProf">Abbrechen</button></section></div>`;
+    return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="settings">Abbrechen</button></section></div>`;
   },
   over() {
     const p = S.profile, n = L.next(S.workouts, S.sessions), t = L.total(dayLog(L.day())), since = noon(L.shift(L.day(), -6)) - 432e5;
@@ -77,8 +83,8 @@ Object.assign(views, {
   },
   prof() {
     const p = S.profile;
-    return `<h1>Profil</h1>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
-      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button>` : ''}</p></div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}<div class="cols">
+    return `<div class="row top"><h1>Profil</h1><button class="icon gear" data-a="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.7"/><circle cx="8" cy="17" r="2.7"/></svg></button></div>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
+      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button>` : ''}</p></div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section>` : ''}<div class="cols">
       <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section></div>
       <div class="foot"><button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}</p></div>`;
   }
@@ -156,6 +162,7 @@ Object.assign(actions, {
   editProf() { draft = null; go({ tab: 'prof', view: 'profEdit' }); },
   pickPic() { $('#pic').value = ''; $('#pic').click(); },
   rmPic() { draft.photo = ''; render(true); },
+  settings() { draft = null; go({ tab: 'prof', view: 'settings' }); },
   toProf() { draft = null; go({ tab: 'prof' }); },
   saveProf() {
     const e = L.check(draft), first = 'kg' in draft;
@@ -204,6 +211,7 @@ document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
   if (d.f === 'fq') { V.q = el.value; $('#fhits').innerHTML = foodHits(); }
   if (d.f === 'amt') { V.amount = num(el.value) || 0; $('#calc').innerHTML = calc(); }
+  if (d.f === 'theme') THEME.set(el.value);
   if (d.f === 'draft') { draft[d.n] = el.value; el.removeAttribute('aria-invalid'); $('#e' + d.n).textContent = ''; }
 });
 // Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
