@@ -22,6 +22,7 @@ const STAENDE = (() => {
     '1.4.0 mit früherer Auswahl divers': { ...basis, ...essen, profile: { ...profil, sex: 'd', photo: '' } },
     '1.8.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }, { d: '2025-12-10', aim: 'cut' }], profile: profil },
     '2.1.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }], targets: [{ d: '2025-10-01', kcal: 3100 }, { d: '2025-12-10', kcal: 0 }], burn: [{ d: '2025-12-20', kcal: 420 }], profile: profil },
-    '2.3.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }], targets: [{ d: '2025-10-01', kcal: 3100, p: 180, f: 88.5 }, { d: '2025-12-10', kcal: 0, p: null, f: null }], burn: [{ d: '2025-12-20', kcal: 420 }], profile: profil }
+    '2.3.0': { ...basis, ...essen, phases: [{ d: '2025-10-01', aim: 'bulk' }], targets: [{ d: '2025-10-01', kcal: 3100, p: 180, f: 88.5 }, { d: '2025-12-10', kcal: 0, p: null, f: null }], burn: [{ d: '2025-12-20', kcal: 420 }], profile: profil },
+    '2.10.0': { ...basis, foods: [{ ...essen.foods[0], sat: 0.5, fib: 2.2 }], log: [{ ...essen.log[0], sat: 1.5, fib: 6.6 }, { ...essen.log[1], sat: null, fib: null }], phases: [{ d: '2025-10-01', aim: 'bulk' }], targets: [{ d: '2025-10-01', kcal: 3100, p: 180, f: 88.5 }], burn: [{ d: '2025-12-20', kcal: 420 }], fiber: [{ d: '2025-10-01', g: 40 }, { d: '2025-12-10', g: null }], supps: [{ id: 'kreatin', name: 'Kreatin', on: true, own: false }, { id: 'magnesium', name: 'Magnesium', on: false, own: false }, { id: 's-1', name: 'Eigenes', on: true, own: true }], taken: [{ d: '2025-12-20', id: 'kreatin' }, { d: '2025-12-20', id: 's-1' }], profile: profil }
   };
 })();
