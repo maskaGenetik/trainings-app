@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.23.0';
+const KEY = 'trainings-app:v1', VERSION = '2.24.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -37,7 +37,7 @@ function save() {
   if (broken) return toast('Nicht gespeichert: Der vorhandene Speicher ist nicht lesbar. Siehe „Profil“.');
   const raw = JSON.stringify(S); copy.write(raw);
   try { localStorage.setItem(KEY, raw); }
-  catch (e) { toast('Speichern hat nicht geklappt. Bitte in den Einstellungen (Profil, dann Zahnrad) eine Sicherung anlegen.'); }
+  catch (e) { toast('Speichern hat nicht geklappt. Bitte in den Einstellungen (Profil, dann Zahnrad) ein Backup erstellen.'); }
 }
 let tt;
 // Kurze Meldung; mit back erscheint zusätzlich „Rückgängig“.
@@ -73,7 +73,7 @@ function askValue({ title, text, label, attr, ok, check }) {
 const allEx = () => [...new Map([...L.LIB, ...S.exercises].map(e => [e.id, e])).values()];
 const exOf = i => allEx().find(e => e.id === i.ex) || { id: i.ex, name: i.name || i.ex, group: 'Sonstiges', step: 2.5, unit: 'Wdh.' };
 const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5); return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`; };
-const backupDue = () => (S.sessions.length || S.log.length) && (!S.backup || Date.now() - S.backup > 14 * 864e5);
+const backupDue = () => (S.sessions.length || S.log.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
 
 const seg = on => `<div class="seg"><button data-a="tab" data-id="train" aria-pressed="${on === 'train'}">Workouts</button><button data-a="fort" aria-pressed="${on === 'fort'}">Fortschritt</button></div>`;
 const views = {
@@ -276,17 +276,17 @@ const actions = {
   async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'main']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'train', view: 'fort' }); },
   metric(d) { V.m = d.id; render(true); },
   moreS() { V.n = (V.n || 20) + 20; render(true); },
-  async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Sicherung-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
+  async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Sicherung sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Workouts, Trainings, Ernährung, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }
   const has = S.workouts.length || S.sessions.length || S.body.length || S.log.length || S.foods.length || S.active;
-  const how = has ? await ask('Datei laden', `Die Datei enthält ${d.workouts.length} Workouts, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
+  const how = has ? await ask('Backup importieren', `Die Datei enthält ${d.workouts.length} Workouts, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
   if (!how) return;
-  S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; if (ready()) { draft = null; drafts.set('profil', null); } save(); toast('Datei geladen'); go({ tab: 'over' });
+  S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; if (ready()) { draft = null; drafts.set('profil', null); } save(); toast('Backup importiert'); go({ tab: 'over' });
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) actions[b.dataset.a](b.dataset); });
@@ -306,6 +306,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.dataset.f === 'remind') { S.remind = +el.value; save(); }
   if (el.dataset.f === 'fex') { V.ex = el.value; render(true); }
   if (el.dataset.f === 'sdate' && el.value && el.value <= L.day()) { const s = cur(), diff = noon(el.value) - noon(L.day(s.start)); s.start += diff; if (s.end) s.end += diff; save(); }
   if (el.id === 'file' && el.files[0]) load(await el.files[0].text());

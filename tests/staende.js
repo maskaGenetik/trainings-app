@@ -29,6 +29,7 @@ const STAENDE = (() => {
     '2.16.0': { ...basis, ...essen, log: [{ id: 'l1', d: '2025-12-20', meal: 1, food: 'f-1', name: 'Eintopf', amount: 500, unit: 'g', via: 'kg', cnt: 0.5, kcal: 300, p: 15, c: 40, f: 7.5, sat: null, fib: null, sug: null }], recipes: [{ id: 'r-1', name: 'Auflauf', portions: 2, items: [{ food: 'f-1', name: 'Eintopf', amount: 200, unit: 'g', via: 'Portion', cnt: 2, kcal: 120, p: 6, c: 16, f: 3, sat: null, fib: null, sug: null }] }], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil },
     '2.19.0': { ...basis, ...essen, cardio: [{ d: '2025-12-19', min: 25 }, { d: '2025-12-20', min: 45 }], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil },
     '2.20.0': { ...basis, ...essen, cardio: [{ d: '2025-12-19', min: 25 }], rest: [{ d: '2025-12-20' }], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil },
-    '2.22.0': { ...basis, ...essen, sessions: basis.sessions.map(s => ({ ...s, place: 'Studio Nord' })), phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil }
+    '2.22.0': { ...basis, ...essen, sessions: basis.sessions.map(s => ({ ...s, place: 'Studio Nord' })), phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil },
+    '2.24.0': { ...basis, remind: 30, ...essen, sessions: basis.sessions.map(s => ({ ...s, place: 'Studio Nord' })), phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil }
   };
 })();

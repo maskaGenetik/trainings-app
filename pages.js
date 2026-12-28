@@ -35,15 +35,15 @@ Object.assign(views, {
   setup() {
     return `<div class="narrow"><h1>Leg dein Profil an</h1><p>Daraus entsteht dein Steckbrief. Alles bleibt auf diesem Gerät.</p>${installHint()}
       <section class="card">${profileForm(true)}<button class="main wide" data-a="saveProf">Profil anlegen</button></section>
-      <p class="soft">Du hast schon eine Sicherung? Dann lade sie, statt alles neu einzugeben.</p><button class="wide" data-a="import">Sicherung laden</button></div>`;
+      <p class="soft">Du hast schon ein Backup? Dann importiere es, statt alles neu einzugeben.</p><button class="wide" data-a="import">Backup importieren</button></div>`;
   },
   settings() {
     const now = THEME.get();
     return `<div class="narrow"><h1>Einstellungen</h1>${ready() ? '<section class="card"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
       <section class="card"><h2 id="dh">Design</h2><div class="pick stack" role="radiogroup" aria-labelledby="dh">${[['auto', 'Automatisch (wie iPhone)'], ['light', 'Helles Design'], ['dark', 'Dunkles Design']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
       <p class="soft">Automatisch wechselt mit der Einstellung deines Handys zwischen Hell und Dunkel.</p></section>
-      <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
-      <button class="wide" data-a="toProf">Zurück</button><p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Ballaststoffe, Zucker und gesättigte Fettsäuren der Grundnahrungsmittel: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Übungsbilder: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, zugeschnitten, verkleinert und Linien verstärkt.</p></div>`;
+      <section class="card"><h2>Backup</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Backup weg.</p><p>${S.backup ? 'Letztes Backup ' + ago(S.backup) : 'Noch kein Backup'}</p><label>Ans Backup erinnern<select data-f="remind">${L.REMIND.map(n => `<option value="${n}" ${n === S.remind ? 'selected' : ''}>Nach ${n} Tagen</option>`).join('')}</select></label><button class="wide main" data-a="export">Backup erstellen</button><button class="wide" data-a="import">Backup importieren</button></section>
+      <button class="wide" data-a="toProf">Zurück</button><button class="quiet mid" data-a="sources">Quellen</button></div>`;
   },
   profEdit() {
     return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
@@ -319,7 +319,7 @@ Object.assign(actions, {
     if (bad) return (bad === 'sex' ? $('input[name=sex]') : $('#d' + bad)).focus();
     Object.assign(S.profile, { name: draft.name.trim(), photo: draft.photo, bday: draft.bday, height: num(draft.height), sex: draft.sex });
     if (first) S.body = [...S.body.filter(x => x.d !== L.day()), { d: L.day(), kg: num(draft.kg) }];
-    draft = null; drafts.set('profil', null); save(); navigator.storage?.persist?.().then(showStore, () => {}); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
+    draft = null; drafts.set('profil', null); save(); navigator.storage?.persist?.(); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
   },
   weights: () => go({ tab: 'food', view: 'weights', d: V.d }),
   toWeight() { go({ tab: 'food', d: V.d }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
@@ -376,6 +376,8 @@ Object.assign(actions, {
   toSupps() { go({ tab: 'food' }); $('.stiles')?.scrollIntoView({ block: 'center' }); $('.stiles button')?.focus({ preventScroll: true }); },
   restDay() { const d = L.day(), on = S.rest.some(x => x.d === d); S.rest = on ? S.rest.filter(x => x.d !== d) : L.setDay(S.rest, d, {}); save(); render(true); toast(on ? 'Ruhetag entfernt' : 'Ruhetag eingetragen'); $('[data-a=restDay]')?.focus({ preventScroll: true }); },
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
+  // Die Lizenzen der Daten und Bilder verlangen, dass Quelle und Lizenz in der App auffindbar bleiben.
+  sources: () => sheet(`<h2>Quellen</h2><p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Ballaststoffe, Zucker und gesättigte Fettsäuren der Grundnahrungsmittel: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Übungsbilder: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, zugeschnitten, verkleinert und Linien verstärkt.</p><button value="" autofocus>Schließen</button>`, () => true),
   look: d => go({ tab: 'over', view: 'look', id: d.id }),
   unlook: () => go({ tab: 'over' }),
   async place(d) {
@@ -429,13 +431,6 @@ document.addEventListener('change', async e => {
   try { const photo = await shrink(e.target.files[0]); if (draft) { draft.photo = photo; render(true); } }
   catch (x) { toast('Dieses Bild kann ich nicht öffnen. Versuch es mit einem JPG oder PNG.'); }
 });
-
-// Sagt ehrlich, ob der Browser die Daten dauerhaft aufbewahrt.
-async function showStore() {
-  if (!$('#store')) return;
-  let ok = false; try { ok = await navigator.storage.persisted(); } catch (e) { /* unbekannt gilt als nein */ }
-  if ($('#store')) $('#store').textContent = ok ? 'Speicher: Der Browser hat zugesagt, deine Daten nicht von selbst zu löschen.' : 'Speicher: Der Browser gibt keine Zusage, deine Daten dauerhaft zu behalten. Leg deshalb regelmäßig eine Sicherung an.';
-}
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
   if (d.f === 'amt') { V.amount = num(el.value) || 0; $('[data-a=saveAmt]').textContent = saveText(); }
@@ -480,7 +475,6 @@ document.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.p
 document.addEventListener('focusin', e => { if (e.target.dataset.f === 'macro') { macroBase = L.kcalDay(S, V.d).macros; e.target.select(); } });
 document.addEventListener('focusout', e => { if (e.target.dataset.f === 'fiber' && e.target.isConnected) { e.target.value = int(L.kcalDay(S, V.d).fiber); e.target.removeAttribute('aria-invalid'); $('#fe').textContent = ''; } if (e.target.dataset.f === 'macro' && e.target.isConnected) { const k = L.kcalDay(S, V.d); macroBase = null; $('#em').textContent = ''; showSplit(k.macros, k.goal); } });
 new MutationObserver(() => { if ($('#wp')) { const k = L.kcalDay(S, V.d); macroBase = null; showSplit(k.macros, k.goal); } }).observe($('#v'), { childList: true });
-new MutationObserver(showStore).observe($('#v'), { childList: true });
 addEventListener('pagehide', keep);
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 new ResizeObserver(draw).observe($('#v'));
