@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.8.1';
+const KEY = 'trainings-app:v1', VERSION = '1.8.2';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -212,6 +212,7 @@ const actions = {
   rmItem(d) { V.w.items.splice(+d.k, 1); render(true); },
   pick() { go({ ...V, view: 'pick', from: 'w', q: '' }); },
   pickLive: () => go({ tab: 'train', view: 'pick', from: 'live', q: '' }),
+  // Derzeit ohne Knopf in der App: öffnet die Übungsliste zum Ändern von Name und Gewichtsstufe.
   exList: () => go({ tab: 'prof', view: 'pick', from: 'more', q: '' }),
   back() { go(V.view === 'exercise' ? { ...V, view: 'pick' } : V.from === 'w' ? { ...V, view: 'workout' } : V.from === 'live' ? { tab: 'train', view: 'session' } : { tab: 'prof' }); },
   take(d) {

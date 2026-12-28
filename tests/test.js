@@ -92,7 +92,8 @@
     await click('#tabs [data-id=train]'); await click('[data-a=fort]'); await click('[data-a=past]'); type('#r0-0', '7'); is('Vergangenes ändern', store().sessions[0].items[0].sets[0].r, 7);
     const before = JSON.stringify(store()); const c = L.clean(JSON.parse(before)); is('Sicherung vollständig', JSON.stringify(c), before);
     is('Zusammenführen ohne Dubletten', L.merge(c, c).sessions.length, 1);
-    await click('#tabs [data-id=prof]'); await click('[data-a=exList]'); await click('[data-a=take][data-id=latzug]'); type('#estep', '5'); await click('[data-a=saveEx]'); is('Stufe ändern', store().exercises.map(x => [x.id, x.step]), [['latzug', 5]]);
+    await click('#tabs [data-id=prof]'); is('Profil ohne Übungen anpassen', [!!$('[data-a=exList]'), $('.foot p').textContent], [false, 'Version ' + (await (await fetch('../sw.js')).text()).match(/trainings-app-([\d.]+)/)[1]]);
+    $('#v').insertAdjacentHTML('beforeend', '<button data-a="exList"></button>'); await click('[data-a=exList]'); await click('[data-a=take][data-id=latzug]'); type('#estep', '5'); await click('[data-a=saveEx]'); is('Stufe ändern', store().exercises.map(x => [x.id, x.step]), [['latzug', 5]]);
     // Ernährung
     const near = (a, b) => Math.abs(a - b) < .06;
     is('Portion', L.portion({ kcal: 200, p: 10, c: 20, f: 5, unit: 'g' }, 150), { kcal: 300, p: 15, c: 30, f: 7.5 }); is('Portion Stück', L.portion({ kcal: 80, p: 7, c: .5, f: 5.5, unit: 'Stück' }, 2).kcal, 160);
