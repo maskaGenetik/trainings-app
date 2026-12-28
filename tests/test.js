@@ -52,6 +52,12 @@
     is('Diagramm vor Eingabe', !!($('#chart').compareDocumentPosition($('#bkg')) & 4), true);
     await click('[data-a=aim][data-id=cut]'); await click('[data-a=aim][data-id=bulk]'); is('Ziel ab heute, Umentscheiden ersetzt', store().phases, [{ d: L.day(), aim: 'bulk' }]);
     await click('[data-a=phEdit]'); type('#phd', L.shift(L.day(), -3)); $('#pha').value = 'cut'; await click('[data-a=addPh]'); is('frühere Phase', store().phases.map(p => p.aim), ['cut', 'bulk']);
+    const two = [{ d: '2026-06-01', aim: 'bulk' }, { d: '2026-10-01', aim: 'cut' }], sp = (d, a, p = two) => L.setPhase(p, d, a).map(x => x.d.slice(5) + x.aim);
+    is('Beginn später', sp('2026-11-01', 'cut'), ['06-01bulk', '11-01cut']); is('Beginn früher', sp('2026-09-01', 'cut'), ['06-01bulk', '09-01cut']); is('gleicher Beginn', sp('2026-10-01', 'cut'), ['06-01bulk', '10-01cut']);
+    is('Beginn einer früheren Phase später', sp('2026-07-01', 'bulk'), ['07-01bulk', '10-01cut']); is('neue Phase', sp('2026-11-01', 'maintain'), ['06-01bulk', '10-01cut', '11-01maintain']);
+    type('#phd', L.shift(L.day(), -2)); $('#pha').value = 'cut'; await click('[data-a=addPh]'); is('Beginn verschoben und gemeldet', [store().phases[0].d, store().phases.length, $('#toast').textContent.includes('beginnt jetzt am')], [L.shift(L.day(), -2), 2, true]);
+    type('#phd', L.shift(L.day(), -2)); $('#pha').value = 'cut'; await click('[data-a=addPh]'); is('keine falsche Erfolgsmeldung', $('#toast').textContent.includes('Nichts geändert'), true);
+    type('#phd', L.shift(L.day(), -3)); $('#pha').value = 'cut'; await click('[data-a=addPh]'); is('Beginn zurückverschoben', store().phases[0].d, L.shift(L.day(), -3));
     is('Diagramm zeigt Phasen', [!!$('#chart .zone.cut'), $('.phases').textContent.includes('Cut'), $('.phases').textContent.includes('Bulk')], [true, true, true]);
     await click('[data-a=range][data-id=w1]'); is('Zeitraum 1 Woche', [$('[data-id=w1]').getAttribute('aria-pressed'), $('#read').textContent], ['true', '−7,1 kg im Zeitraum']);
     $('#chart').dispatchEvent(new f.contentWindow.PointerEvent('pointerdown', { bubbles: true, clientX: 0 })); is('Tippen zeigt Wert', $('#read').textContent.includes('95 kg, Cut'), true);

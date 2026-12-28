@@ -170,10 +170,10 @@ Object.assign(actions, {
   allB() { V.allB = true; render(true); },
   range(d) { range = d.id; render(true); },
   weight() { go({ tab: 'food' }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
-  setAim(d, aim) { S.phases = L.tidy([...S.phases.filter(x => x.d !== d), { d, aim }]); save(); render(true); },
+  setAim(d, aim) { S.phases = L.setPhase(S.phases, d, aim); save(); render(true); },
   aim(d) { if (S.phases.filter(x => x.d <= L.day()).pop()?.aim === d.id) return; actions.setAim(L.day(), d.id); toast(`${AIM[d.id]} ab heute`); },
   phEdit() { V.ph = !V.ph; render(true); },
-  addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); actions.setAim(d, aim); toast('Phase eingetragen'); },
+  addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
   weigh() { go({ tab: 'food' }); $('#bkg').scrollIntoView({ block: 'center' }); $('#bkg').focus({ preventScroll: true }); }
 });

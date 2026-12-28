@@ -96,6 +96,11 @@ const L = (() => {
   // Ernährungsphasen: Jeder Eintrag gilt ab seinem Datum bis zum nächsten. 'none' beendet eine Phase ohne neues Ziel.
   const AIMS = ['cut', 'maintain', 'bulk', 'none'];
   const tidy = a => [...a].sort((x, y) => x.d.localeCompare(y.d)).filter((x, i, l) => x.aim !== (i ? l[i - 1].aim : 'none'));
+  // Trägt ein Ziel ab d ein. Läuft dort schon dasselbe Ziel, wird dessen Beginn auf d verschoben.
+  const setPhase = (phases, d, aim) => {
+    const cur = phases.filter(x => x.d <= d).pop();
+    return tidy([...phases.filter(x => x.d !== d && !(x === cur && x.aim === aim)), { d, aim }]);
+  };
   // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
   const spans = (phases, from, to) => {
     const stop = shift(to, 1), l = [{ d: '0000-01-01', aim: 'none' }, ...phases];
@@ -148,5 +153,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, spans, trend, empty, clean, merge };
 })();
