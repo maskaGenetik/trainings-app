@@ -33,10 +33,12 @@ Object.assign(views, {
     const now = THEME.get();
     return `<div class="narrow"><h1>Einstellungen</h1>${ready() ? '<section class="card"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
       <section class="card"><h2 id="dh">Design</h2><div class="pick stack" role="radiogroup" aria-labelledby="dh">${[['auto', 'Automatisch (wie iPhone)'], ['light', 'Helles Design'], ['dark', 'Dunkles Design']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
-      <p class="soft">Automatisch wechselt mit der Einstellung deines Handys zwischen Hell und Dunkel.</p></section><button class="wide" data-a="toProf">Zurück</button></div>`;
+      <p class="soft">Automatisch wechselt mit der Einstellung deines Handys zwischen Hell und Dunkel.</p></section>
+      <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section>
+      <button class="wide" data-a="toProf">Zurück</button></div>`;
   },
   profEdit() {
-    return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="settings">Abbrechen</button></section></div>`;
+    return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
   },
   over() {
     const p = S.profile, n = L.next(S.workouts, S.sessions), t = L.total(dayLog(L.day())), since = noon(L.shift(L.day(), -6)) - 432e5;
@@ -46,11 +48,11 @@ Object.assign(views, {
     return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
       <section class="card lead">${S.active ? `<h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button>`
         : n ? `<h2>Als Nächstes: ${esc(n.name)}</h2><p>${n.items.length} Übungen, los geht es mit ${esc(exOf(n.items[0]).name)}</p><button class="main wide" data-a="start" data-id="${esc(n.id)}">Training starten</button><button class="wide" data-a="tab" data-id="train">Anderes Workout wählen</button>`
-        : '<h2>Leg dein erstes Workout an</h2><p>Stell dir Übungen zusammen oder lade unter „Profil“ eine Datei.</p><button class="main wide" data-a="newW">Workout erstellen</button>'}</section>
+        : '<h2>Leg dein erstes Workout an</h2><p>Stell dir Übungen zusammen oder lade eine Datei (Profil, dann Zahnrad).</p><button class="main wide" data-a="newW">Workout erstellen</button>'}</section>
       <section class="card"><h2>Ernährung heute</h2>${bars(t, ['kcal', 'p'])}<button class="wide" data-a="tab" data-id="food">Essen eintragen</button></section>
       <section class="card"><h2>Letzte 7 Tage</h2><p class="soft">${week.length} ${week.length === 1 ? 'Training' : 'Trainings'}${week.length ? ', Sätze pro Bereich' : ''}</p>${Object.entries(sets).sort((x, y) => y[1] - x[1]).map(([g, v]) => `<div class="line"><span>${esc(g)}</span><div class="track"><i data-w="${v / max * 100}"></i></div><b>${v}</b></div>`).join('')}</section>
       <section class="card"><h2>Körpergewicht</h2>${l ? `<p class="big">${fmt(l.kg)} kg</p><p class="soft">${dstr(noon(l.d))}${old !== l ? `, ${l.kg >= old.kg ? '+' : '−'}${fmt(Math.abs(l.kg - old.kg))} kg seit ${dstr(noon(old.d))}` : ''}</p>` : '<p class="soft">Noch kein Eintrag</p>'}<button class="wide" data-a="weigh">Gewicht eintragen</button></section>
-      </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg unter „Profil“ wieder eine Sicherung an.</p>' : ''}`;
+      </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
   },
   food() {
     const d = V.d ||= L.day(), log = dayLog(d), y = dayLog(L.shift(d, -1));
@@ -83,9 +85,8 @@ Object.assign(views, {
   },
   prof() {
     const p = S.profile;
-    return `<div class="row top"><h1>Profil</h1><button class="icon gear" data-a="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.7"/><circle cx="8" cy="17" r="2.7"/></svg></button></div>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
-      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre</p><p>${fmt(p.height)} cm${lastKg() ? ` · <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button>` : ''}</p></div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section>` : ''}<div class="cols">
-      <section class="card"><h2>Sicherung</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Sicherung weg.</p><p>${S.backup ? 'Letzte Sicherung ' + ago(S.backup) : 'Noch keine Sicherung angelegt'}</p><p class="soft" id="store"></p><button class="wide main" data-a="export">Sicherung speichern</button><button class="wide" data-a="import">Datei laden</button><p class="soft">Die Datei ist nicht verschlüsselt. Leg sie nur dort ab, wo du diese Daten aufbewahren möchtest.</p></section></div>
+    return `<div class="row top"><h1>Profil</h1><button class="icon gear" data-a="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 4.9L10.3 2.1L13.7 2.1L13.9 4.9L15.7 5.7L17.8 3.9L20.1 6.2L18.3 8.4L19.1 10.1L21.9 10.3L21.9 13.7L19.1 13.9L18.3 15.6L20.1 17.8L17.8 20.1L15.7 18.3L13.9 19.1L13.7 21.9L10.3 21.9L10.1 19.1L8.4 18.3L6.2 20.1L3.9 17.8L5.7 15.6L4.9 13.9L2.1 13.7L2.1 10.3L4.9 10.1L5.7 8.3L3.9 6.2L6.2 3.9L8.3 5.7z"/><circle cx="12" cy="12" r="3"/></svg></button></div>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
+      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre · ${fmt(p.height)}&nbsp;cm</p>${lastKg() ? `<p>Aktuelles Gewicht: <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button></p>` : ''}</div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}
       <div class="foot"><button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}</p></div>`;
   }
 });
@@ -159,7 +160,7 @@ Object.assign(actions, {
   delEntry() { S.log = S.log.filter(x => x.id !== V.f.id); save(); toast('Eintrag gelöscht'); actions.toFood(); },
   async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); save(); actions.toPick(); },
   copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); render(true); },
-  editProf() { draft = null; go({ tab: 'prof', view: 'profEdit' }); },
+  editProf() { draft = null; go({ tab: 'prof', view: 'profEdit', from: V.view }); },
   pickPic() { $('#pic').value = ''; $('#pic').click(); },
   rmPic() { draft.photo = ''; render(true); },
   settings() { draft = null; go({ tab: 'prof', view: 'settings' }); },

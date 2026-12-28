@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '1.9.0';
+const KEY = 'trainings-app:v1', VERSION = '1.10.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -37,7 +37,7 @@ function save() {
   if (broken) return toast('Nicht gespeichert: Der vorhandene Speicher ist nicht lesbar. Siehe „Profil“.');
   const raw = JSON.stringify(S); copy.write(raw);
   try { localStorage.setItem(KEY, raw); }
-  catch (e) { toast('Speichern hat nicht geklappt. Bitte unter „Profil“ eine Sicherung anlegen.'); }
+  catch (e) { toast('Speichern hat nicht geklappt. Bitte in den Einstellungen (Profil, dann Zahnrad) eine Sicherung anlegen.'); }
 }
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); }
@@ -69,9 +69,9 @@ const views = {
     return `<h1>Training</h1>${seg('train')}
       ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neues Workout')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
       ${S.active ? `<section class="card"><h2>${esc(S.active.name)} läuft</h2><p class="soft">Begonnen ${ago(S.active.start)} um ${new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
-      ${w || '<p>Noch keine Workouts. Stell dir eins zusammen oder lade unter „Profil“ eine Datei.</p>'}
+      ${w || '<p>Noch keine Workouts. Stell dir eins zusammen oder lade in den Einstellungen (Profil, dann Zahnrad) eine Datei.</p>'}
       <button class="wide" data-a="newW">Neues Workout erstellen</button>
-      ${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg unter „Profil“ wieder eine Sicherung an.</p>' : ''}`;
+      ${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg in den Einstellungen (Profil, dann Zahnrad) wieder eine Sicherung an.</p>' : ''}`;
   },
   workout() {
     const w = V.w;
