@@ -1,6 +1,6 @@
 # Trainings-App
 
-Trainings- und Ernährungstagebuch für das Handy mit vier Bereichen: Übersicht, Ernährung (Mahlzeiten, Nährwerte, Ziel Cut/Maintain/Bulk, Körpergewicht mit Verlauf je Phase), Training (eigene Workouts, Steigerungshinweis nach doppelter Progression, Verlaufskurven) und Profil (Steckbrief, Workout-Zähler, Einstellungen mit Design und Sicherung). Die Nährwerte der Grundnahrungsmittel sind gerundete Richtwerte. Läuft ohne Internet, ohne Konto und ohne fremde Bausteine.
+Trainings- und Ernährungstagebuch für das Handy mit vier Bereichen: Übersicht, Ernährung (Mahlzeiten, Nährwerte, Tagesbilanz aus Ziel, gegessen und verbrannt, Ziel Cut/Maintain/Bulk, Körpergewicht mit Verlauf je Phase), Training (eigene Workouts, Steigerungshinweis nach doppelter Progression, Verlaufskurven) und Profil (Steckbrief, Workout-Zähler, Einstellungen mit Design und Sicherung). Die Nährwerte der Grundnahrungsmittel sind gerundete Richtwerte. Läuft ohne Internet, ohne Konto und ohne fremde Bausteine.
 
 **Daten:** Alle Einträge bleiben im Speicher des Geräts. Die App sendet nichts. Sicherungen gehören nicht in dieses Repository.
 

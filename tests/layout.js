@@ -9,9 +9,10 @@
   data.sessions = [9, 5, 1].map((n, k) => ({ id: 's' + k, wid: 'b', name: 'Unterkörper', start: now - n * D, end: now - n * D + 5e6, items: ['kniebeuge', ...ids].map(ex => ({ ex, name: ex, plan, sets: [0, 1, 2].map(() => ({ w: 112.5 + k * 2.5, r: 12, done: true })) })) }));
   data.body = [40, 20, 1].map((n, k) => ({ d: L.day(now - n * D), kg: 101.25 + k }));
   data.phases = [{ d: L.day(now - 35 * D), aim: 'bulk' }, { d: L.day(now - 21 * D), aim: 'maintain' }, { d: L.day(now - 10 * D), aim: 'cut' }];
+  data.targets = [{ d: L.day(now - 9 * D), kcal: 3250 }]; data.burn = [{ d: L.day(), kcal: 1420 }];
   data.log = L.BASE.slice(0, 5).map((b, k) => ({ id: 'l' + k, d: L.day(), meal: k % 4, food: b.id, name: b.name + ' Donaudampfschifffahrtsgesellschaft', amount: 1250, unit: b.unit, ...L.portion(b, 1250) }));
   Object.assign(data.profile, { name: 'Maximiliane-Alexandra', bday: '1990-12-30', height: 191.5, sex: 'w', aim: 'hold', kcal: 3250, p: 165, c: 420, f: 95 });
-  const views = { Übersicht: [], Ernährung: ['#tabs [data-id=food]'], Zielphasen: ['#tabs [data-id=food]', '[data-a=phEdit]'], Lebensmittel: ['#tabs [data-id=food]', '[data-a=addFood]'], Menge: ['#tabs [data-id=food]', '[data-a=addFood]', '[data-a=takeFood]'], Eintrag: ['#tabs [data-id=food]', '[data-a=entry]'], Training: ['#tabs [data-id=train]'], Fortschritt: ['#tabs [data-id=train]', '[data-a=fort]'], Bearbeiten: ['#tabs [data-id=train]', '[data-a=editW]'], Satzliste: ['[data-a=start]'], Profil: ['#tabs [data-id=prof]'], 'Profil bearbeiten': ['#tabs [data-id=prof]', '[data-a=settings]', '[data-a=editProf]'], Einstellungen: ['#tabs [data-id=prof]', '[data-a=settings]'], 'Profil anlegen': [] };
+  const views = { Übersicht: [], Ernährung: ['#tabs [data-id=food]'], 'Tag wählen': ['#tabs [data-id=food]', '[data-a=pickDay]'], Tagesziel: ['#tabs [data-id=food]', '[data-a=setGoal]', '#dlg button[value=ja]'], Zielphasen: ['#tabs [data-id=food]', '[data-a=phEdit]'], Lebensmittel: ['#tabs [data-id=food]', '[data-a=addFood]'], Menge: ['#tabs [data-id=food]', '[data-a=addFood]', '[data-a=takeFood]'], Eintrag: ['#tabs [data-id=food]', '[data-a=entry]'], Training: ['#tabs [data-id=train]'], Fortschritt: ['#tabs [data-id=train]', '[data-a=fort]'], Bearbeiten: ['#tabs [data-id=train]', '[data-a=editW]'], Satzliste: ['[data-a=start]'], Profil: ['#tabs [data-id=prof]'], 'Profil bearbeiten': ['#tabs [data-id=prof]', '[data-a=settings]', '[data-a=editProf]'], Einstellungen: ['#tabs [data-id=prof]', '[data-a=settings]'], 'Profil anlegen': [] };
   const sizes = [[320, 568], [344, 882], [360, 640], [375, 667], [393, 852], [412, 915], [440, 956], [844, 390], [768, 1024]];
   const wait = ms => new Promise(r => setTimeout(r, ms)); let n = 0;
   for (const [w, h] of sizes) for (const px of [16, 23]) {
@@ -25,7 +26,7 @@
       const bad = new Set(), at = `${w}×${h} Schrift ${px} ${name}: `, cw = d.documentElement.clientWidth;
       if (d.documentElement.scrollWidth > cw) bad.add('Seite zu breit');
       d.querySelectorAll('#splash *').forEach(e => { const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > h) bad.add('Ladebildschirm zu hoch'); });
-      d.querySelectorAll('main *, nav *, #splash *').forEach(e => {
+      d.querySelectorAll('main *, nav *, #splash *, dialog[open] *').forEach(e => {
         if (e.closest('svg') && e.tagName !== 'svg') return;
         const r = e.getBoundingClientRect(); if (!r.width) return; const t = `${e.tagName.toLowerCase()} „${(e.textContent || e.id).trim().slice(0, 24)}“`;
         if (r.right > cw + 1 || r.left < -1) bad.add('ragt heraus: ' + t);

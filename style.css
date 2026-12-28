@@ -60,6 +60,13 @@ button.link{display:inline-flex;align-items:center;border:0;background:none;padd
 .foot{text-align:center;margin-top:1rem}
 button.quiet{display:block;margin:0 0 .5rem auto;border:0;background:none;color:var(--soft);font-size:.88rem;padding:.3rem .25rem;text-decoration:underline;text-underline-offset:.2em}
 .gear{flex:none;margin:-.3rem 0 .5rem}.gear svg{display:block;width:1.5rem;height:1.5rem;margin:auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}.pick.stack{flex-direction:column;margin:.6rem 0}
+/* Tagesbilanz */
+.dayname{display:inline-flex;align-items:center;gap:.3rem;border:0;background:none;font-size:1.18rem;font-weight:700;padding:.2rem .5rem}.dayname svg{flex:none;width:1.1rem;height:1.1rem;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.aims{margin-bottom:.9rem}.aims .seg{margin-bottom:.5rem}
+.ring{position:relative;width:min(12rem,64vw);margin:.3rem auto 1rem}.ring svg{display:block;width:100%}.ring circle{fill:none;stroke-width:11}.ring .bg{stroke:var(--line)}.ring .fg{stroke:var(--blue);stroke-linecap:round}.over .fg{stroke:light-dark(#b04a00,#e58034)}
+.ring p{position:absolute;inset:0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}.ring b{font-size:min(2.5rem,13vw)}.ring p span{color:var(--soft);font-size:min(.95rem,5vw)}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr));gap:.3rem;margin-bottom:.8rem;text-align:center}.trio>*{border:0;background:none;padding:.3rem .1rem}.trio span{display:block;color:var(--soft);font-size:.88rem}.trio b{font-size:1.15rem}.trio button b{color:light-dark(#b04a00,#e58034)}
+.kcal .sum:first-of-type{border-top:1px solid var(--line);padding-top:.7rem}
 /* Querformat: flachere Leiste, damit mehr Platz bleibt */
 @media(max-height:480px) and (orientation:landscape){:root{--nav:3rem}#tabs button{display:flex;align-items:center;justify-content:center;gap:.4rem}#tabs svg{margin:0;width:1.25rem;height:1.25rem}main{padding-top:calc(.7rem + env(safe-area-inset-top))}}
 /* Ladebildschirm: verschwindet notfalls nach 8 Sekunden von selbst, damit ein Fehler beim Start die App nicht verdeckt. */

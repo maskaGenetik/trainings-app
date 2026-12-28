@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.0.1';
+const KEY = 'trainings-app:v1', VERSION = '2.1.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -49,6 +49,19 @@ function ask(title, text, options) { // options: [[Wert, Text, Klasse]]
     d.oncancel = () => { d.returnValue = ''; };
     d.onclose = () => res(d.returnValue);
     d.returnValue = ''; d.showModal();
+  });
+}
+// Fragt einen einzelnen Wert ab. check liefert eine Fehlermeldung oder nichts; Abbrechen ergibt null.
+function askValue({ title, text, label, attr, ok, check }) {
+  return new Promise(res => {
+    const d = $('#dlg');
+    d.innerHTML = `<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}<label for="dv">${esc(label)}</label><input id="dv" aria-describedby="dve" ${attr}><p class="err" id="dve"></p><button class="main" value="ja">${esc(ok)}</button><button value="">Abbrechen</button>`;
+    let out = null; const i = $('#dv');
+    const done = () => { const e = check(i.value.trim()); if (e) { $('#dve').textContent = e; i.setAttribute('aria-invalid', 'true'); i.focus(); } else { out = i.value.trim(); d.close(); } };
+    d.onclick = e => { const b = e.target.closest('button'); if (b) b.value ? done() : d.close(); };
+    d.onkeydown = e => { if (e.key === 'Enter' && e.target === i) { e.preventDefault(); done(); } };
+    d.oncancel = null; d.onclose = () => { d.onkeydown = null; res(out); };
+    d.showModal();
   });
 }
 

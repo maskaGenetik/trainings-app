@@ -56,9 +56,9 @@ Object.assign(views, {
   },
   food() {
     const d = V.d ||= L.day(), log = dayLog(d), y = dayLog(L.shift(d, -1));
-    return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><h2>${longDay(d)}</h2><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
-      <section class="card">${bars(L.total(log))}</section>
-      ${aimCard()}
+    return `<h1>Ernährung</h1><div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>
+      ${aimPick(d)}
+      ${kcalCard(d, log)}
       <div class="cols">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), g = y.filter(e => e.meal === k); return `<section class="card"><div class="row top"><h2>${m}</h2><span class="soft">${int(L.total(x).kcal)} kcal</span></div>
         <div class="list">${x.map(e => `<button data-a="entry" data-id="${esc(e.id)}">${esc(e.name)}<br><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Eiweiß'].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
         <button class="wide" data-a="addFood" data-n="${k}">Hinzufügen</button>${!x.length && g.length ? `<button class="text" data-a="copy" data-n="${k}">Wie am Vortag (${int(L.total(g).kcal)} kcal)</button>` : ''}</section>`; }).join('')}</div>${weightCard()}`;
@@ -97,12 +97,21 @@ const SHORT = { day: '2-digit', month: '2-digit', year: '2-digit' };
 let range = 'max';
 const signed = v => { const r = Math.round(v * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '±') + fmt(Math.abs(r)); };
 
-function aimCard() {
-  const today = L.day(), now = S.phases[S.phases.length - 1], cur = S.phases.filter(x => x.d <= today).pop();
-  return `<section class="card"><h2>Ernährungsziel</h2><div class="seg flow">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>
-    <p class="soft">${cur && cur.aim !== 'none' ? `${AIM[cur.aim]} (${AIM_TEXT[cur.aim]}) seit ${dstr(noon(cur.d))}` : 'Wähle dein Ziel. Es gilt ab heute.'}</p>
+// Ring: Anteil des Tagesbudgets (Ziel plus verbrannt), der schon gegessen ist.
+function kcalCard(d, log) {
+  const k = L.kcalDay(S, d), over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
+  return `<section class="card kcal ${over ? 'over' : ''}"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
+      <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
+    <div class="trio"><button data-a="setGoal" aria-label="Ziel ${k.goal ? int(k.goal) + ' kcal' : 'nicht festgelegt'}, ändern"><span>Ziel</span><b>${k.goal ? int(k.goal) : 'Festlegen'}</b></button><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div>
+    ${bars(L.total(log), ['p', 'c', 'f'])}</section>`;
+}
+
+function aimPick(d) {
+  const today = L.day(), now = S.phases[S.phases.length - 1], cur = S.phases.filter(x => x.d <= d).pop();
+  return `<section class="aims" aria-label="Ernährungsziel"><div class="seg flow">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>
+    <p class="soft">${cur && cur.aim !== 'none' ? `${AIM[cur.aim]} (${AIM_TEXT[cur.aim]}) seit ${dstr(noon(cur.d))}` : `Wähle dein Ziel. Es gilt ab ${d === today ? 'heute' : dstr(noon(d))}.`}${V.ph ? '' : ' <button class="link" data-a="phEdit">Phasen bearbeiten</button>'}</p>
     ${V.ph ? `<h3>Phase eintragen</h3><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([k, t]) => `<option value="${k}" ${k === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button><p class="soft">Eine Phase gilt, bis die nächste beginnt.</p>
-      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}<button class="wide" data-a="phEdit">Fertig</button>` : '<button class="text" data-a="phEdit">Beginn ändern oder frühere Phasen eintragen</button>'}</section>`;
+      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}<button class="wide" data-a="phEdit">Fertig</button>` : ''}</section>`;
 }
 
 function weightCard() {
@@ -178,7 +187,21 @@ Object.assign(actions, {
   range(d) { range = d.id; render(true); },
   weight() { go({ tab: 'food' }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
   setAim(d, aim) { S.phases = L.setPhase(S.phases, d, aim); save(); render(true); },
-  aim(d) { if (S.phases.filter(x => x.d <= L.day()).pop()?.aim === d.id) return; actions.setAim(L.day(), d.id); toast(`${AIM[d.id]} ab heute`); },
+  aim(d) { if (S.phases.filter(x => x.d <= V.d).pop()?.aim === d.id) return; actions.setAim(V.d, d.id); toast(`${AIM[d.id]} ab ${V.d === L.day() ? 'heute' : dstr(noon(V.d))}`); },
+  async pickDay() {
+    const v = await askValue({ title: 'Tag wählen', label: 'Datum', attr: `type="date" min="2000-01-01" max="${L.day()}" value="${V.d}"`, ok: 'Anzeigen', check: x => !x || x < '2000-01-01' || x > L.day() ? 'Bitte wähle heute oder einen früheren Tag.' : '' });
+    if (v) { V.d = v; render(); }
+  },
+  async setGoal() {
+    const k = L.kcalDay(S, V.d), from = V.d === L.day() ? 'heute' : dstr(noon(V.d));
+    const v = await askValue({ title: 'Tagesziel', text: `Gilt ab ${from}, bis du es wieder änderst. Leer lassen heißt kein Ziel.`, label: 'Ziel in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.goal || ''}"`, ok: 'Speichern', check: x => !x || (num(x) >= 500 && num(x) <= 9000) ? '' : 'Bitte gib ein Ziel zwischen 500 und 9000 kcal ein.' });
+    if (v != null) { S.targets = L.setDay(S.targets, V.d, v ? Math.round(num(v)) : 0); save(); render(true); toast(v ? `Tagesziel gilt ab ${from}` : 'Tagesziel entfernt'); }
+  },
+  async setBurn() {
+    const k = L.kcalDay(S, V.d);
+    const v = await askValue({ title: 'Verbrannte Kalorien', text: 'Summe für diesen Tag, zum Beispiel vom Training. Sie erhöht, was du noch essen kannst.', label: 'Verbrannt in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.burned || ''}"`, ok: 'Speichern', check: x => !x || (num(x) != null && num(x) <= 9000) ? '' : 'Bitte gib einen Wert zwischen 0 und 9000 kcal ein.' });
+    if (v != null) { const n = Math.round(num(v) || 0); S.burn = n ? L.setDay(S.burn, V.d, n) : S.burn.filter(x => x.d !== V.d); save(); render(true); toast('Gespeichert'); }
+  },
   phEdit() { V.ph = !V.ph; render(true); },
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },

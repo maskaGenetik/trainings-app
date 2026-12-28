@@ -91,7 +91,7 @@ const L = (() => {
 
   // act, aim, kcal, p, c, f: Tagesziele bis Version 1.5.0. Werden nicht mehr angezeigt, bleiben aber erhalten.
   const PROFILE = { name: '', photo: '', height: null, bday: null, sex: '', act: 1.6, aim: '', kcal: null, p: null, c: null, f: null };
-  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
+  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], foods: [], log: [], profile: { ...PROFILE }, backup: null });
 
   // Ernährungsphasen: Jeder Eintrag gilt ab seinem Datum bis zum nächsten. 'none' beendet eine Phase ohne neues Ziel.
   const AIMS = ['cut', 'maintain', 'bulk', 'none'];
@@ -101,6 +101,12 @@ const L = (() => {
     const cur = phases.filter(x => x.d <= d).pop();
     return tidy([...phases.filter(x => x.d !== d && !(x === cur && x.aim === aim)), { d, aim }]);
   };
+  // Tagesziel in kcal: gilt ab seinem Datum bis zum nächsten Eintrag, 0 bedeutet kein Ziel. Ohne Eintrag gilt ein Ziel aus Version 1.5.0 oder älter.
+  const kcalDay = (s, d) => {
+    const goal = (s.targets.filter(x => x.d <= d).pop() || { kcal: s.profile.kcal || 0 }).kcal, burned = s.burn.find(x => x.d === d)?.kcal || 0, eaten = total(s.log.filter(x => x.d === d)).kcal;
+    return { goal, burned, eaten, left: goal ? goal + burned - eaten : null, part: goal ? Math.min(1, eaten / (goal + burned)) : 0 };
+  };
+  const setDay = (a, d, kcal) => [...a.filter(x => x.d !== d), { d, kcal }].sort((x, y) => x.d.localeCompare(y.d));
   // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
   const spans = (phases, from, to) => {
     const stop = shift(to, 1), l = [{ d: '0000-01-01', aim: 'none' }, ...phases];
@@ -123,6 +129,7 @@ const L = (() => {
     const int = (v, w) => Number.isInteger(v) && v > 0 && v < 1000 ? v : bad(w);
     const opt = (v, w) => v == null ? null : n(v, w);
     const date = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : bad('Datum');
+    const days = (a, w) => arr(a, w).map(o => ({ d: date(o.d), kcal: n(o.kcal, w) })).sort((p, q) => p.d.localeCompare(q.d));
     const UNITS = ['g', 'ml', 'Stück'], pr = x.profile && typeof x.profile === 'object' ? x.profile : {};
     const mac = o => Object.fromEntries(MACROS.map(k => [k, n(o[k], 'Nährwerte')]));
     const session = s => ({
@@ -143,6 +150,7 @@ const L = (() => {
       profile: { name: typeof pr.name === 'string' ? pr.name.slice(0, 60) : '', photo: isPhoto(pr.photo) ? pr.photo : '', height: opt(pr.height, 'Größe'), bday: isDate(pr.bday) ? pr.bday : null, sex: ['m', 'w', 'd'].includes(pr.sex) ? pr.sex : '', act: [1.4, 1.6, 1.8].includes(pr.act) ? pr.act : 1.6, aim: ['hold', 'gain', 'lose'].includes(pr.aim) ? pr.aim : '', kcal: opt(pr.kcal, 'Ziel'), p: opt(pr.p, 'Ziel'), c: opt(pr.c, 'Ziel'), f: opt(pr.f, 'Ziel') },
       body: arr(x.body, 'Körpergewicht').map(b => ({ d: date(b.d), kg: n(b.kg, 'Körpergewicht') })),
       phases: tidy(arr(x.phases, 'Ernährungsziel').map(o => ({ d: date(o.d), aim: AIMS.includes(o.aim) ? o.aim : bad('Ernährungsziel') }))),
+      targets: days(x.targets, 'Tagesziel'), burn: days(x.burn, 'Verbrauch'),
       backup: opt(x.backup, 'Sicherung')
     };
   };
@@ -150,8 +158,8 @@ const L = (() => {
   // Führt zwei Stände zusammen; bei gleicher Kennung gewinnt die geladene Datei.
   const merge = (a, b) => {
     const by = (x, y, k) => [...new Map([...x, ...y].map(o => [o[k], o])).values()];
-    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
+    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, kcalDay, setDay, spans, trend, empty, clean, merge };
 })();
