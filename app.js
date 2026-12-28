@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.11.0';
+const KEY = 'trainings-app:v1', VERSION = '2.12.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -152,7 +152,7 @@ function hits() {
   return L.GROUPS.map(g => { const x = f.filter(e => e.group === g); return x.length ? `<h3>${g}</h3><div class="list">${x.map(e => `<button data-a="take" data-id="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>` : ''; }).join('') || '<p class="soft">Nichts gefunden.</p>';
 }
 function draw() {
-  const c = $('#chart'); if (!c || !V.chart) return;
+  const c = $('#chart'); if (!c || !V.chart) return; if (V.chart.fine) return drawFine(c);
   const { pts, unit, label, from, to, spans } = V.chart, W = c.clientWidth, H = 220, l = 44, r = 16, t = spans ? 36 : 28, b = 28;
   const vs = pts.map(p => p.v), pad = Math.max((Math.max(...vs) - Math.min(...vs)) * .15, 1), lo = Math.max(0, Math.min(...vs) - pad), hi = Math.max(...vs) + pad, t0 = from ?? pts[0].t, t1 = to ?? pts[pts.length - 1].t;
   const X = t => t1 === t0 ? (l + W - r) / 2 : l + (t - t0) / (t1 - t0) * (W - l - r), x = p => X(p.t), y = v => H - b - (v - lo) / (hi - lo) * (H - t - b), e = pts[pts.length - 1], r1 = v => fmt(Math.round(v * 10) / 10);
@@ -172,7 +172,7 @@ function draw() {
 }
 // Tippen oder Ziehen im Diagramm zeigt den nächstgelegenen Wert.
 const peek = e => {
-  const c = e.target.closest?.('#chart'), out = $('#read'); if (!c || !out || !V.chart?.at) return;
+  const c = e.target.closest?.('#chart'), out = $('#read'); if (V.chart?.fine) return peekFine(e, c); if (!c || !out || !V.chart?.at) return;
   const p = V.chart.at(e.clientX - c.getBoundingClientRect().left), z = V.chart.spans?.find(s => p.t >= s.t0 && p.t < s.t1), k = $('#cross'); k.setAttribute('x1', V.chart.x(p)); k.setAttribute('x2', V.chart.x(p)); k.setAttribute('visibility', 'visible');
   out.textContent = `${dstr(p.t)}: ${fmt(p.v)} ${V.chart.unit}${z && z.aim !== 'none' ? ', ' + z.name : ''}`;
 };
@@ -271,7 +271,6 @@ const actions = {
   async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'main']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'train', view: 'fort' }); },
   metric(d) { V.m = d.id; render(true); },
   moreS() { V.n = (V.n || 20) + 20; render(true); },
-  rmB(d) { S.body = S.body.filter(x => x.d !== d.id); save(); render(true); },
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Sicherung-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },

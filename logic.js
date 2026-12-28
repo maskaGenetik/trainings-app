@@ -78,7 +78,13 @@ const L = (() => {
   // Summen über die Einträge: gesättigt, ungesättigt (übriges Fett), Fett ohne Angabe, Ballaststoffe und Zahl der Einträge ohne Ballaststoffangabe
   const extras = list => list.reduce((a, e) => { const x = fill(e); if (x.sat == null) a.rest += e.f; else { a.sat += x.sat; a.uns += Math.max(0, e.f - x.sat); } if (x.fib == null) a.miss += e.kcal > 0 ? 1 : 0; else a.fib += x.fib; return a; }, { sat: 0, uns: 0, rest: 0, fib: 0, miss: 0 });
   const FIBER = 30; // g am Tag, Richtwert der DGE für Erwachsene: mindestens 30 g
-  const SUPPS = [['kreatin', 'Kreatin'], ['magnesium', 'Magnesium'], ['vitamin-d', 'Vitamin D']].map(([id, name]) => ({ id, name, on: true, own: false }));
+  const DOSES = ['g', 'mg', 'µg', 'I.E.'];
+  const SUPPS = [['kreatin', 'Kreatin', 'g'], ['magnesium', 'Magnesium', 'mg'], ['vitamin-d', 'Vitamin D', 'I.E.']].map(([id, name, unit]) => ({ id, name, on: true, own: false, dose: null, unit, week: false }));
+  // Wöchentliche Supplements gelten von Montag bis Sonntag als genommen, sobald sie an einem Tag abgehakt sind.
+  const monday = d => shift(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
+  const inTurn = (x, d, t) => t.id === x.id && (x.week ? monday(t.d) === monday(d) : t.d === d);
+  const isTaken = (s, x, d) => s.taken.some(t => inTurn(x, d, t));
+  const toggle = (s, x, d) => isTaken(s, x, d) ? s.taken.filter(t => !inTurn(x, d, t)) : [...s.taken, { d, id: x.id }];
   const suppList = s => s.supps || SUPPS;
   const total = list => Object.fromEntries(MACROS.map(k => [k, Math.round(list.reduce((a, x) => a + x[k], 0) * 10) / 10]));
   const shift = (d, n) => { const [y, m, t] = d.split('-').map(Number); return day(new Date(y, m - 1, t + n, 12).getTime()); };
@@ -180,7 +186,7 @@ const L = (() => {
       phases: tidy(arr(x.phases, 'Ernährungsziel').map(o => ({ d: date(o.d), aim: AIMS.includes(o.aim) ? o.aim : bad('Ernährungsziel') }))),
       targets: days(x.targets, 'Kalorienziel').map(t => { const o = x.targets.find(y => y.d === t.d); return { ...t, p: opt(o.p, 'Kalorienziel'), f: opt(o.f, 'Kalorienziel') }; }), burn: days(x.burn, 'Verbrauch'),
       fiber: arr(x.fiber, 'Ballaststoffe').map(o => ({ d: date(o.d), g: opt(o.g, 'Ballaststoffe') })).sort((p, q) => p.d.localeCompare(q.d)),
-      supps: x.supps == null ? null : arr(x.supps, 'Supplements').map(o => ({ id: str(o.id, 'Supplements'), name: str(o.name, 'Supplements'), on: o.on !== false, own: o.own === true })),
+      supps: x.supps == null ? null : arr(x.supps, 'Supplements').map(o => ({ id: str(o.id, 'Supplements'), name: str(o.name, 'Supplements'), on: o.on !== false, own: o.own === true, dose: opt(o.dose, 'Supplements'), unit: DOSES.includes(o.unit) ? o.unit : SUPPS.find(q => q.id === o.id)?.unit || 'mg', week: o.week === true })),
       taken: arr(x.taken, 'Supplements').map(o => ({ d: date(o.d), id: str(o.id, 'Supplements') })),
       backup: opt(x.backup, 'Sicherung')
     };
@@ -192,5 +198,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], foods: by(a.foods, b.foods, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
+  return { GROUPS, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, spans, trend, empty, clean, merge };
 })();

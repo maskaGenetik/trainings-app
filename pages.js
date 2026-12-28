@@ -74,9 +74,15 @@ Object.assign(views, {
       <section class="card"><h2>Ernährungsziel</h2><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
       ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
+  weights() {
+    const b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), mons = [...new Set(b.map(x => x.d.slice(0, 7)))].reverse(), r1 = v => (Math.round(v * 10) / 10).toLocaleString('de-DE');
+    return `<div class="narrow"><h1>Gewichtseinträge</h1><button class="wide main" data-a="weigh">Neues Gewicht eintragen</button>${mons.map((m, i) => { const l = b.filter(x => x.d.startsWith(m));
+      return `<details class="card mon" ${m === (V.mon || mons[0]) || !i ? 'open' : ''}><summary><b>${new Date(noon(m + '-01')).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><span class="soft">${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · Ø ${r1(l.reduce((a, x) => a + x.kg, 0) / l.length)} kg</span></summary>
+        ${[...l].reverse().map(x => { const pr = b[b.indexOf(x) - 1]; return `<button class="went" data-a="weigh" data-id="${x.d}"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="soft">${pr ? signed(Math.round((x.kg - pr.kg) * 100) / 100) : ''}</span><b>${fmt(x.kg)} kg</b></button>`; }).join('')}</details>`; }).join('') || '<p class="soft">Noch keine Einträge</p>'}<button class="wide" data-a="toWeight">Zurück</button></div>`;
+  },
   supps() {
-    return `<div class="narrow"><h1>Supplements anpassen</h1><section class="card supps">${L.suppList(S).map(x => `<div class="row mid">${suppRow('useSupp', x, x.on)}${x.own ? `<button class="text" data-a="rmSupp" data-id="${esc(x.id)}" aria-label="${esc(x.name)} löschen">Löschen</button>` : ''}</div>`).join('')}</section>
-      <section class="card"><h2>Eigenes Supplement</h2><label>Name<input id="sn" maxlength="60" autocomplete="off"></label><button class="wide" data-a="addSupp">Hinzufügen</button></section><button class="wide" data-a="toFood">Zurück</button></div>`;
+    return `<div class="narrow"><h1>Supplements anpassen</h1><section class="card supps">${L.suppList(S).map(x => `<div class="row mid">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<button class="quiet" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten">Bearbeiten</button></div>`).join('')}</section>
+      <button class="wide" data-a="suppEdit">Eigenes Supplement hinzufügen</button><button class="wide" data-a="toFood">Zurück</button></div>`;
   },
   foodPick() {
     const g = dayLog(V.d).some(e => e.meal === V.meal) ? [] : dayLog(L.shift(V.d, -1)).filter(e => e.meal === V.meal);
@@ -122,10 +128,11 @@ function prog(m, name, ate, goal, parts, note) {
 // Fett aufgeteilt; Einträge ohne Angabe zählen als unbekannt statt als ungesättigt
 const fatParts = k => k.ate.f > 0 ? [['mf', 'ungesättigt', k.more.uns], ['ms', 'gesättigt', k.more.sat], ['mu', 'unbekannt', k.more.rest]].filter(p => p[0] !== 'mu' || Math.round(p[2]) > 0) : null;
 const TICK = '<span class="sdot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
-const suppRow = (a, x, on) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}</span></button>`;
+const doseText = x => x.dose ? `${x.dose.toLocaleString('de-DE')} ${x.unit}` : '';
+const suppRow = (a, x, on, info) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}${info ? `<span class="soft sinfo">${info}</span>` : ''}</span></button>`;
 function suppCard(d) {
   const l = L.suppList(S).filter(x => x.on);
-  return `${l.length ? `<section class="stiles" aria-label="Supplements">${l.map(x => suppRow('takeSupp', x, S.taken.some(t => t.d === d && t.id === x.id))).join('')}</section>` : ''}<button class="quiet" data-a="supps">Supplements anpassen</button>`;
+  return `${l.length ? `<section class="stiles" aria-label="Supplements">${l.map(x => suppRow('takeSupp', x, L.isTaken(S, x, d), [doseText(x), x.week ? 'wöchentlich' : ''].filter(Boolean).join('<br>'))).join('')}</section>` : ''}<button class="quiet" data-a="supps">Supplements anpassen</button>`;
 }
 function kcalCard(d, log) {
   const k = L.kcalDay(S, d), over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
@@ -167,15 +174,39 @@ function aimPick(d) {
   return `<div class="aims" role="group" aria-label="Ernährungsziel">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>`;
 }
 
+// Gewichtsverlauf: weiche Linie mit Farbverlauf, Farbe je Ernährungsphase, schmales Phasenband über der Zeitachse
+function drawFine(c) {
+  const { pts, from, to, spans } = V.chart, W = c.clientWidth, H = 230, l = 6, r = 38, t = 14, b = 38, e = pts[pts.length - 1], vs = pts.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs);
+  const st = [.5, 1, 2, 5, 10, 20, 50, 100].find(q => Math.ceil((mx + q * .15) / q) - Math.floor((mn - q * .15) / q) <= 4) || 200, lo = Math.floor((mn - st * .15) / st) * st, hi = Math.ceil((mx + st * .15) / st) * st;
+  const R = W - r, X = q => to === from ? (l + R) / 2 : l + (q - from) / (to - from) * (R - l), Y = v => H - b - (v - lo) / (hi - lo) * (H - t - b), P = pts.map(p => [X(p.t), Y(p.v)]), f1 = v => v.toFixed(1);
+  // Monotone Kurve: verläuft weich, schießt aber nie über die Messwerte hinaus
+  const s = P.slice(1).map((p, i) => (p[1] - P[i][1]) / (p[0] - P[i][0])), m = P.map((p, i) => !s.length ? 0 : i === 0 ? s[0] : i === P.length - 1 ? s[i - 1] : s[i - 1] * s[i] <= 0 ? 0 : 2 * s[i - 1] * s[i] / (s[i - 1] + s[i]));
+  const line = `M${f1(P[0][0])} ${f1(P[0][1])}` + P.slice(1).map((p, i) => { const q = P[i], h = (p[0] - q[0]) / 3; return `C${f1(q[0] + h)} ${f1(q[1] + m[i] * h)} ${f1(p[0] - h)} ${f1(p[1] - m[i + 1] * h)} ${f1(p[0])} ${f1(p[1])}`; }).join('');
+  const area = P.length > 1 ? `${line}L${f1(P[P.length - 1][0])} ${H - b}L${f1(P[0][0])} ${H - b}Z` : '', zone = spans ? spans.map((z, i, a) => ({ aim: z.aim, x0: i ? Math.max(l, X(z.t0)) : l, x1: i < a.length - 1 ? X(z.t1) : R })) : [{ aim: '', x0: l, x1: R }];
+  const long = to - from > 300 * 864e5, lab = q => new Date(q).toLocaleDateString('de-DE', long ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }), last = zone[zone.length - 1].aim, n = Math.round((hi - lo) / st);
+  c.setAttribute('viewBox', `0 0 ${W} ${H}`); c.setAttribute('aria-label', `Körpergewicht: von ${fmt(pts[0].v)} auf ${fmt(e.v)} kg, ${pts.length} ${pts.length === 1 ? 'Eintrag' : 'Einträge'}`);
+  c.innerHTML = Array.from({ length: n + 1 }, (_, i) => lo + i * st).map(v => `<line class="g" x1="${l}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('')
+    + zone.map((z, i) => { const w = Math.max(0, z.x1 - z.x0), x0 = i ? z.x0 : 0, x1 = i < zone.length - 1 ? z.x1 : W; return `<clipPath id="z${i}"><rect x="${x0}" y="0" width="${Math.max(0, x1 - x0)}" height="${H}"/></clipPath><linearGradient id="a${i}" x1="0" y1="${t}" x2="0" y2="${H - b}" gradientUnits="userSpaceOnUse"><stop class="${z.aim}" offset="0" stop-opacity=".38"/><stop class="${z.aim}" offset="1" stop-opacity="0"/></linearGradient><g class="${z.aim}" clip-path="url(#z${i})"><path class="area" fill="url(#a${i})" d="${area}"/><path class="l" d="${line}"/>${P.length <= 12 ? P.slice(0, -1).map(p => `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="3"/>`).join('') : ''}</g>${spans ? `<rect class="band ${z.aim}" x="${z.x0}" y="${H - b + 7}" width="${Math.max(0, w - (i < zone.length - 1 ? 2 : 0))}" height="5" rx="2.5"/>` : ''}`; }).join('')
+    + `<line class="cross" id="cross" y1="${t}" y2="${H - b}" visibility="hidden"/><g id="spot" class="${last}"><circle class="halo" r="10"/><circle class="dot" r="5"/></g>`
+    + (to !== from ? [[from, l, 'start'], ...(W > 300 ? [[(from + to) / 2, (l + R) / 2, 'middle']] : []), [to, R, 'end']] : [[to, (l + R) / 2, 'middle']]).map(([q, x, a]) => `<text x="${x}" y="${H - 6}" text-anchor="${a}">${lab(q)}</text>`).join('');
+  V.chart.spot = p => { const g = $('#spot'), z = spans?.find(q => p.t >= q.t0 && p.t < q.t1); g.setAttribute('transform', `translate(${f1(X(p.t))} ${f1(Y(p.v))})`); g.setAttribute('class', z ? z.aim : ''); return z; };
+  V.chart.at = px => pts.reduce((a, p) => Math.abs(X(p.t) - px) < Math.abs(X(a.t) - px) ? p : a); V.chart.x = p => X(p.t); V.chart.spot(e);
+}
+// Tippen oder Ziehen zeigt den Wert oben an, ein Tipp daneben wieder den aktuellen Stand.
+function peekFine(e, c) {
+  const out = $('#read'), h = V.chart, k = $('#cross'); if (!out || !h.at) return; h.rest ??= out.innerHTML;
+  if (!c) { if (e.type === 'pointerdown' && out.innerHTML !== h.rest) { out.innerHTML = h.rest; k.setAttribute('visibility', 'hidden'); h.spot(h.pts[h.pts.length - 1]); } return; }
+  const p = h.at(e.clientX - c.getBoundingClientRect().left), z = h.spot(p); k.setAttribute('x1', h.x(p)); k.setAttribute('x2', h.x(p)); k.setAttribute('visibility', 'visible');
+  out.innerHTML = `<b>${fmt(p.v)} kg</b><span class="soft">${dstr(p.t)}${z && z.aim !== 'none' ? ' · ' + z.name : ''}</span>`;
+}
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
   const spans = inR.length ? L.spans(S.phases, from, today) : [], all = inR.length > 1 ? inR[inR.length - 1].kg - inR[0].kg : null;
-  V.chart = inR.length ? { pts: inR.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht', from: noon(from), to: noon(today), spans: spans.some(s => s.aim !== 'none') ? spans.map(s => ({ aim: s.aim, name: AIM[s.aim], t0: noon(s.from), t1: noon(s.end) })) : null } : null;
-  const list = [...b].reverse(), few = V.allB ? list : list.slice(0, 5);
+  V.chart = inR.length ? { fine: true, pts: inR.map(x => ({ t: noon(x.d), v: x.kg })), unit: 'kg', label: 'Körpergewicht', from: noon(from), to: noon(today), spans: spans.some(s => s.aim !== 'none') ? spans.map(s => ({ aim: s.aim, name: AIM[s.aim], t0: noon(s.from), t1: noon(s.end) })) : null } : null;
   return `<section class="card" id="weight" tabindex="-1"><h2>Körpergewicht</h2><button class="quiet mid" data-a="weigh">Neues Gewicht eintragen</button>
-        ${b.length ? `${inR.length ? `<p class="read" id="read">${all == null ? 'Ein Eintrag' : `${signed(all)} kg`} · ${RANGES[range][0]}</p><svg class="chart" id="chart" role="img"></svg>` : `<p>Kein Eintrag im Zeitraum „${RANGES[range][0]}“. Wähle einen längeren.</p>`}<button class="quiet" data-a="range">Zeitraum ändern</button>
+        ${b.length ? `${inR.length ? `<p class="wnow" id="read"><b>${fmt(inR[inR.length - 1].kg)} kg</b><span class="soft">${all == null ? 'Ein Eintrag' : `${signed(all)} kg`} · ${RANGES[range][0]}</span></p><svg class="chart fine" id="chart" role="img"></svg>` : `<p>Kein Eintrag im Zeitraum „${RANGES[range][0]}“. Wähle einen längeren.</p>`}<button class="quiet" data-a="range">Zeitraum ändern</button>
         ${V.chart?.spans ? `<div class="phases">${[...spans].reverse().map(s => { const t = L.trend(inR, s), last = L.shift(s.end, -1); return `<div class="phase"><span class="key ${s.aim}"></span><span><b>${AIM[s.aim]}</b><br><span class="soft">${dstr(noon(s.from), SHORT)} bis ${last === today ? 'heute' : dstr(noon(last), SHORT)}</span></span><span>${t ? `<b>${signed(t.diff)} kg</b>${t.week == null ? '' : `<br><span class="soft">${signed(t.week)} kg pro Woche</span>`}` : '<span class="soft">Noch zu wenig Einträge</span>'}</span></div>`; }).join('')}</div>` : ''}` : '<p class="soft">Nach deinem ersten Eintrag erscheint hier der Verlauf.</p>'}
-        ${b.length ? `<h3>Einträge</h3>${few.map(x => `<div class="row top mid"><span>${dstr(noon(x.d))}: <b>${fmt(x.kg)} kg</b></span><button class="text" data-a="rmB" data-id="${x.d}" aria-label="Eintrag vom ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}${list.length > few.length ? '<button class="wide" data-a="allB">Alle Einträge anzeigen</button>' : ''}` : ''}</section>`;
+        ${b.length ? '<button class="quiet mid" data-a="weights">Einträge ansehen und bearbeiten</button>' : ''}</section>`;
 }
 
 function foodHits() {
@@ -186,6 +217,17 @@ function foodHits() {
 }
 const calc = () => { const a = V.amount; const p = a && L.portion(V.f, a); return a ? bars(p, [...L.MACROS, ...L.EXTRA.filter(k => p[k] != null)]) : '<p class="soft">Gib eine Menge ein.</p>'; };
 const setFiber = g => [...S.fiber.filter(x => x.d !== V.d), { d: V.d, g }].sort((x, y) => x.d.localeCompare(y.d));
+// Fenster mit Eingabefeldern: check speichert und liefert true, wenn alles stimmt. Ergebnis: 'ja', Wert eines anderen Knopfs oder null
+function sheet(html, check) {
+  return new Promise(res => {
+    const d = $('#dlg'); let out = null; const done = () => { if (check()) { out = 'ja'; d.close(); } };
+    d.innerHTML = html;
+    d.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.value === 'ja') done(); else { out = b.value || null; d.close(); } };
+    d.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); done(); } };
+    d.oncancel = null; d.onclose = () => { d.onkeydown = null; res(out); };
+    d.showModal();
+  });
+}
 const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
 const field = id => num($('#' + id).value.trim() || '0');
 
@@ -240,7 +282,8 @@ Object.assign(actions, {
     if (first) S.body = [...S.body.filter(x => x.d !== L.day()), { d: L.day(), kg: num(draft.kg) }];
     draft = null; drafts.set('profil', null); save(); navigator.storage?.persist?.().then(showStore, () => {}); toast(first ? 'Profil angelegt' : 'Profil gespeichert'); go({ tab: 'prof' });
   },
-  allB() { V.allB = true; render(true); },
+  weights: () => go({ tab: 'food', view: 'weights', d: V.d }),
+  toWeight() { go({ tab: 'food', d: V.d }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
   range() {
     const d = $('#dlg'); let out = null;
     d.innerHTML = `<h2>Zeitraum</h2><div class="opts">${Object.entries(RANGES).map(([k, r]) => `<button value="${k}" aria-pressed="${range === k}">${r[0]}</button>`).join('')}</div><button value="">Abbrechen</button>`;
@@ -267,12 +310,21 @@ Object.assign(actions, {
     if (v != null) { const n = Math.round(num(v) || 0); S.burn = n ? L.setDay(S.burn, V.d, { kcal: n }) : S.burn.filter(x => x.d !== V.d); save(); render(true); toast('Gespeichert'); }
   },
   supps: () => go({ tab: 'food', view: 'supps', d: V.d }),
-  takeSupp(d) { const on = S.taken.some(t => t.d === V.d && t.id === d.id); S.taken = on ? S.taken.filter(t => !(t.d === V.d && t.id === d.id)) : [...S.taken, { d: V.d, id: d.id }]; save(); render(true); refocus('takeSupp', d.id); },
+  takeSupp(d) { S.taken = L.toggle(S, L.suppList(S).find(x => x.id === d.id), V.d); save(); render(true); refocus('takeSupp', d.id); },
   useSupp(d) { S.supps = L.suppList(S).map(x => x.id === d.id ? { ...x, on: !x.on } : { ...x }); save(); render(true); refocus('useSupp', d.id); },
-  addSupp() {
-    const name = $('#sn').value.trim(), l = L.suppList(S); if (!name) return toast('Gib einen Namen ein.');
-    if (l.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast('Dieses Supplement gibt es schon.');
-    S.supps = [...l.map(x => ({ ...x })), { id: 's-' + uid(), name, on: true, own: true }]; save(); render(true); toast(`${name} hinzugefügt`);
+  async suppEdit(d) {
+    const l = L.suppList(S), x = l.find(q => q.id === d.id) || { id: 's-' + uid(), name: '', on: true, own: true, dose: null, unit: 'mg', week: false }, neu = !d.id;
+    const out = await sheet(`<h2>${neu ? 'Eigenes Supplement' : esc(x.name)}</h2><label>Name<input id="sn" maxlength="60" autocomplete="off" value="${esc(x.name)}"></label>
+      <div class="grid two"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
+      <label>Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.week ? 'selected' : ''}>Einmal pro Woche</option></select></label><p class="err" id="se" role="status"></p>
+      <button class="main" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>${x.own && !neu ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
+      const name = $('#sn').value.trim(), t = $('#sd').value.trim(), dose = t ? num(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, '') : t) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
+      const e = !name ? 'Gib einen Namen ein.' : twin ? 'Dieses Supplement gibt es schon.' : t && (!dose || dose > 1e6) ? 'Bitte prüfe die Dosierung.' : '';
+      if (e) { $('#se').textContent = e; $(!name || twin ? '#sn' : '#sd').focus(); return false; }
+      const n = { ...x, name, dose, unit: $('#su').value, week: $('#sw').value === 'w' }; S.supps = neu ? [...l.map(q => ({ ...q })), n] : l.map(q => q.id === x.id ? n : { ...q }); return true;
+    });
+    if (out === 'weg') return actions.rmSupp({ id: x.id });
+    if (out) { save(); render(true); toast('Gespeichert'); } refocus('suppEdit', x.id);
   },
   async rmSupp(d) {
     const x = L.suppList(S).find(q => q.id === d.id); if (await ask(`${x.name} löschen?`, 'Auch die Häkchen früherer Tage werden gelöscht. Möchtest du es nur ausblenden, entferne stattdessen den Haken.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
@@ -281,19 +333,17 @@ Object.assign(actions, {
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
-  weigh() {
-    const d = $('#dlg'), today = L.day(); let ok = false;
-    d.innerHTML = `<h2>Neues Gewicht</h2><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off" aria-describedby="be"></label><label>Datum<input id="bd" type="date" value="${today}" max="${today}"></label><p class="err" id="be" role="status"></p><button class="main" value="ja">Eintragen</button><button value="">Abbrechen</button>`;
-    const done = () => {
-      const kg = num($('#bkg').value), day = $('#bd').value, noKg = !kg || kg < 20 || kg > 400, noDay = !day || day > today;
+  async weigh(d) {
+    const today = L.day(), old = d?.id ? S.body.find(x => x.d === d.id) : null, p = sheet(`<h2>${old ? 'Gewicht ändern' : 'Neues Gewicht'}</h2><label>Gewicht in kg<input id="bkg" inputmode="decimal" autocomplete="off" value="${old ? fmt(old.kg) : ''}" aria-describedby="be"></label><label>Datum<input id="bd" type="date" value="${old ? old.d : today}" max="${today}"></label><p class="err" id="be" role="status"></p><button class="main" value="ja">${old ? 'Speichern' : 'Eintragen'}</button>${old ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
+      const kg = num($('#bkg').value), day = $('#bd').value, noKg = !kg || kg < 20 || kg > 400, twin = old && day !== old.d && S.body.some(x => x.d === day), noDay = !day || day > today || twin;
       $('#bkg').setAttribute('aria-invalid', noKg); $('#bd').setAttribute('aria-invalid', !noKg && noDay);
-      if (noKg || noDay) { $('#be').textContent = noKg ? 'Bitte gib ein Gewicht zwischen 20 und 400 kg ein.' : 'Bitte prüfe das Datum.'; $(noKg ? '#bkg' : '#bd').focus(); return; }
-      S.body = [...S.body.filter(x => x.d !== day), { d: day, kg }]; ok = true; d.close();
-    };
-    d.onclick = e => { const b = e.target.closest('button'); if (b) b.value ? done() : d.close(); };
-    d.onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'bkg') { e.preventDefault(); done(); } };
-    d.oncancel = null; d.onclose = () => { d.onkeydown = null; if (ok) { save(); render(true); toast('Gewicht eingetragen'); } $('[data-a=weigh]')?.focus({ preventScroll: true }); };
-    d.showModal(); $('#bkg').focus();
+      if (noKg || noDay) { $('#be').textContent = noKg ? 'Bitte gib ein Gewicht zwischen 20 und 400 kg ein.' : twin ? 'Für diesen Tag gibt es schon einen Eintrag.' : 'Bitte prüfe das Datum.'; $(noKg ? '#bkg' : '#bd').focus(); return false; }
+      S.body = [...S.body.filter(x => x.d !== day && x.d !== old?.d), { d: day, kg }]; if (V.view === 'weights') V.mon = day.slice(0, 7); return true;
+    });
+    $('#bkg').focus(); const out = await p;
+    if (out === 'weg') { S.body = S.body.filter(x => x.d !== old.d); V.mon = old.d.slice(0, 7); }
+    if (out) { save(); render(true); toast(out === 'weg' ? 'Eintrag gelöscht' : old ? 'Gespeichert' : 'Gewicht eingetragen'); }
+    old ? refocus('weigh', old.d) : $('[data-a=weigh]')?.focus({ preventScroll: true });
   }
 });
 
