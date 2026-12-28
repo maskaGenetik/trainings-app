@@ -40,8 +40,7 @@ Object.assign(views, {
   settings() {
     const now = THEME.get();
     return `<div class="narrow"><h1>Einstellungen</h1>${ready() ? '<section class="card"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
-      <section class="card"><h2 id="dh">Design</h2><div class="pick stack" role="radiogroup" aria-labelledby="dh">${[['auto', 'Automatisch (wie iPhone)'], ['light', 'Helles Design'], ['dark', 'Dunkles Design']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
-      <p class="soft">Automatisch wechselt mit der Einstellung deines Handys zwischen Hell und Dunkel.</p></section>
+      <section class="card"><h2 id="dh">Design</h2><div class="pick bar" role="radiogroup" aria-labelledby="dh">${[['light', 'Hell'], ['dark', 'Dunkel'], ['auto', 'System']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></section>
       <section class="card"><h2>Backup</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Backup weg.</p><p>${S.backup ? 'Letztes Backup ' + ago(S.backup) : 'Noch kein Backup'}</p><label>Ans Backup erinnern<select data-f="remind">${L.REMIND.map(n => `<option value="${n}" ${n === S.remind ? 'selected' : ''}>Nach ${n} Tagen</option>`).join('')}</select></label><button class="wide main" data-a="export">Backup erstellen</button><button class="wide" data-a="import">Backup importieren</button></section>
       <button class="wide" data-a="toProf">Zurück</button><button class="quiet mid" data-a="sources">Quellen</button></div>`;
   },
