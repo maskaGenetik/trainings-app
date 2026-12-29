@@ -121,13 +121,12 @@ const delX = name => `<button class="del" data-a="swDel" aria-label="${esc(name)
 const TICK = '<span class="sdot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
 const doseText = x => x.dose ? `${x.dose.toLocaleString('de-DE')} ${x.unit}` : '';
 const suppRow = (a, x, on, info) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}${info ? `<span class="soft sinfo">${info}</span>` : ''}</span></button>`;
-// Wasser: Schnelltasten für den angezeigten Tag, der Stift öffnet Menge und Ziel
+// Wasser: − und + ändern um 250 ml, Antippen der Menge öffnet Menge und Ziel
 const liter = ml => (Math.round(ml / 10) / 100).toLocaleString('de-DE');
 function waterCard(d) {
   const w = L.waterDay(S, d);
-  return `<section class="card water" aria-label="Wasser"><div class="row top mid"><h2>Wasser</h2><button class="wval" data-a="water" aria-label="${liter(w.ml)} von ${liter(w.goal)} Litern, Menge und Ziel ändern"><span><b>${liter(w.ml)}</b> von ${liter(w.goal)} L</span>${ICON(PEN)}</button></div>
-      <div class="prog"><div class="track"><i class="mw" data-w="${Math.min(100, w.ml / w.goal * 100)}"></i></div></div>
-      <div class="wbtn"><button class="icon" data-a="drink" data-id="-250" aria-label="250 ml abziehen" ${w.ml ? '' : 'disabled'}>−</button><button data-a="drink" data-id="250">+ 250 ml</button><button data-a="drink" data-id="500">+ 500 ml</button></div></section>`;
+  return `<section class="card water" aria-label="Wasser"><div class="wrow"><button class="wval" data-a="water" aria-label="Wasser: ${liter(w.ml)} von ${liter(w.goal)} Litern, Menge und Ziel ändern"><b>Wasser</b><span>${liter(w.ml)} von ${liter(w.goal)} L</span></button><button class="icon" data-a="drink" data-id="-250" aria-label="250 ml abziehen" ${w.ml ? '' : 'disabled'}>−</button><button class="icon" data-a="drink" data-id="250" aria-label="250 ml hinzufügen">+</button></div>
+      <div class="track"><i class="mw" data-w="${Math.min(100, w.ml / w.goal * 100)}"></i></div></section>`;
 }
 function suppCard(d) {
   const l = L.suppList(S).filter(x => x.on);
@@ -219,22 +218,22 @@ const figs = () => document.querySelectorAll('#v [data-fig]').forEach((e, nr) =>
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24); return m < 1 ? 'gerade eben' : h < 1 ? `vor ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : d < 1 ? `vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}` : `vor ${d} ${d === 1 ? 'Tag' : 'Tagen'}`; };
 const placeBtn = x => `<button class="quiet place${x.place ? '' : ' hot'}" data-a="place" data-id="${esc(x.id)}"${x.place ? ` aria-label="Ort: ${esc(x.place)}, ändern"` : ''}>${ICON('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>')}${x.place ? esc(x.place) : 'Ort eintragen'}</button>`;
 // Zeit, Volumen und Rekorde eines Trainings
-function trainFigs(x) {
+function trainFigs(x, full) {
   const timed = i => exOf(i).unit === 'Sek.', rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0;
-  return `<div class="figs tf">${[['Zeit', !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], [rec === 1 ? 'Rekord' : 'Rekorde', rec]].map(([t, v]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>`;
+  return `<div class="figs tf${full ? ' f4' : ''}">${[['Zeit', !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], ...(full ? [['Sätze', L.summary(x, null, timed).sets]] : []), [rec === 1 ? 'Rekord' : 'Rekorde', rec]].map(([t, v]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>`;
 }
 // Feed: das letzte abgeschlossene Workout; Antippen zeigt alle Sätze
 function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
   return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
-      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.work(i).length; return `<li>${exPic(i.ex)}<span>${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
+      <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.work(i).length; return `<li>${exPic(i.ex)}<span>${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
 }
 // Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
-  return `<h1>${esc(x.name)}</h1><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="card">${trainFigs(x)}</section>
-      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="card"><div class="lookh">${exPic(i.ex)}<h2>${esc(e.name)}</h2></div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
+  return `<h1>${esc(x.name)}</h1><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="card">${trainFigs(x, true)}</section>
+      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="card"><div class="lookh"><h2>${esc(e.name)}</h2>${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
       ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
 };
 function todayCard() {

@@ -187,7 +187,11 @@ const L = (() => {
   const SKIN = ['Reinigung', 'Toner', 'Serum', 'Wirkstoff', 'Augenpflege', 'Feuchtigkeitspflege', 'Sonnenschutz', 'Maske', 'Sonstiges'];
   const skinDue = (s, d, t) => s.skin.filter(x => x[t] && x.from <= d && (!x.to || d < x.to) && x.days.includes((new Date(d + 'T12:00').getDay() + 6) % 7));
   const skinHas = (s, d, id, t) => s.skinDone.some(o => o.d === d && o.id === id && o.t === t);
-  const skinToggle = (s, d, id, t) => skinHas(s, d, id, t) ? s.skinDone.filter(o => !(o.d === d && o.id === id && o.t === t)) : [...s.skinDone, { d, id, t }];
+  const skinPaused = (s, d, id, t) => s.skinDone.some(o => o.d === d && o.id === id && o.t === t && o.p);
+  // Reihenfolge beim Antippen: offen, erledigt, Pause (p), wieder offen. Eine Pause gilt für Woche und Kreis als erledigt.
+  const skinToggle = (s, d, id, t) => { const me = o => o.d === d && o.id === id && o.t === t; return !skinHas(s, d, id, t) ? [...s.skinDone, { d, id, t }] : skinPaused(s, d, id, t) ? s.skinDone.filter(o => !me(o)) : s.skinDone.map(o => me(o) ? { d, id, t, p: true } : o); };
+  // Kalenderwoche nach ISO 8601: die Woche gehört zu dem Jahr, in dem ihr Donnerstag liegt
+  const isoWeek = d => { const th = shift(monday(d), 3); return Math.floor(Math.round((new Date(th + 'T12:00') - new Date(th.slice(0, 4) + '-01-01T12:00')) / 864e5) / 7) + 1; };
   const skinDay = (s, d) => Object.fromEntries(['am', 'pm'].map(t => { const l = skinDue(s, d, t); return [t, { n: l.length, done: l.filter(x => skinHas(s, d, x.id, t)).length }]; }));
   const skinSave = (s, x, id, today, from) => {
     const old = s.skin.find(o => o.id === x.id);
@@ -263,7 +267,7 @@ const L = (() => {
       water: arr(x.water, 'Wasser').map(o => ({ d: date(o.d), ml: n(o.ml, 'Wasser') })).sort((p, q) => p.d.localeCompare(q.d)),
       waterGoals: arr(x.waterGoals, 'Wasser').map(o => ({ d: date(o.d), ml: n(o.ml, 'Wasser') })).sort((p, q) => p.d.localeCompare(q.d)),
       skin: arr(x.skin, 'Skincare').map(o => ({ id: str(o.id, 'Skincare'), step: SKIN.includes(o.step) ? o.step : 'Sonstiges', name: typeof o.name === 'string' ? o.name.trim().slice(0, 60) : '', am: o.am === true, pm: o.pm === true, days: [0, 1, 2, 3, 4, 5, 6].filter(n => arr(o.days, 'Skincare').includes(n)), from: date(o.from), to: o.to == null ? null : date(o.to) })),
-      skinDone: arr(x.skinDone, 'Skincare').map(o => ({ d: date(o.d), id: str(o.id, 'Skincare'), t: o.t === 'pm' ? 'pm' : 'am' })),
+      skinDone: arr(x.skinDone, 'Skincare').map(o => ({ d: date(o.d), id: str(o.id, 'Skincare'), t: o.t === 'pm' ? 'pm' : 'am', ...(o.p === true ? { p: true } : {}) })),
       backup: opt(x.backup, 'Backup'), remind: REMIND.includes(x.remind) ? x.remind : 14, skinOn: x.skinOn !== false
     };
   };
@@ -274,5 +278,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), water: by(a.water, b.water, 'd').sort((p, q) => p.d.localeCompare(q.d)), waterGoals: by(a.waterGoals, b.waterGoals, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, waterDay, last7, MOVE, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinMin, skinDrop, moved, week, spans, trend, empty, clean, merge };
+  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, isoWeek, skinPaused, waterDay, last7, MOVE, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinMin, skinDrop, moved, week, spans, trend, empty, clean, merge };
 })();
