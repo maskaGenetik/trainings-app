@@ -96,7 +96,12 @@
     is('kein HTML aus Namen', !!$('#v h2 b'), false);
     await click('[data-a=start]'); await click('#dlg [value=ja]'); await wait(40); type('#r0-0', '8'); await click('[data-a=tick][data-i="0"][data-j="0"]');
     await open(); is('nach Neustart läuft es weiter', text().includes('läuft'), true); await click('[data-a=resume]'); is('Satz noch da', $('#r0-0').value, '8');
-    for (const j of [1, 2]) { type('#r0-' + j, '8'); await click(`[data-a=tick][data-i="0"][data-j="${j}"]`); }
+    const exRing = () => [...f.contentDocument.querySelectorAll('.exo .fg')].map(c => c.getAttribute('stroke-dasharray')), nun = () => [...f.contentDocument.querySelectorAll('.exs h2')].map(x => x.textContent);
+    is('Symbole der Übungen', [exRing(), nun(), f.contentDocument.querySelectorAll('.exo').length, $('.exos').lastElementChild.getAttribute('aria-label')], [['33 100', '0 100'], ['Bankdrücken'], 3, 'Übung hinzufügen']);
+    for (const j of [1, 2]) { type('#r0-' + j, '8'); await click(`[data-a=tick][data-i="0"][data-j="${j}"]`); if (j === 1) is('Ring wächst je Satz', exRing()[0], '67 100'); }
+    is('Ring geschlossen, noch dieselbe Übung', [exRing()[0], nun()], ['100 100', ['Bankdrücken']]); await wait(850); is('springt zur nächsten Übung', [nun(), $('.exo[aria-current]').dataset.i], [['Latzug'], '1']);
+    await click('.exo[data-i="0"]'); is('Symbol wechselt die Übung', nun(), ['Bankdrücken']); await wait(850); is('bleibt dort', nun(), ['Bankdrücken']);
+    is('Verwerfen am unteren Rand', (() => { const a = $('[data-a=discard]').getBoundingClientRect(), b = $('#tabs').getBoundingClientRect(); return b.top - a.bottom >= 0 && b.top - a.bottom < 45; })(), true);
     await click('[data-a=finish]'); is('fragt nach offenen Sätzen', [$('#dlg').open, $('#dlg p').textContent.includes('3 Sätze sind'), $('#fn').value], [true, true, '<b>Ober</b>']); $('#dlg button[value=""]').click(); await wait(40); is('Weiter trainieren speichert nicht', [store().sessions.length, !!store().active, !!$('.live')], [0, true, true]); await click('[data-a=finish]'); await click('#dlg button[value=ja]'); await wait(50);
     is('Training gespeichert', [store().sessions.length, store().active, store().sessions[0].items.length], [1, null, 1]);
     is('nach dem Beenden: Workout ansehen, Routine nicht erneut speicherbar', [!!$('.wsets'), $('[data-a=asRoutine]')], [true, null]);
