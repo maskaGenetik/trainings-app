@@ -50,7 +50,7 @@ Object.assign(views, {
   },
   over() {
     const p = S.profile;
-    return `<h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>${installHint()}<div class="cols">
+    return `<div class="row top hey"><div><h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>${flame()}</div>${installHint()}<div class="cols">
       ${todayCard()}
       ${S.active ? `<section class="card lead"><h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
       ${feed()}
@@ -230,13 +230,20 @@ views.look = () => {
       ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${e.group && e.group !== 'Sonstiges' ? `<p class="soft">${esc(L.groupName(e.group))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
       ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}`;
 };
+// Streak oben rechts: Zahl der Tage in Folge mit vollen Kreisen; die Flamme brennt, sobald die Kreise heute voll sind
+const settleDays = () => { const f = L.settle(S, L.day()); if (f !== S.full) { S.full = f; save(); } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) settleDays(); });
+function flame() {
+  settleDays(); const d = L.day(), n = L.streak(S, d), lit = L.allFull(S, d);
+  return `<div class="flame${lit ? ' lit' : n ? ' on' : ''}" role="img" aria-label="Streak: ${n} ${n === 1 ? 'Tag' : 'Tage'}, heute ${lit ? 'alle Kreise voll' : 'noch offen'}"><svg viewBox="0 0 24 24"><path class="f1" d="M12.6 2.2c.5 3.2 5.9 6 5.9 11.6a6.5 6.5 0 0 1-13 0c0-2.6 1.3-4.5 2.6-5.9.2 1.5.9 2.5 1.9 2.9-.3-3.4.4-6.5 2.6-8.6z"/><path class="f2" d="M12.2 11.6c.3 1.6 2.8 2.5 2.8 4.9a3 3 0 0 1-6 0c0-1.2.6-2.1 1.2-2.7.2.6.5 1 .9 1.1-.1-1.2.3-2.4 1.1-3.3z"/></svg><b>${n}</b></div>`;
+}
 function todayCard() {
-  const d = L.day(), sk = L.skinDay(S, d), skinN = S.skinOn ? sk.am.n + sk.pm.n : 0, k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), at = V.wk || d, now = L.monday(at) === L.monday(d), w = L.week(S, d, at);
+  const d = L.day(), g = L.rings(S, d), m = L.moved(S, d), at = V.wk || d, now = L.monday(at) === L.monday(d), w = L.week(S, d, at);
   return `<section class="bare" id="today"><div class="row top mid kwn"><button class="icon" data-a="week" data-id="-1" aria-label="Vorherige Woche">‹</button><h2 class="kw" aria-live="polite">${now ? 'Diese Woche – ' : ''}KW ${L.isoWeek(at)}</h2><button class="icon" data-a="week" data-id="1" aria-label="Nächste Woche" ${now ? 'disabled' : ''}>›</button></div>
       <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
       <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p>
       ${m.trained || !now ? '' : `<div class="wka"><button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button></div>`}
-      <div class="tdh"><div class="pies">${pie('toTrain', 'Bewegung', MOVES.train[1], L.last7(S, d) / L.MOVE)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></div></section>`;
+      <div class="tdh"><div class="pies">${pie('toTrain', 'Bewegung', MOVES.train[1], g.move)}${pie('toEat', 'Protein', GOALS.food, g.food, g.goal ? '' : 'Kein Ziel')}${'pill' in g ? pie('toSupps', 'Supplements', GOALS.pill, g.pill) : ''}${'drop' in g ? pie('toSkin', 'Skincare', GOALS.drop, g.drop) : ''}</div></div></section>`;
 }
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
