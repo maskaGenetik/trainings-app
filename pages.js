@@ -232,9 +232,12 @@ views.look = () => {
 };
 // Streak oben rechts: Zahl der Tage in Folge mit vollen Kreisen; die Flamme brennt, sobald die Kreise heute voll sind
 const settleDays = () => { const f = L.settle(S, L.day()); if (f !== S.full) { S.full = f; save(); } };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) settleDays(); });
+// Neuer Tag, während die App offen oder im Hintergrund war: Vortag werten und die Übersicht neu zeichnen
+let shownDay = L.day();
+const newDay = () => { if (document.hidden || shownDay === L.day()) return; if (V.tab === 'over' && !V.view && ready()) { if (!$('#dlg').open) render(true); } else { shownDay = L.day(); settleDays(); } };
+document.addEventListener('visibilitychange', newDay); setInterval(newDay, 2e4);
 function flame() {
-  settleDays(); const d = L.day(), n = L.streak(S, d), lit = L.allFull(S, d);
+  settleDays(); const d = shownDay = L.day(), n = L.streak(S, d), lit = L.allFull(S, d);
   return `<div class="flame${lit ? ' lit' : n ? ' on' : ''}" role="img" aria-label="Streak: ${n} ${n === 1 ? 'Tag' : 'Tage'}, heute ${lit ? 'alle Kreise voll' : 'noch offen'}"><svg viewBox="0 0 24 24"><path class="f1" d="M12.6 2.2c.5 3.2 5.9 6 5.9 11.6a6.5 6.5 0 0 1-13 0c0-2.6 1.3-4.5 2.6-5.9.2 1.5.9 2.5 1.9 2.9-.3-3.4.4-6.5 2.6-8.6z"/><path class="f2" d="M12.2 11.6c.3 1.6 2.8 2.5 2.8 4.9a3 3 0 0 1-6 0c0-1.2.6-2.1 1.2-2.7.2.6.5 1 .9 1.1-.1-1.2.3-2.4 1.1-3.3z"/></svg><b>${n}</b></div>`;
 }
 function todayCard() {
