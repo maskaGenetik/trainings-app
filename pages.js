@@ -69,7 +69,7 @@ Object.assign(views, {
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
     return `<div class="narrow">${headBack('Ziele bearbeiten', 'toFood')}<section class="bare ziel"><div class="zkopf"><div><h2><label for="goal">Tägliches Kalorienziel</label></h2><p class="big"><input id="goal" data-f="goal" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="7" placeholder="Ziel" aria-describedby="ge"><span>kcal</span></p></div>
-      <div id="torte" aria-hidden="true"><svg viewBox="-50 -50 100 100">${['p', 'c', 'f'].map(m => `<path class="m${m}" id="w${m}"/>`).join('')}</svg></div></div><p class="err" id="ge" role="status"></p>
+      <div id="torte" aria-hidden="true"><svg viewBox="0 0 48 48">${['p', 'c', 'f'].map(m => `<circle class="m${m}" id="w${m}" cx="24" cy="24" r="20.5" pathLength="100" transform="rotate(-90 24 24)"/>`).join('')}</svg></div></div><p class="err" id="ge" role="status"></p>
       <div id="teile">${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p></div>
       <div class="macro"><label for="fib"><span class="key mb"></span>Ballaststoffe</label><span class="gram"><input id="fib" data-f="fiber" inputmode="numeric" autocomplete="off" value="${int(k.fiber)}" aria-describedby="fe">g</span></div><p class="err" id="fe" role="status"></p></section>
       <section class="card"><h2>Ernährungsziel</h2><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
@@ -145,11 +145,11 @@ function kcalCard(d, log) {
     ${['p', 'c', 'f'].map(m => prog(m, NAMES[m], k.ate[m], k.macros?.[m], m === 'f' ? fatParts(k) : null)).join('')}${prog('b', NAMES.fib, k.more.fib, k.fiber)}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
 }
 
-// Tortenstück von Anteil a bis b, beginnend oben, im Uhrzeigersinn
-const wedge = (a, b) => { const P = t => `${(48 * Math.sin(2 * Math.PI * t)).toFixed(2)} ${(-48 * Math.cos(2 * Math.PI * t)).toFixed(2)}`; return b - a < .0005 ? '' : b - a > .9995 ? 'M0 -48A48 48 0 1 1 0 48A48 48 0 1 1 0 -48Z' : `M0 0L${P(a)}A48 48 0 ${b - a > .5 ? 1 : 0} 1 ${P(b)}Z`; };
+// Ringstück von Anteil a bis b, beginnend oben. Die runden Enden ragen je 1,95 % über den Strich hinaus, dazwischen bleibt eine kleine Lücke.
+const arc = (el, a, b) => { const w = b - a, voll = w > .9995, pad = voll ? 0 : Math.min(2.6, w * 50 - .005); el.style.display = w < .0005 ? 'none' : ''; el.setAttribute('stroke-dasharray', voll ? 'none' : `${(w * 100 - 2 * pad).toFixed(2)} 200`); el.setAttribute('stroke-dashoffset', (-(a * 100 + pad)).toFixed(2)); };
 function showSplit(m, K, skip) {
   const kc = { p: Math.round(m.p * 4), f: Math.round(m.f * 9) }, pc = { p: Math.round(kc.p / K * 100), f: Math.round(kc.f / K * 100) }; kc.c = K - kc.p - kc.f; pc.c = 100 - pc.p - pc.f;
-  let at = 0; for (const k of ['p', 'c', 'f']) { $('#w' + k).setAttribute('d', wedge(at, at += kc[k] / K)); $('#i' + k).textContent = `${int(kc[k])} kcal · ${pc[k]} %`; if (k !== skip) { $('#m' + k).value = int(m[k]); $('#m' + k).removeAttribute('aria-invalid'); } }
+  let at = 0; for (const k of ['p', 'c', 'f']) { arc($('#w' + k), at, at += kc[k] / K); $('#i' + k).textContent = `${int(kc[k])} kcal · ${pc[k]} %`; if (k !== skip) { $('#m' + k).value = int(m[k]); $('#m' + k).removeAttribute('aria-invalid'); } }
 }
 // Ausgangswerte beim Antippen eines Feldes, damit Zwischenstände beim Tippen nichts verfälschen.
 let macroBase = null;
