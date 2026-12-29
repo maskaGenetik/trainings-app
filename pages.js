@@ -64,7 +64,7 @@ Object.assign(views, {
       <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
         const head = `<b>${m}</b><span class="soft">${int(t.kcal)} kcal</span>`;
         return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-        ${on ? `<div class="list">${x.map(e => `<div class="swipe" data-k="entry" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button></div></div>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${waterCard(d)}${suppCard(d)}${weightCard()}`;
+        ${on ? `<div class="list">${x.map(e => `<div class="swipe" data-k="entry" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button></div></div>`).join('')}</div>` : ''}</div>`; }).join('')}${waterRow(d)}</section>${suppCard(d)}${weightCard()}`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
@@ -121,12 +121,12 @@ const delX = name => `<button class="del" data-a="swDel" aria-label="${esc(name)
 const TICK = '<span class="sdot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
 const doseText = x => x.dose ? `${x.dose.toLocaleString('de-DE')} ${x.unit}` : '';
 const suppRow = (a, x, on, info) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}${info ? `<span class="soft sinfo">${info}</span>` : ''}</span></button>`;
-// Wasser: − und + ändern um 250 ml, Antippen der Menge öffnet Menge und Ziel
+// Wasser als fünfte Zeile der Mahlzeiten: + trägt 250 ml ein, Antippen klappt Korrektur, 500 ml und Ziel auf
 const liter = ml => (Math.round(ml / 10) / 100).toLocaleString('de-DE');
-function waterCard(d) {
-  const w = L.waterDay(S, d);
-  return `<section class="card water" aria-label="Wasser"><div class="wrow"><button class="wval" data-a="water" aria-label="Wasser: ${liter(w.ml)} von ${liter(w.goal)} Litern, Menge und Ziel ändern"><b>Wasser</b><span>${liter(w.ml)} von ${liter(w.goal)} L</span></button><button class="icon" data-a="drink" data-id="-250" aria-label="250 ml abziehen" ${w.ml ? '' : 'disabled'}>−</button><button class="icon" data-a="drink" data-id="250" aria-label="250 ml hinzufügen">+</button></div>
-      <div class="track"><i class="mw" data-w="${Math.min(100, w.ml / w.goal * 100)}"></i></div></section>`;
+function waterRow(d) {
+  const w = L.waterDay(S, d), on = openMeal === 4;
+  return `<div class="meal water"><div class="mrow"><button class="mhead" data-a="meal" data-n="4" aria-expanded="${on}"><b>Wasser</b><span class="soft">${liter(w.ml)} von ${liter(w.goal)} L</span></button><button class="icon plus" data-a="drink" data-id="250" aria-label="250 ml Wasser hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="track"><i class="mw" data-w="${Math.min(100, w.ml / w.goal * 100)}"></i></div>${on ? `<div class="wbtn"><button data-a="drink" data-id="-250" ${w.ml ? '' : 'disabled'}>− 250 ml</button><button data-a="drink" data-id="500">+ 500 ml</button><button data-a="water">Ziel ändern</button></div>` : ''}</div>`;
 }
 function suppCard(d) {
   const l = L.suppList(S).filter(x => x.on);
@@ -206,12 +206,6 @@ function pie(a, name, icon, part, note) {
   const ok = part >= 1, w = ok ? 100 : Math.min(92, Math.round(part * 100));
   return `<button class="pie ${a}${ok ? ' ok' : ''}" data-a="${a}" aria-label="${name}: ${ok ? 'erreicht' : note || (w ? 'teilweise erreicht' : 'offen')}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="bg" cx="24" cy="24" r="20.5"/>${w ? `<circle class="fg" cx="24" cy="24" r="20.5" pathLength="100" stroke-dasharray="${w} 100" transform="rotate(-90 24 24)"/>` : ''}<g class="ic" transform="translate(12 12)">${icon}</g></svg><b>${name}</b>${note ? `<span class="soft">${note}</span>` : ''}</button>`;
 }
-// Heute beendete Trainings: Name, Sätze, Volumen und geschätzte Kalorien
-function doneToday(d) {
-  const kg = ([...S.body].sort((a, b) => a.d.localeCompare(b.d)).filter(x => x.d <= d).pop() || lastKg())?.kg, big = n => n.toLocaleString('de-DE');
-  return S.sessions.filter(x => L.day(x.start) === d).sort((a, b) => a.start - b.start).map(x => { const q = L.summary(x, kg, i => exOf(i).unit === 'Sek.');
-    return `<p class="tdw soft"><span class="tdn">${esc(x.name)}</span><span>${[`${big(q.sets)} ${q.sets === 1 ? 'Satz' : 'Sätze'}`, big(q.volume) + ' kg', ...(q.kcal ? [`ca. ${big(q.kcal)} kcal`] : [])].map(t => ' · ' + t).join('')}</span></p>`; }).join('');
-}
 // Bewegte Figur je Übung aus figur.js; eigene Übungen zeigen ein Hantelsymbol. figs() füllt die Kacheln nach jedem Zeichnen
 const exPic = id => FIGUR.hat(id) ? `<span class="expic" data-fig="${id}" aria-hidden="true"></span>` : `<span class="expic none" aria-hidden="true">${ICON(MOVES.train[1])}</span>`;
 const figs = () => document.querySelectorAll('#v [data-fig]').forEach((e, nr) => FIGUR.beleben(e, e.dataset.fig, { klein: true, nr }));
@@ -238,11 +232,11 @@ views.look = () => {
 };
 function todayCard() {
   const d = L.day(), sk = L.skinDay(S, d), skinN = S.skinOn ? sk.am.n + sk.pm.n : 0, k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d);
-  return `<section class="bare" id="today"><div class="wkh"><h2>Diese Woche</h2></div>
+  return `<section class="bare" id="today"><h2 class="kw">Diese Woche – KW ${L.isoWeek(d)}</h2>
       <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
       <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p>
       ${m.trained ? '' : `<div class="wka"><button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button></div>`}
-      <div class="tdh">${doneToday(d)}<div class="pies">${pie('toTrain', 'Bewegung', MOVES.train[1], L.last7(S, d) / L.MOVE)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></div></section>`;
+      <div class="tdh"><div class="pies">${pie('toTrain', 'Bewegung', MOVES.train[1], L.last7(S, d) / L.MOVE)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></div></section>`;
 }
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
