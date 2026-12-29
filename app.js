@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.46.0';
+const KEY = 'trainings-app:v1', VERSION = '2.47.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -123,14 +123,15 @@ const views = {
       ${V.isNew ? '' : '<button class="text" data-a="delW">Routine löschen</button>'}`;
   },
   pick() {
-    return `<h1>Übung auswählen</h1><label>Suchen<input id="q" data-f="q" value="${esc(V.q)}" autocomplete="off"></label><div id="hits">${hits()}</div>
-      <h3>Nicht dabei?</h3><button class="wide" data-a="newEx">Eigene Übung anlegen</button><button class="wide" data-a="back">Zurück</button>`;
+    return `<h1>Übung auswählen</h1><div class="find"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
+      <div class="find"><input id="own" data-f="own" maxlength="60" value="${esc(V.own || '')}" placeholder="Eigene Übung eingeben" aria-label="Eigene Übung eingeben" autocomplete="off" enterkeyhint="next"><button class="icon" data-a="newEx" aria-label="Eigene Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
+      <div id="hits">${hits()}</div><button class="wide" data-a="back">Zurück</button>`;
   },
   exercise() {
     const e = V.e;
     return `<h1>${V.isNewEx ? 'Eigene Übung' : 'Übung anpassen'}</h1>
       <label>Name<input id="ename" maxlength="60" value="${esc(e.name)}"></label><br>
-      <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option ${g === e.group ? 'selected' : ''}>${g}</option>`).join('')}</select></label><br>
+      <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option value="${g}" ${g === e.group ? 'selected' : ''}>${esc(L.groupName(g))}</option>`).join('')}</select></label><br>
       <label>Gezählt wird in<select id="eunit"><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label><br>
       <label>Kleinste Gewichtsstufe in kg<input id="estep" inputmode="decimal" value="${fmt(e.step)}"></label><br>
       <button class="wide main" data-a="saveEx">Speichern</button><button class="wide" data-a="back">Zurück</button>`;
@@ -144,7 +145,7 @@ const views = {
       ${s.items.map((it, i) => {
         if (live && i !== curK) return '';
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), wu = L.warmup(S.sessions.filter(x => x.id !== s.id), { ex: it.ex, warm: it.sets.length }, s.wid); let w = 0; let n = -1;
-        return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${ex.group && ex.group !== 'Sonstiges' ? `<p class="soft grp">${esc(ex.group)}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(ex.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+        return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${ex.group && ex.group !== 'Sonstiges' ? `<p class="soft grp">${esc(L.groupName(ex.group))}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(ex.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
           <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
           ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
             <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
@@ -158,8 +159,8 @@ const views = {
 };
 function hits() {
   const q = V.q.trim().toLowerCase(), taken = V.from === 'live' ? S.active.items.map(i => i.ex) : V.from === 'more' ? [] : V.w.items.map(i => i.ex);
-  const f = allEx().filter(e => !taken.includes(e.id) && (e.name + ' ' + e.group).toLowerCase().includes(q));
-  return L.GROUPS.map(g => { const x = f.filter(e => e.group === g); return x.length ? `<h3>${g}</h3><div class="list">${x.map(e => `<button data-a="take" data-id="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>` : ''; }).join('') || '<p class="soft">Nichts gefunden.</p>';
+  const f = allEx().filter(e => !taken.includes(e.id) && `${e.name} ${e.group} ${L.groupName(e.group)}`.toLowerCase().includes(q));
+  return L.GROUPS.map(g => { const x = f.filter(e => e.group === g); return x.length ? `<h3>${esc(L.groupName(g))}</h3><div class="xrows">${x.map(e => `<button data-a="take" data-id="${esc(e.id)}">${exPic(e.id)}<span>${esc(e.name)}</span></button>`).join('')}</div>` : ''; }).join('') || '<p class="soft">Nichts gefunden.</p>';
 }
 function draw() { const c = $('#chart'); if (c && V.chart) drawFine(c); }
 // Tippen oder Ziehen im Diagramm zeigt den nächstgelegenen Wert.
@@ -227,7 +228,7 @@ const actions = {
     const w = V.w, k = +d.k, [it] = w.items.splice(k, 1); render(true);
     toast(`${exOf(it).name} entfernt`, () => { if (V.w !== w || w.items.includes(it)) return; w.items.splice(k, 0, it); V.view === 'workout' ? render(true) : keep(); });
   },
-  pick() { go({ ...V, view: 'pick', from: 'w', q: '' }); },
+  pick() { go({ ...V, view: 'pick', from: 'w', q: '', own: '' }); },
   pickLive: () => go({ tab: 'train', view: 'pick', from: 'live', q: '' }),
   // Derzeit ohne Knopf in der App: öffnet die Übungsliste zum Ändern von Name und Gewichtsstufe.
   exList: () => go({ tab: 'prof', view: 'pick', from: 'more', q: '' }),
@@ -239,7 +240,9 @@ const actions = {
     else { V.w.items.push(newItem(e)); go({ ...V, view: 'workout' }); }
     scrollTo(0, document.body.scrollHeight);
   },
-  newEx: () => go({ ...V, view: 'exercise', isNewEx: true, e: { id: 'eigen-' + uid(), name: V.q.trim(), group: 'Sonstiges', step: 2.5, unit: 'Wdh.' } }),
+  // Die Liste filtert schon beim Tippen: Die Lupe schließt die Tastatur oder setzt den Cursor ins leere Feld
+  findEx() { V.q.trim() ? $('#q').blur() : $('#q').focus(); },
+  newEx: () => go({ ...V, view: 'exercise', isNewEx: true, e: { id: 'eigen-' + uid(), name: ((V.own || '').trim() || V.q.trim()).slice(0, 60), group: 'Sonstiges', step: 2.5, unit: 'Wdh.' } }),
   saveEx() {
     const name = $('#ename').value.trim(), step = num($('#estep').value), e = { ...V.e, name, group: $('#egroup').value, unit: $('#eunit').value, step };
     if (!name) return toast('Gib der Übung einen Namen.');
@@ -325,7 +328,8 @@ document.addEventListener('input', e => {
   if (d.f === 'pickOrt') $('#op').value = el.value;
   if (d.f === 'op') document.querySelectorAll('[data-f=pickOrt]').forEach(r => { r.checked = r.value === el.value.trim(); });
   if (d.f === 'wname') V.w.name = el.value;
-  if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); }
+  if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); figs(); }
+  if (d.f === 'own') V.own = el.value;
   if (d.f === 'plan') { const v = num(el.value), empty = d.n === 'weight' && !el.value.trim(), ok = empty || (d.n === 'weight' ? v != null : Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600)); bad(!ok); if (ok) V.w.items[d.k][d.n] = empty ? null : v; }
   if (d.f === 'set') {
     const sets = cur().items[d.i].sets, t = sets[d.j], v = num(el.value), ok = el.value.trim() === '' ? !t.done : v != null && (d.n === 'w' || (Number.isInteger(v) && v > 0));

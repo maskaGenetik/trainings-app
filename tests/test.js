@@ -85,7 +85,12 @@
     await click(`.went[data-id="${wd}"]`); await click('#dlg [value=weg]'); await wait(40); is('Eintrag gelöscht', store().body.length, wn - 1); await click('[data-a=toWeight]');
     const prof = store().profile; await wait(100); localStorage.clear(); await open(); is('zweite Kopie stellt wieder her', [store()?.profile.name, text().includes('Leg dein Profil an')], ['Alex', false]);
     await open(); is('startet mit Übersicht', $('#tabs [aria-current]').textContent.trim(), 'Übersicht');
-    await click('#tabs [data-id=train]'); await click('[data-a=newW]'); type('#wname', '<b>Ober</b>'); await click('[data-a=pick]'); type('#q', 'bankdr'); await click('[data-a=take][data-id=bankdruecken]');
+    await click('#tabs [data-id=train]'); await click('[data-a=newW]'); type('#wname', '<b>Ober</b>'); await click('[data-a=pick]');
+    { const all = s => [...f.contentDocument.querySelectorAll(s)], c = e => f.contentWindow.getComputedStyle(e); is('Übungssuche', [$('#q').placeholder, !!$('#v label'), $('[data-a=findEx] svg') !== null, $('#own').placeholder, /Suchen|Nicht dabei/.test($('#v').textContent)], ['Übung suchen, z.B. Bankdrücken', false, true, 'Eigene Übung eingeben', false]);
+      is('Körperpartien in Reihenfolge', all('#hits h3').map(x => x.textContent), ['Brust', 'Rücken', 'Schulter', 'Arme', 'Rumpf', 'Beine & Po']); is('jede Übung mit Animation', [all('#hits .xrows button').length, all('#hits .xrows [data-fig] svg').length], [L.LIB.length, L.LIB.length]);
+      is('Übungen ohne Kachel, mit Trennlinien', [c(all('.xrows button')[0]).borderTopWidth, c(all('.xrows button')[1]).borderTopWidth, c(all('.xrows button')[1]).borderLeftWidth, c(all('.xrows button')[1]).backgroundColor], ['0px', '1px', '0px', 'rgba(0, 0, 0, 0)']);
+      type('#q', 'beine & po'); is('Suche nach Körperpartie', all('#hits h3').map(x => x.textContent), ['Beine & Po']); type('#q', ''); type('#own', 'Testzug <i>'); await click('[data-a=newEx]'); is('eigene Übung übernimmt den Namen', [$('#ename').value, [...$('#egroup').options].map(o => o.value)], ['Testzug <i>', L.GROUPS]); await click('[data-a=back]'); is('Eingabe bleibt beim Zurückgehen', $('#own').value, 'Testzug <i>'); type('#own', ''); }
+    type('#q', 'bankdr'); is('Animation auch nach dem Suchen', !!$('#hits [data-fig=bankdruecken] svg'), true); await click('[data-a=take][data-id=bankdruecken]');
     await click('[data-a=pick]'); await click('[data-a=take][data-id=latzug]');
     await open(); await click('#tabs [data-id=train]'); is('Entwurf übersteht Neuladen', [store().workouts.length, text().includes('Nicht gespeichert')], [0, true]); await click('[data-a=openDraft]');
     is('Name bleibt', $('#wname').value, '<b>Ober</b>'); type('#i0weight', '40'); await click('[data-a=up][data-k="1"]');

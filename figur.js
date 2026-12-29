@@ -414,10 +414,10 @@ function svg(id, opt) {
   return '<svg class="fg-svg' + (k ? ' fg-klein' : '') + '" viewBox="' + [b[0] - b[2] / 2, b[1] - b[2] / 2, b[2], b[2]].map(f1).join(' ') + '" aria-hidden="true">' + formen(id, t, k).map(e => '<path class="' + e[0] + '" d="' + e[1] + '"/>').join('') + '</svg>';
 }
 
-/* ---------- Bewegen ---------- Bilder werden je Übung einmal vorgerechnet; danach nur noch d-Attribute tauschen */
+/* ---------- Bewegen ---------- Bilder werden je Übung bei Bedarf einmal berechnet; danach nur noch d-Attribute tauschen */
 const BILDER = 24, HEBEN = 1100, HALTEN = 400, SENKEN = 1600, PAUSE = 1200, RUNDE = 4300;
 const speicher = {}, aktiv = new Set(), dabei = new WeakMap(); let laeuft = 0, zuletzt = 0, sicht, nr = 0;
-const bilder = (id, k) => speicher[id + k] || (speicher[id + k] = Array.from({ length: BILDER + 1 }, (_, i) => formen(id, i / BILDER, k).map(e => e[1])));
+const bild = (id, k, n) => { const b = speicher[id + k] || (speicher[id + k] = []); return b[n] || (b[n] = formen(id, n / BILDER, k).map(e => e[1])); };
 /* Stand 0..1 zur Zeit z: Pause bei a, Weg nach b, Halten, Weg zurück */
 function stand(id, z) {
   const U = UEB[id], weich2 = x => .5 - .5 * C(klemm(x) * Math.PI); let x = z % RUNDE;
@@ -432,7 +432,7 @@ function takt(z) {
     for (const a of aktiv) {
       if (!a.el.isConnected) { a.stopp(); continue; }
       const n = Math.round(stand(a.id, z + a.versatz) * BILDER); if (n === a.n) continue;
-      const d = bilder(a.id, a.k)[n]; a.n = n;
+      const d = bild(a.id, a.k, n); a.n = n;
       for (let i = 0; i < d.length; i++) if (a.d[i] !== d[i]) a.p[i].setAttribute('d', a.d[i] = d[i]);
     }
   }
