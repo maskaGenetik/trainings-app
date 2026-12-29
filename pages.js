@@ -226,8 +226,8 @@ function feed() {
 // Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
-  return `<div class="row top"><h1>${esc(x.name)}</h1><button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="bare">${trainFigs(x, true)}</section>
-      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="card"><div class="lookh"><h2>${esc(e.name)}</h2>${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
+  return `<div class="row top"><h1>${esc(x.name)}</h1><button class="text lback" data-a="unlook">Zurück</button><button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="bare">${trainFigs(x, true)}</section>
+      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
       ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button>`;
 };
 function todayCard() {
