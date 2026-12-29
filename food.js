@@ -66,7 +66,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && $(
 
 Object.assign(views, {
   foodPick() {
-    return `${headBack(V.rec ? 'Zutat wählen' : MEALS[V.meal], V.rec ? 'toRecipe' : 'toFood')}<div class="find"><input id="fq" type="search" data-f="fq" value="${esc(V.q)}" placeholder="Lebensmittel suchen, z.B. Magerquark" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="find" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
+    return `${headBack(V.rec ? 'Zutat wählen' : MEALS[V.meal], V.rec ? 'toRecipe' : 'toFood')}<div class="find flat"><input id="fq" type="search" data-f="fq" value="${esc(V.q)}" placeholder="Lebensmittel suchen, z.B. Magerquark" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="find" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
       <div class="pair"><button data-a="scan">${ICON('<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"/>')}Barcode scannen</button><button data-a="newFood">${ICON('<path d="M12 5v14M5 12h14"/>')}Selbst hinzufügen</button></div>
       <div id="fhits">${foodHits()}</div>`;
   },
