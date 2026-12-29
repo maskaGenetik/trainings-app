@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.47.0';
+const KEY = 'trainings-app:v1', VERSION = '2.48.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -123,8 +123,8 @@ const views = {
       ${V.isNew ? '' : '<button class="text" data-a="delW">Routine löschen</button>'}`;
   },
   pick() {
-    return `<h1>Übung auswählen</h1><div class="find"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
-      <div class="find"><input id="own" data-f="own" maxlength="60" value="${esc(V.own || '')}" placeholder="Eigene Übung eingeben" aria-label="Eigene Übung eingeben" autocomplete="off" enterkeyhint="next"><button class="icon" data-a="newEx" aria-label="Eigene Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
+    return `<h1>Übung auswählen</h1><div class="find flat"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
+      <button class="text own" data-a="newEx">Eigene Übung eingeben</button>
       <div id="hits">${hits()}</div><button class="wide" data-a="back">Zurück</button>`;
   },
   exercise() {
@@ -228,7 +228,7 @@ const actions = {
     const w = V.w, k = +d.k, [it] = w.items.splice(k, 1); render(true);
     toast(`${exOf(it).name} entfernt`, () => { if (V.w !== w || w.items.includes(it)) return; w.items.splice(k, 0, it); V.view === 'workout' ? render(true) : keep(); });
   },
-  pick() { go({ ...V, view: 'pick', from: 'w', q: '', own: '' }); },
+  pick() { go({ ...V, view: 'pick', from: 'w', q: '' }); },
   pickLive: () => go({ tab: 'train', view: 'pick', from: 'live', q: '' }),
   // Derzeit ohne Knopf in der App: öffnet die Übungsliste zum Ändern von Name und Gewichtsstufe.
   exList: () => go({ tab: 'prof', view: 'pick', from: 'more', q: '' }),
@@ -242,7 +242,7 @@ const actions = {
   },
   // Die Liste filtert schon beim Tippen: Die Lupe schließt die Tastatur oder setzt den Cursor ins leere Feld
   findEx() { V.q.trim() ? $('#q').blur() : $('#q').focus(); },
-  newEx: () => go({ ...V, view: 'exercise', isNewEx: true, e: { id: 'eigen-' + uid(), name: ((V.own || '').trim() || V.q.trim()).slice(0, 60), group: 'Sonstiges', step: 2.5, unit: 'Wdh.' } }),
+  newEx: () => go({ ...V, view: 'exercise', isNewEx: true, e: { id: 'eigen-' + uid(), name: V.q.trim().slice(0, 60), group: 'Sonstiges', step: 2.5, unit: 'Wdh.' } }),
   saveEx() {
     const name = $('#ename').value.trim(), step = num($('#estep').value), e = { ...V.e, name, group: $('#egroup').value, unit: $('#eunit').value, step };
     if (!name) return toast('Gib der Übung einen Namen.');
@@ -329,7 +329,6 @@ document.addEventListener('input', e => {
   if (d.f === 'op') document.querySelectorAll('[data-f=pickOrt]').forEach(r => { r.checked = r.value === el.value.trim(); });
   if (d.f === 'wname') V.w.name = el.value;
   if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); figs(); }
-  if (d.f === 'own') V.own = el.value;
   if (d.f === 'plan') { const v = num(el.value), empty = d.n === 'weight' && !el.value.trim(), ok = empty || (d.n === 'weight' ? v != null : Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600)); bad(!ok); if (ok) V.w.items[d.k][d.n] = empty ? null : v; }
   if (d.f === 'set') {
     const sets = cur().items[d.i].sets, t = sets[d.j], v = num(el.value), ok = el.value.trim() === '' ? !t.done : v != null && (d.n === 'w' || (Number.isInteger(v) && v > 0));
