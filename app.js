@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.40.0';
+const KEY = 'trainings-app:v1', VERSION = '2.41.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -171,7 +171,7 @@ function render(stay) {
   if (!broken && !ready()) V = { tab: 'prof', view: 'setup' };
   $('#tabs').hidden = V.view === 'setup'; showTabs();
   const y = scrollY, x = $('.exos')?.scrollLeft || 0; V.chart = null;
-  $('#v').innerHTML = views[V.view || V.tab]();
+  $('#v').innerHTML = views[V.view || V.tab](); figs();
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.id === V.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   draw(); scrollTo(0, stay ? y : 0); centerEx(x); keep();
 }
