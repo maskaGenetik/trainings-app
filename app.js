@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.49.0';
+const KEY = 'trainings-app:v1', VERSION = '2.50.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -75,6 +75,7 @@ const exOf = i => allEx().find(e => e.id === i.ex) || { id: i.ex, name: i.name |
 const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5); return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`; };
 const backupDue = () => (S.sessions.length || S.log.length || S.skin.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
 
+const unfolded = new Set(); // Routinen mit aufgeklappter Übungsliste, bis die App neu startet
 const FREE = 'Freies Workout', isFree = s => s.wid.startsWith('frei-');
 const KIND = { norm: 'Normaler Satz', warm: 'Aufwärmsatz', fail: 'Failure-Satz', drop: 'Dropsatz' };
 // Name, falls das Feld leer bleibt
@@ -102,7 +103,7 @@ const views = {
   train() {
     const w = S.workouts.map(o => {
       const l = S.sessions.filter(s => s.wid === o.id).sort((a, b) => b.start - a.start)[0];
-      return `<section class="card rcard" data-a="start" data-id="${esc(o.id)}"><div class="row top"><h2><button aria-label="${esc(o.name)} starten">${esc(o.name)}</button></h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON(PEN)}</button></div><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p>${o.items.length ? `<ul class="soft">${o.items.map(i => `<li>${esc(exOf(i).name)}</li>`).join('')}</ul>` : ''}</section>`;
+      return `<section class="card rcard" data-a="start" data-id="${esc(o.id)}"><div class="row top"><h2><button aria-label="${esc(o.name)} starten">${esc(o.name)}</button></h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON(PEN)}</button></div><div class="rinf"><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p>${o.items.length ? `<button class="icon fold" data-a="fold" data-id="${esc(o.id)}" aria-expanded="${unfolded.has(o.id)}" aria-label="Übungen von ${esc(o.name)}">${ICON('<path d="M6 9.5l6 6 6-6"/>')}</button>` : ''}</div>${o.items.length ? `<ul class="soft" ${unfolded.has(o.id) ? '' : 'hidden'}>${o.items.map(i => `<li>${esc(exOf(i).name)}</li>`).join('')}</ul>` : ''}</section>`;
     }).join('');
     const u = drafts.workout();
     return `<h1>Training</h1>
@@ -221,6 +222,10 @@ const actions = {
   async dropDraft() { if (await ask('Entwurf verwerfen?', 'Die nicht gespeicherte Routine wird gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; drafts.set('workout', null); render(); },
   resume: () => go({ tab: 'train', view: 'session' }),
   newW: () => go({ tab: 'train', view: 'workout', isNew: true, w: { id: uid(), name: '', items: [] } }),
+  fold(d) {
+    const on = !unfolded.delete(d.id), b = [...document.querySelectorAll('[data-a=fold]')].find(x => x.dataset.id === d.id); if (on) unfolded.add(d.id);
+    b.setAttribute('aria-expanded', on); b.closest('.rcard').querySelector('ul').hidden = !on;
+  },
   editW: d => go({ tab: 'train', view: 'workout', w: structuredClone(S.workouts.find(x => x.id === d.id)) }),
   move(k, by) { const a = V.w.items;[a[k], a[k + by]] = [a[k + by], a[k]]; render(true); },
   up: d => actions.move(+d.k, -1), down: d => actions.move(+d.k, 1),
