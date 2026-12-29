@@ -28,6 +28,13 @@ const L = (() => {
   const plain = s => s.kind !== 'warm' && s.kind !== 'drop', main = item => { const w = work(item), m = w.filter(plain); return m.length ? m : w; };
   // Zu jedem Satz der passende vom letzten Mal: Aufwärmsätze zu Aufwärmsätzen, die übrigen der Reihe nach
   const before = (sets, item) => { const d = item ? done(item) : [], a = d.filter(s => s.kind === 'warm'), b = d.filter(s => s.kind !== 'warm'); let i = 0, j = 0; return sets.map(s => (s.kind === 'warm' ? a[i++] : b[j++]) || null); };
+  // Aufwärmsätze: Zahl laut Routine, sonst wie beim letzten Mal; Gewicht und Wiederholungen vom letzten Aufwärmen, dieselbe Routine zuerst
+  const warmSets = item => item.sets.filter(s => s.kind === 'warm');
+  const warmup = (sessions, plan, wid) => {
+    const n = plan.warm ?? (h => h ? warmSets(h.item).length : 0)(last(sessions, plan.ex, wid));
+    const hit = [...sessions].sort((a, b) => (b.wid === wid) - (a.wid === wid) || b.start - a.start).flatMap(s => s.items.filter(i => i.ex === plan.ex && warmSets(i).length))[0], w = hit ? warmSets(hit) : [];
+    return Array.from({ length: n }, (_, j) => w[j] || null);
+  };
   const labels = sets => { let n = 0; return sets.map(s => { if (s.kind !== 'warm') n++; return { warm: 'W', fail: 'F', drop: 'D' }[s.kind] || String(n); }); };
 
   // Letztes Training dieser Übung: zuerst im selben Workout, sonst nur ersatzweise in einem anderen.
@@ -233,7 +240,7 @@ const L = (() => {
     return {
       app: 'trainings-app', v: 1,
       exercises: arr(x.exercises, 'Übungen').map(e => ({ id: str(e.id, 'Übung'), name: str(e.name, 'Übung'), group: GROUPS.includes(e.group) ? e.group : 'Sonstiges', step: n(e.step, 'Schritt') || 2.5, unit: e.unit === 'Sek.' ? 'Sek.' : 'Wdh.' })),
-      workouts: arr(x.workouts, 'Workouts').map(w => ({ id: str(w.id, 'Workout'), name: str(w.name, 'Workout'), items: arr(w.items, 'Workout').map(i => ({ ex: str(i.ex, 'Übung'), sets: int(i.sets, 'Sätze'), lo: int(i.lo, 'Bereich'), hi: int(i.hi, 'Bereich'), weight: opt(i.weight, 'Gewicht') })) })),
+      workouts: arr(x.workouts, 'Workouts').map(w => ({ id: str(w.id, 'Workout'), name: str(w.name, 'Workout'), items: arr(w.items, 'Workout').map(i => ({ ex: str(i.ex, 'Übung'), sets: int(i.sets, 'Sätze'), lo: int(i.lo, 'Bereich'), hi: int(i.hi, 'Bereich'), weight: opt(i.weight, 'Gewicht'), ...(Number.isInteger(i.warm) && i.warm >= 0 && i.warm <= 20 ? { warm: i.warm } : {}) })) })),
       sessions: arr(x.sessions, 'Trainings').map(session),
       active: x.active ? session(x.active) : null,
       foods: arr(x.foods, 'Lebensmittel').map(o => ({ id: str(o.id, 'Lebensmittel'), name: str(o.name, 'Lebensmittel'), ...mac(o), ...ext(o), unit: UNITS.includes(o.unit) ? o.unit : 'g', portion: n(o.portion, 'Portion') || 100, brand: typeof o.brand === 'string' ? o.brand.slice(0, 80) : '', code: /^\d{8,14}$/.test(o.code) ? o.code : '', src: o.src === 'off' ? 'off' : '' })),
@@ -261,5 +268,5 @@ const L = (() => {
     return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, labels, before, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinMin, skinDrop, moved, week, spans, trend, empty, clean, merge };
+  return { GROUPS, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinMin, skinDrop, moved, week, spans, trend, empty, clean, merge };
 })();

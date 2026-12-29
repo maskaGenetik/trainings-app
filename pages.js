@@ -401,7 +401,7 @@ Object.assign(actions, {
     const x = S.sessions.find(s => s.id === d.id); if (!x) return;
     const p = await sheet(`<h2>Als Routine speichern</h2><label>Name<input id="rn" maxlength="60" autocomplete="off" value="${x.name === FREE ? '' : esc(x.name)}"></label><button class="main" value="ja">Speichern</button><button value="">Abbrechen</button>`, () => {
       const name = $('#rn').value.trim(); if (!name) { $('#rn').setAttribute('aria-invalid', 'true'); $('#rn').focus(); return false; }
-      const w = { id: uid(), name, items: x.items.map(i => { const q = L.main(i); return { ex: i.ex, sets: Math.min(20, q.length) || i.plan.sets, lo: i.plan.lo, hi: i.plan.hi, weight: Math.max(0, ...q.map(t => t.w)) || null }; }) };
+      const w = { id: uid(), name, items: x.items.map(i => { const q = L.main(i); return { ex: i.ex, sets: Math.min(20, q.length) || i.plan.sets, lo: i.plan.lo, hi: i.plan.hi, weight: Math.max(0, ...q.map(t => t.w)) || null, warm: L.warmSets(i).length }; }) };
       S.workouts.push(w); x.wid = w.id; x.name = name; save(); return true;
     });
     if (p === 'ja') { toast('Routine gespeichert'); render(true); }

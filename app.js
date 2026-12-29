@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.39.0';
+const KEY = 'trainings-app:v1', VERSION = '2.40.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -96,6 +96,8 @@ const runSets = s => s.items.reduce((a, i) => a + L.done(i).length, 0);
 const prevText = (t, unit) => !t ? '–' : t.w ? `${fmt(t.w)}\u00a0kg ×\u00a0${fmt(t.r)}` : `${fmt(t.r)}\u00a0${unit}`;
 const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textContent = runTime(Date.now() - S.active.start); if (!$('#lv')) return; $('#lv').textContent = runVol(S.active); $('#ls').textContent = runSets(S.active); };
 setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
+// Auswahl der Aufwärmsätze je Übung einer Routine
+const warmPick = (i, k) => { const n = L.warmup(S.sessions, i, V.w.id).length; return `<p class="soft wmt" id="wt${k}">Aufwärmsätze</p><div class="pick bar" role="radiogroup" aria-labelledby="wt${k}">${Array.from({ length: Math.max(3, n) + 1 }, (_, v) => `<label><input type="radio" name="warm${k}" data-f="warm" data-k="${k}" value="${v}" ${v === n ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div>`; };
 const views = {
   train() {
     const w = S.workouts.map(o => {
@@ -114,9 +116,9 @@ const views = {
     const w = V.w;
     return `<h1>${V.isNew ? 'Neue Routine' : 'Routine bearbeiten'}</h1>
       <label>Name<input id="wname" data-f="wname" maxlength="60" value="${esc(w.name)}" placeholder="z. B. Oberkörper"></label><h3>Übungen</h3>
-      ${w.items.map((i, k) => `<section class="card"><div class="row top"><h2>${esc(exOf(i).name)}</h2><div class="row"><button class="icon" data-a="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach oben">↑</button><button class="icon" data-a="down" data-k="${k}" ${k < w.items.length - 1 ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach unten">↓</button></div></div>
+      ${w.items.map((i, k) => `<section class="card runs"><h2>${esc(exOf(i).name)}</h2><button class="exx" data-a="rmItem" data-k="${k}" aria-label="${esc(exOf(i).name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
         <div class="grid">${[['sets', 'Sätze'], ['lo', 'von ' + exOf(i).unit], ['hi', 'bis ' + exOf(i).unit], ['weight', 'Start kg']].map(([f, t]) => `<label>${t}<input id="i${k}${f}" inputmode="${f === 'weight' ? 'decimal' : 'numeric'}" data-f="plan" data-k="${k}" data-n="${f}" value="${fmt(i[f])}"></label>`).join('')}</div>
-        <button class="text" data-a="rmItem" data-k="${k}">Übung entfernen</button></section>`).join('') || '<p class="soft">Noch keine Übung ausgewählt.</p>'}
+        ${warmPick(i, k)}<div class="row mvs"><button class="icon" data-a="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach oben">↑</button><button class="icon" data-a="down" data-k="${k}" ${k < w.items.length - 1 ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach unten">↓</button></div></section>`).join('') || '<p class="soft">Noch keine Übung ausgewählt.</p>'}
       <button class="wide" data-a="pick">Übung hinzufügen</button><button class="wide main" data-a="saveW">Routine speichern</button><button class="wide" data-a="leaveW">Abbrechen</button>
       ${V.isNew ? '' : '<button class="text" data-a="delW">Routine löschen</button>'}`;
   },
@@ -141,13 +143,12 @@ const views = {
       ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
       ${s.items.map((it, i) => {
         if (live && i !== curK) return '';
-        const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), tip = live && a.text && S.workouts.some(w => w.id === s.wid && w.items.some(x => x.ex === it.ex)); let n = -1;
+        const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), wu = L.warmup(S.sessions.filter(x => x.id !== s.id), { ex: it.ex, warm: it.sets.length }, s.wid); let w = 0; let n = -1;
         return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${ex.group && ex.group !== 'Sonstiges' ? `<p class="soft grp">${esc(ex.group)}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(ex.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-          ${tip ? `<p class="hint ${a.kind}">${esc(a.text)}</p>` : ''}
           <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
           ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
             <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
-            <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
+            <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(t.kind === 'warm' && wu[w++]?.r || a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div></div>`; }).join('')}
           <button class="text adds" data-a="addSet" data-i="${i}">Satz hinzufügen</button></section>`;
       }).join('')}
@@ -179,7 +180,7 @@ const go = v => { V = v; render(); };
 const newItem = (e, weight = null) => ({ ex: e.id, sets: 3, lo: e.unit === 'Sek.' ? 30 : 5, hi: e.unit === 'Sek.' ? 60 : 8, weight });
 function sessionItem(i, wid) {
   const ex = exOf(i), a = L.advice(i, ex, L.last(S.sessions, i.ex, wid));
-  return { ex: i.ex, name: ex.name, plan: { sets: i.sets, lo: i.lo, hi: i.hi, weight: i.weight }, sets: Array.from({ length: i.sets }, () => ({ w: a.weight, r: null, done: false })) };
+  return { ex: i.ex, name: ex.name, plan: { sets: i.sets, lo: i.lo, hi: i.hi, weight: i.weight }, sets: [...L.warmup(S.sessions, i, wid).map(q => ({ w: q?.w ?? null, r: null, done: false, kind: 'warm' })), ...Array.from({ length: i.sets }, () => ({ w: a.weight, r: null, done: false }))] };
 }
 const cur = () => V.past ? S.sessions.find(x => x.id === V.past) : S.active;
 function checkW() {
@@ -222,7 +223,10 @@ const actions = {
   editW: d => go({ tab: 'train', view: 'workout', w: structuredClone(S.workouts.find(x => x.id === d.id)) }),
   move(k, by) { const a = V.w.items;[a[k], a[k + by]] = [a[k + by], a[k]]; render(true); },
   up: d => actions.move(+d.k, -1), down: d => actions.move(+d.k, 1),
-  rmItem(d) { V.w.items.splice(+d.k, 1); render(true); },
+  rmItem(d) {
+    const w = V.w, k = +d.k, [it] = w.items.splice(k, 1); render(true);
+    toast(`${exOf(it).name} entfernt`, () => { if (V.w !== w || w.items.includes(it)) return; w.items.splice(k, 0, it); V.view === 'workout' ? render(true) : keep(); });
+  },
   pick() { go({ ...V, view: 'pick', from: 'w', q: '' }); },
   pickLive: () => go({ tab: 'train', view: 'pick', from: 'live', q: '' }),
   // Derzeit ohne Knopf in der App: öffnet die Übungsliste zum Ändern von Name und Gewichtsstufe.
@@ -291,6 +295,9 @@ const actions = {
     const end = Date.now(), known = places();
     if (await sheet(`<h2 tabindex="-1" autofocus>Training speichern</h2>${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}${nameField(s, 'fn')}<label>Ort<input id="op" data-f="op" maxlength="60" autocomplete="off" value="${esc(s.place || '')}"></label>${known.length ? `<div class="pick orte" role="radiogroup" aria-label="Bisherige Orte">${known.map(o => `<label><input type="radio" name="fp" data-f="pickOrt" value="${esc(o)}" ${o === s.place ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>` : ''}<button class="main" value="ja">Speichern</button><button value="">Weiter trainieren</button>`,
       () => { s.name = $('#fn').value.trim() || baseName(s); s.place = $('#op').value.trim(); return true; }) !== 'ja') return;
+    // Die Routine merkt sich, wie viele Aufwärmsätze zuletzt dabei waren
+    const ro = S.workouts.find(w => w.id === s.wid);
+    s.items.forEach(i => { const x = ro?.items.find(q => q.ex === i.ex), z = L.warmSets(i).length; if (x && (x.warm ?? 0) !== z) x.warm = z; });
     s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = end; S.sessions.push(s); S.active = null; save(); const z = L.summary(s, null).sets; toast(`Training gespeichert${z ? `: ${z} ${z === 1 ? 'Satz' : 'Sätze'}` : ''}`); go({ tab: 'over', view: 'look', id: s.id });
   },
   async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
@@ -314,6 +321,7 @@ document.addEventListener('input', e => {
   const el = e.target, d = el.dataset, bad = b => b ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
   setTimeout(keep);
   if (d.f === 'sname') { const s = cur(); s.name = el.value.trim() || baseName(s); $('#sh').textContent = s.name; save(); }
+  if (d.f === 'warm') V.w.items[d.k].warm = +el.value;
   if (d.f === 'pickOrt') $('#op').value = el.value;
   if (d.f === 'op') document.querySelectorAll('[data-f=pickOrt]').forEach(r => { r.checked = r.value === el.value.trim(); });
   if (d.f === 'wname') V.w.name = el.value;
