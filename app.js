@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.38.0';
+const KEY = 'trainings-app:v1', VERSION = '2.39.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -89,10 +89,12 @@ const openIx = (s, from = 0) => { const n = s.items.length; for (let q = 0; q < 
 const curIx = s => { const n = s.items.length; if (!n) return -1; if (curK == null) { const k = openIx(s); curK = k < 0 ? n - 1 : k; } return curK = Math.min(curK, n - 1); };
 const ringOf = it => { const n = it.sets.length, d = L.done(it).length; return { dash: `${n ? Math.round(d / n * 100) : 0} 100`, on: d > 0, label: `${exOf(it).name}, ${d} von ${n} Sätzen erledigt` }; };
 const exIcons = s => `<div class="exos">${s.items.map((it, i) => { const r = ringOf(it); return `<button class="exo" data-a="toEx" data-i="${i}" ${i === curIx(s) ? 'aria-current="true"' : ''} aria-label="${esc(r.label)}">${exPic(it.ex)}<svg class="exr" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28"/><circle class="fg${r.on ? ' on' : ''}" cx="30" cy="30" r="28" pathLength="100" stroke-dasharray="${r.dash}" transform="rotate(-90 30 30)"/></svg></button>`; }).join('')}<button class="exo add" data-a="pickLive" aria-label="Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>`;
+// Die Reihe der Symbole lässt sich seitlich schieben; die aktuelle Übung rückt in die Mitte
+const centerEx = from => { const e = $('.exos'), b = e?.querySelector('[aria-current]'); if (!b) return; e.scrollLeft = from; e.scrollTo({ left: b.offsetLeft - (e.clientWidth - b.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 const showRing = (s, i) => { const b = $(`.exo[data-i="${i}"]`), r = ringOf(s.items[i]); if (!b) return; b.setAttribute('aria-label', r.label); const c = b.querySelector('.fg'); c.setAttribute('stroke-dasharray', r.dash); c.classList.toggle('on', r.on); };
 const runSets = s => s.items.reduce((a, i) => a + L.done(i).length, 0);
 const prevText = (t, unit) => !t ? '–' : t.w ? `${fmt(t.w)}\u00a0kg ×\u00a0${fmt(t.r)}` : `${fmt(t.r)}\u00a0${unit}`;
-const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textContent = runTime(Date.now() - S.active.start); $('#lv').textContent = runVol(S.active); $('#ls').textContent = runSets(S.active); };
+const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textContent = runTime(Date.now() - S.active.start); if (!$('#lv')) return; $('#lv').textContent = runVol(S.active); $('#ls').textContent = runSets(S.active); };
 setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
 const views = {
   train() {
@@ -102,7 +104,7 @@ const views = {
     }).join('');
     const u = drafts.workout();
     return `<h1>Training</h1>
-      ${S.active ? `<section class="card runs"><h2>${esc(S.active.name)} läuft</h2><button class="exx" data-a="discard" aria-label="Training verwerfen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button><p class="soft">Begonnen ${ago(S.active.start)} um ${new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : '<button class="quiet mid hot free" data-a="startFree">Starte leeres Workout</button>'}
+      ${S.active ? `<section class="card runs"><h2>${esc(S.active.name)} läuft</h2><button class="exx" data-a="discard" aria-label="Training verwerfen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button><p class="soft"><span id="lt" role="timer">${runTime(Date.now() - S.active.start)}</span> · ${S.active.items.length ? esc(exOf(S.active.items[curIx(S.active)]).name) : 'noch keine Übung'}</p><button class="quiet mid hot free" data-a="resume">Weiter trainieren</button></section>` : '<button class="quiet mid hot free" data-a="startFree">Starte leeres Workout</button>'}
       <div class="rout"><h2>Routinen</h2><button class="icon plusr" data-a="newW" aria-label="Neue Routine anlegen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
       ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neue Routine')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
       ${w || '<p class="soft">Noch keine Routinen</p>'}
@@ -167,10 +169,10 @@ const showTabs = () => { $('#tabs [data-id=skin]').hidden = !S.skinOn; };
 function render(stay) {
   if (!broken && !ready()) V = { tab: 'prof', view: 'setup' };
   $('#tabs').hidden = V.view === 'setup'; showTabs();
-  const y = scrollY; V.chart = null;
+  const y = scrollY, x = $('.exos')?.scrollLeft || 0; V.chart = null;
   $('#v').innerHTML = views[V.view || V.tab]();
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.id === V.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  draw(); scrollTo(0, stay ? y : 0); keep();
+  draw(); scrollTo(0, stay ? y : 0); centerEx(x); keep();
 }
 const ready = () => { const p = S.profile; return !!(p.name && p.bday && p.height && p.sex); };
 const go = v => { V = v; render(); };
