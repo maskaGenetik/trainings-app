@@ -82,8 +82,8 @@ Object.assign(views, {
   },
   supps() {
     const l = L.suppList(S);
-    return `<div class="narrow">${headBack('Supplements anpassen', 'toFood')}${l.length ? `<section class="bare rows supps">${l.map((x, k) => { const n = esc(x.name); return `<div class="swipe" data-k="supp" data-id="${esc(x.id)}">${delX(x.name)}<div class="skr front">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<div class="skb">${moveBtns('suppMove', x.id, n, k, l.length)}<button class="icon pen" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Supplements</p>'}
-      <button class="wide" data-a="suppEdit">Eigenes Supplement hinzufügen</button></div>`;
+    return `<div class="narrow">${headBack('Supplements', 'toFood')}${l.length ? `<section class="bare rows supps">${l.map((x, k) => { const n = esc(x.name); return `<div class="swipe" data-k="supp" data-id="${esc(x.id)}">${delX(x.name)}<div class="skr front"><div><b>${n}</b><span class="soft">${[doseText(x), !x.on ? 'pausiert' : x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · ')}</span></div><div class="skb">${moveBtns('suppMove', x.id, n, k, l.length)}<button class="icon pen" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Supplements</p>'}
+      <button class="quiet mid hot" data-a="suppEdit">Eigenes Supplement hinzufügen</button></div>`;
   },
   foodForm() {
     const f = V.f, q = V.mode === 'quick', e = V.mode === 'entry', num_ = (id, t, v, ph = '') => `<label>${t}<input id="${id}" inputmode="decimal" value="${fmt(v)}" placeholder="${ph}"></label>`;
@@ -384,24 +384,23 @@ Object.assign(actions, {
   },
   supps: () => go({ tab: 'food', view: 'supps', d: V.d }),
   takeSupp(d) { S.taken = L.toggle(S, L.suppList(S).find(x => x.id === d.id), V.d); save(); render(true); refocus('takeSupp', d.id); },
-  useSupp(d) { S.supps = L.suppList(S).map(x => x.id === d.id ? { ...x, on: !x.on } : { ...x }); save(); render(true); refocus('useSupp', d.id); },
   suppMove(d) { const l = L.suppList(S).map(x => ({ ...x })), k = l.findIndex(x => x.id === d.id), j = k + +d.n; if (k < 0 || !l[j]) return; [l[k], l[j]] = [l[j], l[k]]; S.supps = l; save(); render(true); refocusMove('suppMove', d); },
   async suppEdit(d) {
     const l = L.suppList(S), x = l.find(q => q.id === d.id) || { id: 's-' + uid(), name: '', on: true, own: true, dose: null, unit: 'mg', week: false }, neu = !d.id;
     const out = await sheet(`<h2>${neu ? 'Eigenes Supplement' : esc(x.name)}</h2><label>Name<input id="sn" maxlength="60" autocomplete="off" value="${esc(x.name)}"></label>
       <div class="grid two"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
-      <label>Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.week ? 'selected' : ''}>Einmal pro Woche</option></select></label><p class="err" id="se" role="status"></p>
+      <label>Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.on && x.week ? 'selected' : ''}>Einmal pro Woche</option>${neu ? '' : `<option value="aus" ${x.on ? '' : 'selected'}>Pausiert</option>`}</select></label><p class="err" id="se" role="status"></p>
       <button class="main" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>${!neu ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
       const name = $('#sn').value.trim(), t = $('#sd').value.trim(), dose = t ? L.dose(t, $('#su').value) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
       const e = !name ? 'Gib einen Namen ein.' : twin ? 'Dieses Supplement gibt es schon.' : t && !dose ? 'Bitte prüfe die Dosierung.' : '';
       if (e) { $('#se').textContent = e; $(!name || twin ? '#sn' : '#sd').focus(); return false; }
-      const n = { ...x, name, dose, unit: $('#su').value, week: $('#sw').value === 'w' }; S.supps = neu ? [...l.map(q => ({ ...q })), n] : l.map(q => q.id === x.id ? n : { ...q }); return true;
+      const n = { ...x, name, dose, unit: $('#su').value, ...($('#sw').value === 'aus' ? { on: false } : { on: true, week: $('#sw').value === 'w' }) }; S.supps = neu ? [...l.map(q => ({ ...q })), n] : l.map(q => q.id === x.id ? n : { ...q }); return true;
     });
     if (out === 'weg') return actions.rmSupp({ id: x.id });
     if (out) { save(); render(true); toast('Gespeichert'); } refocus('suppEdit', x.id);
   },
   async rmSupp(d) {
-    const x = L.suppList(S).find(q => q.id === d.id); if (await ask(`${x.name} löschen?`, 'Auch die Häkchen früherer Tage werden gelöscht. Möchtest du es nur ausblenden, entferne stattdessen den Haken.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
+    const x = L.suppList(S).find(q => q.id === d.id); if (await ask(`${x.name} löschen?`, 'Auch die Häkchen früherer Tage werden gelöscht. Möchtest du es nur ausblenden, stelle die Einnahme auf „Pausiert“.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
     S.supps = L.suppList(S).filter(q => q.id !== d.id); S.taken = S.taken.filter(t => t.id !== d.id); save(); render(true);
   },
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
