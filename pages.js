@@ -64,7 +64,7 @@ Object.assign(views, {
       <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
         const head = `<b>${m}</b><span class="soft">${int(t.kcal)} kcal</span>`;
         return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-        ${on ? `<div class="list">${x.map(e => `<div class="swipe" data-k="entry" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button></div></div>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${suppCard(d)}${weightCard()}`;
+        ${on ? `<div class="list">${x.map(e => `<div class="swipe" data-k="entry" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button></div></div>`).join('')}</div>` : ''}</div>`; }).join('')}</section>${waterCard(d)}${suppCard(d)}${weightCard()}`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
@@ -121,6 +121,14 @@ const delX = name => `<button class="del" data-a="swDel" aria-label="${esc(name)
 const TICK = '<span class="sdot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
 const doseText = x => x.dose ? `${x.dose.toLocaleString('de-DE')} ${x.unit}` : '';
 const suppRow = (a, x, on, info) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}${info ? `<span class="soft sinfo">${info}</span>` : ''}</span></button>`;
+// Wasser: Schnelltasten für den angezeigten Tag, der Stift öffnet Menge und Ziel
+const liter = ml => (Math.round(ml / 10) / 100).toLocaleString('de-DE');
+function waterCard(d) {
+  const w = L.waterDay(S, d);
+  return `<section class="card water" aria-label="Wasser"><div class="row top mid"><h2>Wasser</h2><button class="wval" data-a="water" aria-label="${liter(w.ml)} von ${liter(w.goal)} Litern, Menge und Ziel ändern"><span><b>${liter(w.ml)}</b> von ${liter(w.goal)} L</span>${ICON(PEN)}</button></div>
+      <div class="prog"><div class="track"><i class="mw" data-w="${Math.min(100, w.ml / w.goal * 100)}"></i></div></div>
+      <div class="wbtn"><button class="icon" data-a="drink" data-id="-250" aria-label="250 ml abziehen" ${w.ml ? '' : 'disabled'}>−</button><button data-a="drink" data-id="250">+ 250 ml</button><button data-a="drink" data-id="500">+ 500 ml</button></div></section>`;
+}
 function suppCard(d) {
   const l = L.suppList(S).filter(x => x.on);
   return `${l.length ? `<section class="stiles" aria-label="Supplements">${l.map(x => suppRow('takeSupp', x, L.isTaken(S, x, d), [doseText(x), x.week ? 'wöchentlich' : ''].filter(Boolean).join('<br>'))).join('')}</section>` : ''}<button class="quiet" data-a="supps">Supplements anpassen</button>`;
@@ -226,16 +234,16 @@ function feed() {
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
   return `<h1>${esc(x.name)}</h1><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="card">${trainFigs(x)}</section>
-      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="card"><div class="lookh">${exPic(i.ex)}<h2>${esc(e.name)}</h2></div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
+      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="card"><div class="lookh">${exPic(i.ex)}<h2>${esc(e.name)}</h2></div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
       ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
 };
 function todayCard() {
   const d = L.day(), sk = L.skinDay(S, d), skinN = S.skinOn ? sk.am.n + sk.pm.n : 0, k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d);
-  return `<section class="card" id="today"><div class="wkh"><h2>Diese Woche</h2></div>
+  return `<section class="bare" id="today"><div class="wkh"><h2>Diese Woche</h2></div>
       <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
       <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p>
       ${m.trained ? '' : `<div class="wka"><button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button></div>`}
-      <h2 class="tdh">Heute</h2>${doneToday(d)}<div class="pies">${pie('toTrain', 'Bewegung', MOVES[m.rest ? 'rest' : 'train'][1], m.ok ? 1 : 0)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></section>`;
+      <div class="tdh">${doneToday(d)}<div class="pies">${pie('toTrain', 'Bewegung', MOVES.train[1], L.last7(S, d) / L.MOVE)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></div></section>`;
 }
 function weightCard() {
   const today = L.day(), b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), from = range === 'max' ? b[0]?.d : L.shift(today, -RANGES[range][1]), inR = b.filter(x => x.d >= from);
@@ -390,6 +398,17 @@ Object.assign(actions, {
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
   rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
   toEat: () => go({ tab: 'food' }),
+  drink(d) { S.water = L.setDay(S.water, V.d, { ml: Math.min(15000, Math.max(0, L.waterDay(S, V.d).ml + +d.id)) }).filter(x => x.ml); save(); render(true); refocus('drink', d.id); },
+  async water() {
+    const w = L.waterDay(S, V.d), day = V.d;
+    if (await sheet(`<h2>Wasser</h2><label>Getrunken in Litern<input id="wa" inputmode="decimal" autocomplete="off" value="${w.ml ? liter(w.ml) : ''}" placeholder="0" aria-describedby="we"></label><label>Tagesziel in Litern<input id="wg" inputmode="decimal" autocomplete="off" value="${liter(w.goal)}" aria-describedby="we"></label><p class="err" id="we" role="status"></p><button class="main" value="ja">Speichern</button><button value="">Abbrechen</button>`, () => {
+      const a = $('#wa').value.trim() ? num($('#wa').value) : 0, g = num($('#wg').value), badA = a == null || a > 15, badG = g == null || g < .5 || g > 10;
+      [['#wa', badA], ['#wg', badG]].forEach(([q, bad]) => bad ? $(q).setAttribute('aria-invalid', 'true') : $(q).removeAttribute('aria-invalid'));
+      if (badA || badG) { $('#we').textContent = badA ? 'Bitte gib 0 bis 15 Liter ein.' : 'Bitte gib ein Ziel von 0,5 bis 10 Litern ein.'; $(badA ? '#wa' : '#wg').focus(); return false; }
+      const ml = Math.round(a * 1000), goal = Math.round(g * 1000);
+      S.water = L.setDay(S.water, day, { ml }).filter(x => x.ml); if (goal !== w.goal) S.waterGoals = L.setDay(S.waterGoals, day, { ml: goal }); save(); return true;
+    }) === 'ja') { render(true); toast('Gespeichert'); $('[data-a=water]')?.focus({ preventScroll: true }); }
+  },
   toSupps() { go({ tab: 'food' }); $('.stiles')?.scrollIntoView({ block: 'center' }); $('.stiles button')?.focus({ preventScroll: true }); },
   restDay() { const d = L.day(), on = S.rest.some(x => x.d === d); S.rest = on ? S.rest.filter(x => x.d !== d) : L.setDay(S.rest, d, {}); save(); render(true); toast(on ? 'Ruhetag entfernt' : 'Ruhetag eingetragen'); $('[data-a=restDay]')?.focus({ preventScroll: true }); },
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht

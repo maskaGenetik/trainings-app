@@ -12,7 +12,7 @@ function skinWeek(d) {
   const today = L.day(), mo = L.monday(d), l = Array.from({ length: 7 }, (_, i) => { const x = L.shift(mo, i); return { x, ...L.skinDay(S, x) }; });
   const kind = (t, o, x) => !o.n ? 'none' : x > today ? 'empty' : o.done === o.n ? t : o.done ? t + ' part' : x === today ? 'open' : 'empty';
   const say = (t, o) => o.n ? `${SLOTS[t][0]} ${o.done} von ${o.n}` : '';
-  return `<section class="card"><div class="wkh"><h2>${mo === L.monday(today) ? 'Diese Woche' : 'Woche ab ' + dstr(noon(mo), { day: 'numeric', month: 'short' })}</h2></div>
+  return `<section class="bare"><div class="wkh"><h2>${mo === L.monday(today) ? 'Diese Woche' : 'Woche ab ' + dstr(noon(mo), { day: 'numeric', month: 'short' })}</h2></div>
       <ol class="wk skw">${l.map((o, i) => `<li${o.x === d ? ' class="now"' : ''} aria-label="${new Date(noon(o.x)).toLocaleDateString('de-DE', { weekday: 'long' })}: ${[say('am', o.am), say('pm', o.pm)].filter(Boolean).join(', ') || 'nichts geplant'}"><span aria-hidden="true">${WD[i]}</span>${['am', 'pm'].map(t => slotIcon(t, kind(t, o[t], o.x))).join('')}</li>`).join('')}</ol></section>`;
 }
 function skinCard(d, t) {
