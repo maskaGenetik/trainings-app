@@ -387,10 +387,10 @@ Object.assign(actions, {
   suppMove(d) { const l = L.suppList(S).map(x => ({ ...x })), k = l.findIndex(x => x.id === d.id), j = k + +d.n; if (k < 0 || !l[j]) return; [l[k], l[j]] = [l[j], l[k]]; S.supps = l; save(); render(true); refocusMove('suppMove', d); },
   async suppEdit(d) {
     const l = L.suppList(S), x = l.find(q => q.id === d.id) || { id: 's-' + uid(), name: '', on: true, own: true, dose: null, unit: 'mg', week: false }, neu = !d.id;
-    const out = await sheet(`<h2>${neu ? 'Eigenes Supplement' : esc(x.name)}</h2><label>Name<input id="sn" maxlength="60" autocomplete="off" value="${esc(x.name)}"></label>
+    const out = await sheet(`<div class="row shead" ${neu ? '' : 'tabindex="-1" autofocus'}><div class="ttl"><input id="sn" maxlength="60" autocomplete="off" placeholder="Name" aria-label="Name" value="${esc(x.name)}" ${neu ? 'autofocus' : ''}></div><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>${neu ? '' : `<button class="icon pen" value="weg" aria-label="Löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`}</div>
       <div class="grid two"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
       <label>Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.on && x.week ? 'selected' : ''}>Einmal pro Woche</option>${neu ? '' : `<option value="aus" ${x.on ? '' : 'selected'}>Pausiert</option>`}</select></label><p class="err" id="se" role="status"></p>
-      <button class="main" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>${!neu ? '<button class="text" value="weg">Löschen</button>' : ''}<button value="">Abbrechen</button>`, () => {
+      <button class="text" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>`, () => {
       const name = $('#sn').value.trim(), t = $('#sd').value.trim(), dose = t ? L.dose(t, $('#su').value) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
       const e = !name ? 'Gib einen Namen ein.' : twin ? 'Dieses Supplement gibt es schon.' : t && !dose ? 'Bitte prüfe die Dosierung.' : '';
       if (e) { $('#se').textContent = e; $(!name || twin ? '#sn' : '#sd').focus(); return false; }
