@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.68.0';
+const KEY = 'trainings-app:v1', VERSION = '2.69.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -328,7 +328,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 // Gewicht und Wiederholungen: Nach dem Antippen ersetzt die erste Ziffer den alten Wert, auch wenn das Handy die Markierung wieder aufhebt.
 // Wer zuerst löscht, bearbeitet den alten Wert.
 let fresh = null;
-for (const t of ['focusin', 'click']) document.addEventListener(t, e => { if (e.target.dataset?.f === 'set') { fresh = e.target; fresh.select(); } });
+for (const t of ['focusin', 'click']) document.addEventListener(t, e => { if (/^(set|goal)$/.test(e.target.dataset?.f)) { fresh = e.target; fresh.select(); } });
 document.addEventListener('focusout', () => { fresh = null; });
 document.addEventListener('beforeinput', e => {
   const el = e.target; if (el !== fresh) return; fresh = null;

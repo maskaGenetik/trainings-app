@@ -68,11 +68,12 @@ Object.assign(views, {
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
-    return `<div class="narrow"><h1>Ziele bearbeiten</h1><section class="card"><h2>Tägliches Kalorienziel</h2><div class="row top mid"><p class="big">${k.goal ? `${int(k.goal)} kcal` : '–'}</p><button data-a="setGoal">${k.goal ? 'Ändern' : 'Festlegen'}</button></div>
-      ${k.goal ? `<h3>Verteilung</h3><div class="parts" aria-hidden="true">${['p', 'c', 'f'].map(m => `<i class="m${m}" id="w${m}"></i>`).join('')}</div>${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p>` : ''}
+    return `<div class="narrow">${headBack('Ziele bearbeiten', 'toFood')}<section class="bare ziel"><div class="zkopf"><div><h2><label for="goal">Tägliches Kalorienziel</label></h2><p class="big"><input id="goal" data-f="goal" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="7" placeholder="Ziel" aria-describedby="ge"><span>kcal</span></p></div>
+      <div id="torte" aria-hidden="true"><svg viewBox="-50 -50 100 100">${['p', 'c', 'f'].map(m => `<path class="m${m}" id="w${m}"/>`).join('')}</svg></div></div><p class="err" id="ge" role="status"></p>
+      <div id="teile">${['p', 'c', 'f'].map(m => `<div class="macro"><label for="m${m}"><span class="key m${m}"></span>${NAMES[m]}</label><span class="soft" id="i${m}"></span><span class="gram"><input id="m${m}" data-f="macro" data-n="${m}" inputmode="numeric" autocomplete="off" aria-describedby="i${m} em">g</span></div>`).join('')}<p class="err" id="em" role="status"></p></div>
       <div class="macro"><label for="fib"><span class="key mb"></span>Ballaststoffe</label><span class="gram"><input id="fib" data-f="fiber" inputmode="numeric" autocomplete="off" value="${int(k.fiber)}" aria-describedby="fe">g</span></div><p class="err" id="fe" role="status"></p></section>
       <section class="card"><h2>Ernährungsziel</h2><div class="grid two"><label>Ziel<select id="pha">${Object.entries(AIM).map(([v, t]) => `<option value="${v}" ${v === (now?.aim || 'cut') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Beginn<input id="phd" type="date" value="${today}" max="${today}"></label></div><button class="wide" data-a="addPh">Phase eintragen</button>
-      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section><button class="wide" data-a="toFood">Zurück</button></div>`;
+      ${[...S.phases].reverse().map(x => `<div class="row top mid"><span>Ab ${dstr(noon(x.d))}: <b>${AIM[x.aim]}</b></span><button class="text" data-a="rmPh" data-id="${x.d}" aria-label="${AIM[x.aim]} ab ${dstr(noon(x.d))} löschen">Löschen</button></div>`).join('')}</section></div>`;
   },
   weights() {
     const b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), mons = [...new Set(b.map(x => x.d.slice(0, 7)))].reverse(), r1 = v => (Math.round(v * 10) / 10).toLocaleString('de-DE');
@@ -144,12 +145,26 @@ function kcalCard(d, log) {
     ${['p', 'c', 'f'].map(m => prog(m, NAMES[m], k.ate[m], k.macros?.[m], m === 'f' ? fatParts(k) : null)).join('')}${prog('b', NAMES.fib, k.more.fib, k.fiber)}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
 }
 
+// Tortenstück von Anteil a bis b, beginnend oben, im Uhrzeigersinn
+const wedge = (a, b) => { const P = t => `${(48 * Math.sin(2 * Math.PI * t)).toFixed(2)} ${(-48 * Math.cos(2 * Math.PI * t)).toFixed(2)}`; return b - a < .0005 ? '' : b - a > .9995 ? 'M0 -48A48 48 0 1 1 0 48A48 48 0 1 1 0 -48Z' : `M0 0L${P(a)}A48 48 0 ${b - a > .5 ? 1 : 0} 1 ${P(b)}Z`; };
 function showSplit(m, K, skip) {
   const kc = { p: Math.round(m.p * 4), f: Math.round(m.f * 9) }, pc = { p: Math.round(kc.p / K * 100), f: Math.round(kc.f / K * 100) }; kc.c = K - kc.p - kc.f; pc.c = 100 - pc.p - pc.f;
-  for (const k of ['p', 'c', 'f']) { $('#w' + k).style.width = kc[k] / K * 100 + '%'; $('#i' + k).textContent = `${int(kc[k])} kcal · ${pc[k]} %`; if (k !== skip) { $('#m' + k).value = int(m[k]); $('#m' + k).removeAttribute('aria-invalid'); } }
+  let at = 0; for (const k of ['p', 'c', 'f']) { $('#w' + k).setAttribute('d', wedge(at, at += kc[k] / K)); $('#i' + k).textContent = `${int(kc[k])} kcal · ${pc[k]} %`; if (k !== skip) { $('#m' + k).value = int(m[k]); $('#m' + k).removeAttribute('aria-invalid'); } }
 }
 // Ausgangswerte beim Antippen eines Feldes, damit Zwischenstände beim Tippen nichts verfälschen.
 let macroBase = null;
+// Kalorienziel direkt im Feld ändern. Gültige Werte gelten sofort, immer gerechnet vom Stand beim Antippen; leer heißt kein Ziel, aber erst beim Verlassen des Feldes.
+let goalBase = null;
+const goalNow = () => goalBase ||= { targets: S.targets, k: L.kcalDay(S, V.d) };
+const goalK = v => { const n = num(v.replace(/[.\s]/g, '')); return n >= 500 && n <= 9000 ? Math.round(n) : null; };
+function setGoal(K) {
+  const { targets, k } = goalNow(), m = k.macros || (K ? L.startSplit(K, lastKg()?.kg) : null), n = K ? L.split(K, m.p, m.f) : { p: null, f: null };
+  S.targets = K === (k.goal || 0) ? targets : L.setDay(targets, V.d, { kcal: K, p: n.p, f: n.f }); save();
+}
+function showGoal(typing) {
+  const k = L.kcalDay(S, V.d), el = $('#goal'); $('#teile').hidden = $('#torte').hidden = !k.goal; if (k.goal) showSplit(k.macros, k.goal);
+  if (!typing) el.value = k.goal ? int(k.goal) : ''; const t = el.value || 'Ziel'; el.style.width = Math.max(2, t.replace(/\./g, '').length + (t.includes('.') ? .5 : 0)) + .3 + 'ch';
+}
 // Eigener Kalender: ein Fenster, ein Tipp auf den Tag genügt. Punkte zeigen Tage mit Essenseinträgen.
 function askDay(cur) {
   return new Promise(res => {
@@ -371,12 +386,6 @@ Object.assign(actions, {
     const v = await askDay(V.d);
     if (v) { V.d = v; render(); }
   },
-  async setGoal() {
-    const k = L.kcalDay(S, V.d), from = V.d === L.day() ? 'heute' : dstr(noon(V.d));
-    const v = await askValue({ title: 'Tägliches Kalorienziel', text: `Gilt ab ${from}, bis du es wieder änderst. Leer lassen heißt kein Ziel.`, label: 'Ziel in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.goal || ''}"`, ok: 'Speichern', check: x => !x || (num(x) >= 500 && num(x) <= 9000) ? '' : 'Bitte gib ein Ziel zwischen 500 und 9000 kcal ein.' });
-    if (v != null) { const K = v ? Math.round(num(v)) : 0, m = k.macros || (K ? L.startSplit(K, lastKg()?.kg) : null), n = K ? L.split(K, m.p, m.f) : { p: null, f: null };
-      S.targets = L.setDay(S.targets, V.d, { kcal: K, p: n.p, f: n.f }); save(); render(true); toast(v ? `Kalorienziel gilt ab ${from}` : 'Kalorienziel entfernt');  }
-  },
   async setBurn() {
     const k = L.kcalDay(S, V.d);
     const v = await askValue({ title: 'Verbrannte Kalorien', text: 'Summe für diesen Tag, zum Beispiel vom Training. Sie erhöht, was du noch essen kannst.', label: 'Verbrannt in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.burned || ''}"`, ok: 'Speichern', check: x => !x || (num(x) != null && num(x) <= 9000) ? '' : 'Bitte gib einen Wert zwischen 0 und 9000 kcal ein.' });
@@ -480,6 +489,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
   if (d.f === 'amt') { V.amount = num(el.value) || 0; $('[data-a=saveAmt]').textContent = saveText(); }
+  if (d.f === 'goal') { setGoal(goalK(el.value) ?? (goalNow().k.goal || 0)); $('#ge').textContent = ''; showGoal(true); }
   if (d.f === 'macro') {
     const k = L.kcalDay(S, V.d), K = k.goal, g = num(el.value), max = Math.floor(K / (d.n === 'f' ? 9 : 4)), bad = g == null || g > max;
     macroBase ||= k.macros; $('#em').textContent = bad ? `Bitte gib 0 bis ${max} g ein.` : ''; bad ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
@@ -518,9 +528,15 @@ const swipeEnd = e => {
 };
 document.addEventListener('pointerup', swipeEnd); document.addEventListener('pointercancel', swipeEnd);
 document.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
-document.addEventListener('focusin', e => { if (e.target.dataset.f === 'macro') { macroBase = L.kcalDay(S, V.d).macros; e.target.select(); } });
-document.addEventListener('focusout', e => { if (e.target.dataset.f === 'fiber' && e.target.isConnected) { e.target.value = int(L.kcalDay(S, V.d).fiber); e.target.removeAttribute('aria-invalid'); $('#fe').textContent = ''; } if (e.target.dataset.f === 'macro' && e.target.isConnected) { const k = L.kcalDay(S, V.d); macroBase = null; $('#em').textContent = ''; showSplit(k.macros, k.goal); } });
-new MutationObserver(() => { if ($('#wp')) { const k = L.kcalDay(S, V.d); macroBase = null; showSplit(k.macros, k.goal); } }).observe($('#v'), { childList: true });
+document.addEventListener('change', e => {
+  const el = e.target; if (el.dataset.f !== 'goal') return; const old = goalNow().k.goal || 0, K = el.value.trim() ? goalK(el.value) : 0;
+  setGoal(K ?? old); goalBase = null; showGoal(); $('#ge').textContent = K == null ? 'Bitte gib ein Ziel zwischen 500 und 9000 kcal ein.' : '';
+  if (K != null && K !== old) toast(K ? `Kalorienziel gilt ab ${V.d === L.day() ? 'heute' : dstr(noon(V.d))}` : 'Kalorienziel entfernt');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset?.f === 'goal') e.target.blur(); });
+document.addEventListener('focusin', e => { if (e.target.dataset.f === 'goal') { goalBase = null; goalNow(); } if (e.target.dataset.f === 'macro') { macroBase = L.kcalDay(S, V.d).macros; e.target.select(); } });
+document.addEventListener('focusout', e => { if (e.target.dataset.f === 'goal') { goalBase = null; if (e.target.isConnected) showGoal(); } if (e.target.dataset.f === 'fiber' && e.target.isConnected) { e.target.value = int(L.kcalDay(S, V.d).fiber); e.target.removeAttribute('aria-invalid'); $('#fe').textContent = ''; } if (e.target.dataset.f === 'macro' && e.target.isConnected) { const k = L.kcalDay(S, V.d); macroBase = null; $('#em').textContent = ''; showSplit(k.macros, k.goal); } });
+new MutationObserver(() => { if ($('#goal')) { macroBase = goalBase = null; showGoal(); } }).observe($('#v'), { childList: true });
 addEventListener('pagehide', keep);
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 new ResizeObserver(draw).observe($('#v'));
