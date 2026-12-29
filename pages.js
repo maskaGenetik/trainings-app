@@ -494,27 +494,27 @@ document.addEventListener('input', e => {
 });
 // Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
-// Wischen nach links: leicht zeigt ein Kreuz zum Löschen, weit löscht sofort. Supplements mit Rückfrage, Lebensmittel und Sätze mit „Rückgängig“.
+// Wischen nach links (bei data-both in beide Richtungen): leicht zeigt ein Kreuz zum Löschen, weit löscht sofort. Supplements mit Rückfrage, Lebensmittel und Sätze mit „Rückgängig“.
 const SW = 60; let sw = null, swOpen = null, swiped = false;
-const swSet = (el, x) => { el.querySelector('.front').style.transform = x ? `translateX(${x}px)` : ''; el.classList.toggle('on', x < 0); };
+const swSet = (el, x) => { el.querySelector('.front').style.transform = x ? `translateX(${x}px)` : ''; el.classList.toggle('on', !!x); el.classList.toggle('re', x > 0); el._x = x; };
 const swShut = () => { if (swOpen) swSet(swOpen, 0); swOpen = null; };
-const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'set') actions.dropSet(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
+const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'set') actions.dropSet(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else if (el.dataset.k === 'skin') await actions.dropSkin(id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
 const swMute = () => { swiped = true; setTimeout(() => { swiped = false; }, 50); };
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest?.('.swipe'), was = swOpen; swiped = false; sw = null; if (e.isPrimary === false || e.target.closest?.('.del')) return;
   if (was && was !== el) swShut();
-  if (el) sw = { el, x: e.clientX, y: e.clientY, from: was === el ? -SW : 0, dx: 0, on: false, was: was === el };
+  if (el) sw = { el, x: e.clientX, y: e.clientY, from: was === el ? el._x : 0, both: 'both' in el.dataset, dx: 0, on: false, was: was === el };
 });
 document.addEventListener('pointermove', e => {
   if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (sw.was ? Math.abs(dx) < 10 : dx > -10) return; sw.on = true; sw.el.classList.add('drag'); try { sw.el.querySelector('.front').setPointerCapture(e.pointerId); } catch {} }
-  sw.dx = Math.min(0, sw.from + dx); swSet(sw.el, sw.dx || -.1);
+  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (sw.was || sw.both ? Math.abs(dx) < 10 : dx > -10) return; sw.on = true; sw.el.classList.add('drag'); try { sw.el.querySelector('.front').setPointerCapture(e.pointerId); } catch {} }
+  sw.dx = sw.both ? sw.from + dx : Math.min(0, sw.from + dx); swSet(sw.el, sw.dx || -.1);
 });
 const swipeEnd = e => {
   const s = sw; sw = null; if (!s) return; s.el.classList.remove('drag');
   if (!s.on) { if (s.was && e.type === 'pointerup') { swShut(); swMute(); } return; }
-  swMute(); if (e.type === 'pointerup' && s.dx < -Math.max(140, s.el.clientWidth * .5)) return swDrop(s.el);
-  if (e.type === 'pointerup' && s.dx < -SW / 2) { swOpen = s.el; swSet(s.el, -SW); } else { if (swOpen === s.el) swOpen = null; swSet(s.el, 0); }
+  swMute(); if (e.type === 'pointerup' && Math.abs(s.dx) > Math.max(140, s.el.clientWidth * .5)) return swDrop(s.el);
+  if (e.type === 'pointerup' && Math.abs(s.dx) > SW / 2) { swOpen = s.el; swSet(s.el, Math.sign(s.dx) * SW); } else { if (swOpen === s.el) swOpen = null; swSet(s.el, 0); }
 };
 document.addEventListener('pointerup', swipeEnd); document.addEventListener('pointercancel', swipeEnd);
 document.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);

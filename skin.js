@@ -12,7 +12,7 @@ function skinWeek(d) {
   const today = L.day(), mo = L.monday(d), l = Array.from({ length: 7 }, (_, i) => { const x = L.shift(mo, i); return { x, ...L.skinDay(S, x) }; });
   const kind = (t, o, x) => !o.n ? 'none' : x > today ? 'empty' : o.done === o.n ? t : o.done ? t + ' part' : x === today ? 'open' : 'empty';
   const say = (t, o) => o.n ? `${SLOTS[t][0]} ${o.done} von ${o.n}` : '';
-  return `<section class="bare"><h2 class="kw">${mo === L.monday(today) ? 'Diese Woche – ' : ''}KW ${L.isoWeek(mo)}</h2>
+  return `<section class="bare"><h2 class="kw kwl">${mo === L.monday(today) ? 'Diese Woche – ' : ''}KW ${L.isoWeek(mo)}</h2>
       <ol class="wk skw">${l.map((o, i) => `<li${o.x === d ? ' class="now"' : ''} aria-label="${new Date(noon(o.x)).toLocaleDateString('de-DE', { weekday: 'long' })}: ${[say('am', o.am), say('pm', o.pm)].filter(Boolean).join(', ') || 'nichts geplant'}"><span aria-hidden="true">${WD[i]}</span>${['am', 'pm'].map(t => slotIcon(t, kind(t, o[t], o.x))).join('')}</li>`).join('')}</ol></section>`;
 }
 function skinCard(d, t) {
@@ -29,7 +29,7 @@ views.skin = () => {
 };
 views.skinEdit = () => {
   const l = S.skin.filter(x => !x.to);
-  return `<div class="narrow">${headBack('Skincare', 'toSkin')}${l.length ? `<section class="bare rows">${l.map((x, k) => { const n = esc(skinName(x)); return `<div class="skr"><div><b>${n}</b><span class="soft">${x.name ? x.step + '<br>' : ''}${skinWhen(x)}</span></div><div class="skb">${moveBtns('skinMove', x.id, n, k, l.length)}<button class="icon pen" data-a="skinForm" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Schritte</p>'}
+  return `<div class="narrow">${headBack('Skincare', 'toSkin')}${l.length ? `<section class="bare rows">${l.map((x, k) => { const n = esc(skinName(x)); return `<div class="swipe" data-k="skin" data-both data-id="${esc(x.id)}">${delX(skinName(x))}<div class="skr front"><div><b>${n}</b><span class="soft">${x.name ? x.step + '<br>' : ''}${skinWhen(x)}</span></div><div class="skb">${moveBtns('skinMove', x.id, n, k, l.length)}<button class="icon pen" data-a="skinForm" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Schritte</p>'}
       <button class="quiet mid hot" data-a="skinNew">Skincare-Produkt hinzufügen</button></div>`;
 };
 views.skinForm = () => {
@@ -66,8 +66,9 @@ Object.assign(actions, {
     const x = { id: V.f.id, step: on('sstep')[0], name: $('#sn').value.trim(), am: slot.includes('am'), pm: slot.includes('pm'), days, from };
     Object.assign(S, L.skinSave(S, x, 'h-' + uid(), L.day(), from)); save(); toast('Gespeichert'); actions.skinEdit();
   },
-  async skinDrop() {
-    if (await ask('Schritt entfernen?', 'Der Schritt entfällt ab heute. Frühere Tage bleiben unverändert.', [['ja', 'Entfernen', 'main']]) !== 'ja') return;
-    Object.assign(S, L.skinDrop(S, V.f.id, L.day())); save(); actions[S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin']();
+  skinDrop: () => actions.dropSkin(V.f.id),
+  async dropSkin(id) {
+    const x = S.skin.find(o => o.id === id && !o.to); if (!x || await ask(`${skinName(x)} löschen?`, 'Das Produkt entfällt ab heute, auch ein heutiger Haken. Frühere Tage bleiben unverändert.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
+    Object.assign(S, L.skinDrop(S, id, L.day())); save(); actions[S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin']();
   }
 });
