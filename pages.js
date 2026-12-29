@@ -276,7 +276,7 @@ function sheet(html, check) {
     const d = $('#dlg'); let out = null; const done = () => { if (check()) { out = 'ja'; d.close(); } };
     d.innerHTML = html;
     d.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.value === 'ja') done(); else { out = b.value || null; d.close(); } };
-    d.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); done(); } };
+    d.onkeydown = e => { if (e.key === 'Enter' && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); done(); } };
     d.oncancel = null; d.onclose = () => { d.onkeydown = null; res(out); };
     d.showModal();
   });
@@ -387,15 +387,18 @@ Object.assign(actions, {
   suppMove(d) { const l = L.suppList(S).map(x => ({ ...x })), k = l.findIndex(x => x.id === d.id), j = k + +d.n; if (k < 0 || !l[j]) return; [l[k], l[j]] = [l[j], l[k]]; S.supps = l; save(); render(true); refocusMove('suppMove', d); },
   async suppEdit(d) {
     const l = L.suppList(S), x = l.find(q => q.id === d.id) || { id: 's-' + uid(), name: '', on: true, own: true, dose: null, unit: 'mg', week: false }, neu = !d.id;
-    const out = await sheet(`<div class="row shead" ${neu ? '' : 'tabindex="-1" autofocus'}><div class="ttl"><input id="sn" maxlength="60" autocomplete="off" placeholder="Name" aria-label="Name" value="${esc(x.name)}" ${neu ? 'autofocus' : ''}></div><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>${neu ? '' : `<button class="icon pen" value="weg" aria-label="Löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`}</div>
+    const offen = sheet(`<div class="row shead" ${neu ? '' : 'tabindex="-1" autofocus'}><div class="ttl"><textarea id="sn" rows="1" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Name" aria-label="Name" ${neu ? 'autofocus' : ''}>${esc(x.name)}</textarea></div><div class="sbtn"><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>${neu ? '' : `<button class="icon pen" value="weg" aria-label="Löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`}</div></div>
       <div class="grid two"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
       <label>Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.on && x.week ? 'selected' : ''}>Einmal pro Woche</option>${neu ? '' : `<option value="aus" ${x.on ? '' : 'selected'}>Pausiert</option>`}</select></label><p class="err" id="se" role="status"></p>
       <button class="text" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>`, () => {
-      const name = $('#sn').value.trim(), t = $('#sd').value.trim(), dose = t ? L.dose(t, $('#su').value) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
+      const name = $('#sn').value.replace(/\s+/g, ' ').trim(), t = $('#sd').value.trim(), dose = t ? L.dose(t, $('#su').value) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
       const e = !name ? 'Gib einen Namen ein.' : twin ? 'Dieses Supplement gibt es schon.' : t && !dose ? 'Bitte prüfe die Dosierung.' : '';
       if (e) { $('#se').textContent = e; $(!name || twin ? '#sn' : '#sd').focus(); return false; }
       const n = { ...x, name, dose, unit: $('#su').value, ...($('#sw').value === 'aus' ? { on: false } : { on: true, week: $('#sw').value === 'w' }) }; S.supps = neu ? [...l.map(q => ({ ...q })), n] : l.map(q => q.id === x.id ? n : { ...q }); return true;
     });
+    // Lange Namen umbrechen: das Feld wächst mit
+    const sn = $('#sn'), fit = () => { sn.style.height = 'auto'; sn.style.height = sn.scrollHeight + 1 + 'px'; }; sn.oninput = fit; fit(); addEventListener('resize', fit);
+    const out = await offen; removeEventListener('resize', fit);
     if (out === 'weg') return actions.rmSupp({ id: x.id });
     if (out) { save(); render(true); toast('Gespeichert'); } refocus('suppEdit', x.id);
   },
