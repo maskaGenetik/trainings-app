@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.57.0';
+const KEY = 'trainings-app:v1', VERSION = '2.58.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -80,7 +80,7 @@ const FREE = 'Freies Workout', isFree = s => s.wid.startsWith('frei-');
 const KIND = { norm: 'Normaler Satz', warm: 'Aufwärmsatz', fail: 'Failure-Satz', drop: 'Dropsatz' };
 // Name, falls das Feld leer bleibt
 const baseName = s => isFree(s) ? FREE : S.workouts.find(w => w.id === s.wid)?.name || 'Training';
-const nameField = (s, id, f = '') => `<label>Name<input id="${id}" ${f} maxlength="60" autocomplete="off" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></label>`;
+const nameField = (s, id) => `<label>Name<input id="${id}" maxlength="60" autocomplete="off" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></label>`;
 // Laufendes Training: Zeit und Volumen der abgehakten Sätze
 const runTime = ms => { const s = Math.max(0, Math.floor(ms / 1e3)); return `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min ${s % 60} s`; };
 const runVol = s => L.summary(s, null, i => exOf(i).unit === 'Sek.').volume.toLocaleString('de-DE') + ' kg';
@@ -141,7 +141,7 @@ const views = {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
     if (!s) { V = { tab: 'train' }; return views.train(); }
     if (live) curIx(s);
-    return `${live ? `<div class="wo"><div class="live"><div class="lfig"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>${s.items.length ? '<button class="text fin" data-a="finish" aria-label="Training beenden">Beenden</button>' : ''}</div>` : ''}<h1 id="sh"${live && isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>${live ? '' : `${placeBtn(s)}${nameField(s, 'sname', 'data-f="sname"')}<br>`}${live ? exIcons(s) : ''}
+    return `${live ? `<div class="wo"><div class="live"><div class="lfig"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>${s.items.length ? '<button class="text fin" data-a="finish" aria-label="Training beenden">Beenden</button>' : ''}</div>` : ''}${live ? `<h1 id="sh"${isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>` : `<h1 class="ttl"><input id="sname" data-f="sname" maxlength="60" autocomplete="off" aria-label="Name" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></h1>${placeBtn(s)}`}${live ? exIcons(s) : ''}
       ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
       ${s.items.map((it, i) => {
         if (live && i !== curK) return '';
@@ -325,10 +325,20 @@ async function load(text) {
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) actions[b.dataset.a](b.dataset); });
+// Gewicht und Wiederholungen: Nach dem Antippen ersetzt die erste Ziffer den alten Wert, auch wenn das Handy die Markierung wieder aufhebt.
+// Wer zuerst löscht, bearbeitet den alten Wert.
+let fresh = null;
+for (const t of ['focusin', 'click']) document.addEventListener(t, e => { if (e.target.dataset?.f === 'set') { fresh = e.target; fresh.select(); } });
+document.addEventListener('focusout', () => { fresh = null; });
+document.addEventListener('beforeinput', e => {
+  const el = e.target; if (el !== fresh) return; fresh = null;
+  if (!e.data || !e.cancelable || e.isComposing) return;
+  e.preventDefault(); el.value = e.data; el.setSelectionRange(el.value.length, el.value.length); el.dispatchEvent(new Event('input', { bubbles: true }));
+});
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset, bad = b => b ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
   setTimeout(keep);
-  if (d.f === 'sname') { const s = cur(); s.name = el.value.trim() || baseName(s); $('#sh').textContent = s.name; save(); }
+  if (d.f === 'sname') { const s = cur(); s.name = el.value.trim() || baseName(s); save(); }
   if (d.f === 'warm') V.w.items[d.k].warm = +el.value;
   if (d.f === 'pickOrt') $('#op').value = el.value;
   if (d.f === 'op') document.querySelectorAll('[data-f=pickOrt]').forEach(r => { r.checked = r.value === el.value.trim(); });
