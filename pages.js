@@ -226,16 +226,16 @@ function feed() {
 // Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
-  return `<h1>${esc(x.name)}</h1><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="card">${trainFigs(x, true)}</section>
+  return `<div class="row top"><h1>${esc(x.name)}</h1><button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="bare">${trainFigs(x, true)}</section>
       ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="card"><div class="lookh"><h2>${esc(e.name)}</h2>${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
-      ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button><button class="quiet mid hot" data-a="past" data-id="${esc(x.id)}">Bearbeiten</button>`;
+      ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}<button class="wide" data-a="unlook">Zurück</button>`;
 };
 function todayCard() {
-  const d = L.day(), sk = L.skinDay(S, d), skinN = S.skinOn ? sk.am.n + sk.pm.n : 0, k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), w = L.week(S, d);
-  return `<section class="bare" id="today"><h2 class="kw">Diese Woche – KW ${L.isoWeek(d)}</h2>
+  const d = L.day(), sk = L.skinDay(S, d), skinN = S.skinOn ? sk.am.n + sk.pm.n : 0, k = L.kcalDay(S, d), m = L.moved(S, d), l = L.suppList(S).filter(x => x.on), took = l.filter(x => L.isTaken(S, x, d)).length, goal = Math.round(k.macros?.p || 0), at = V.wk || d, now = L.monday(at) === L.monday(d), w = L.week(S, d, at);
+  return `<section class="bare" id="today"><div class="row top mid kwn"><button class="icon" data-a="week" data-id="-1" aria-label="Vorherige Woche">‹</button><h2 class="kw" aria-live="polite">${now ? 'Diese Woche – ' : ''}KW ${L.isoWeek(at)}</h2><button class="icon" data-a="week" data-id="1" aria-label="Nächste Woche" ${now ? 'disabled' : ''}>›</button></div>
       <ol class="wk">${w.map(x => { const ks = [x.trained && 'train', x.rest && 'rest'].filter(Boolean), dt = new Date(noon(x.d)); return `<li${x.d === d ? ' class="now"' : ''} aria-label="${dt.toLocaleDateString('de-DE', { weekday: 'long' })}: ${ks.map(q => MOVES[q][0]).join(' und ') || (x.d > d ? 'kommt noch' : 'kein Eintrag')}"><span aria-hidden="true">${dt.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${(ks.length ? ks : [x.d === d ? 'open' : 'empty']).map(moveIcon).join('')}</li>`; }).join('')}</ol>
       <p class="soft split wkl" aria-hidden="true">${Object.keys(MOVES).map(q => `<span>${moveIcon(q)}${MOVES[q][0]}</span>`).join('')}</p>
-      ${m.trained ? '' : `<div class="wka"><button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button></div>`}
+      ${m.trained || !now ? '' : `<div class="wka"><button class="quiet hot" data-a="restDay">${m.rest ? 'Ruhetag entfernen' : 'Ruhetag eintragen'}</button></div>`}
       <div class="tdh"><div class="pies">${pie('toTrain', 'Bewegung', MOVES.train[1], L.last7(S, d) / L.MOVE)}${pie('toEat', 'Protein', GOALS.food, goal ? Math.round(k.ate.p) / goal : 0, goal ? '' : 'Kein Ziel')}${l.length ? pie('toSupps', 'Supplements', GOALS.pill, took / l.length) : ''}${skinN ? pie('toSkin', 'Skincare', GOALS.drop, (sk.am.done + sk.pm.done) / skinN) : ''}</div></div></section>`;
 }
 function weightCard() {
@@ -403,6 +403,7 @@ Object.assign(actions, {
     }) === 'ja') { render(true); toast('Gespeichert'); $('[data-a=water]')?.focus({ preventScroll: true }); }
   },
   toSupps() { go({ tab: 'food' }); $('.stiles')?.scrollIntoView({ block: 'center' }); $('.stiles button')?.focus({ preventScroll: true }); },
+  week(d) { const t = L.day(), at = L.shift(V.wk || t, 7 * d.id); V.wk = at >= t ? null : at; render(true); refocus('week', V.wk || d.id < 0 ? d.id : '-1'); },
   restDay() { const d = L.day(), on = S.rest.some(x => x.d === d); S.rest = on ? S.rest.filter(x => x.d !== d) : L.setDay(S.rest, d, {}); save(); render(true); toast(on ? 'Ruhetag entfernt' : 'Ruhetag eingetragen'); $('[data-a=restDay]')?.focus({ preventScroll: true }); },
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
   // Die Lizenzen der Daten und Bilder verlangen, dass Quelle und Lizenz in der App auffindbar bleiben.

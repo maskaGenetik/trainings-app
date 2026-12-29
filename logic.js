@@ -209,8 +209,8 @@ const L = (() => {
   };
   // Bewegung eines Tages: beendete Trainings oder ein eingetragener Ruhetag (zählt nur ohne Training). Früher eingetragene Cardio-Minuten bleiben gespeichert, werden aber nicht mehr angezeigt.
   const moved = (s, d) => { const count = s.sessions.filter(x => day(x.start) === d).length, trained = count > 0, rest = !trained && s.rest.some(x => x.d === d); return { d, count, trained, rest, ok: trained || rest }; };
-  // Montag bis Sonntag der Woche von d. Vergangene Tage ohne Eintrag gelten ab dem ersten Tag mit Daten als Ruhetag.
-  const week = (s, d) => { const first = [...s.sessions.map(x => day(x.start)), ...[...s.cardio, ...s.rest, ...s.log, ...s.taken].map(x => x.d)].sort()[0]; return Array.from({ length: 7 }, (_, i) => { const m = moved(s, shift(monday(d), i)); return { ...m, rest: m.rest || (!m.ok && m.d < d && first != null && m.d >= first) }; }); };
+  // Montag bis Sonntag der Woche, in der at liegt; d ist heute. Vergangene Tage ohne Eintrag gelten ab dem ersten Tag mit Daten als Ruhetag.
+  const week = (s, d, at = d) => { const first = [...s.sessions.map(x => day(x.start)), ...[...s.cardio, ...s.rest, ...s.log, ...s.taken].map(x => x.d)].sort()[0]; return Array.from({ length: 7 }, (_, i) => { const m = moved(s, shift(monday(at), i)); return { ...m, rest: m.rest || (!m.ok && m.d < d && first != null && m.d >= first) }; }); };
   // Zerlegt den Zeitraum in Abschnitte; end ist der erste Tag, der nicht mehr dazugehört.
   const spans = (phases, from, to) => {
     const stop = shift(to, 1), l = [{ d: '0000-01-01', aim: 'none' }, ...phases];
