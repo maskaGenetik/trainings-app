@@ -29,7 +29,7 @@ views.skin = () => {
 };
 views.skinEdit = () => {
   const l = S.skin.filter(x => !x.to);
-  return `<div class="narrow"><div class="row top mid"><h1>Routine bearbeiten</h1><button class="plusr" data-a="skinNew" aria-label="Schritt hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>${l.length ? `<section class="bare rows">${l.map((x, k) => { const n = esc(skinName(x)); return `<div class="skr"><div><b>${n}</b><span class="soft">${x.name ? x.step + '<br>' : ''}${skinWhen(x)}</span></div><div class="skb"><button class="icon" data-a="skinMove" data-id="${esc(x.id)}" data-n="-1" ${k ? '' : 'disabled'} aria-label="${n} nach oben">↑</button><button class="icon" data-a="skinMove" data-id="${esc(x.id)}" data-n="1" ${k < l.length - 1 ? '' : 'disabled'} aria-label="${n} nach unten">↓</button><button class="icon pen" data-a="skinForm" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Schritte</p>'}
+  return `<div class="narrow"><div class="row top mid"><h1>Routine bearbeiten</h1><button class="plusr" data-a="skinNew" aria-label="Schritt hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>${l.length ? `<section class="bare rows">${l.map((x, k) => { const n = esc(skinName(x)); return `<div class="skr"><div><b>${n}</b><span class="soft">${x.name ? x.step + '<br>' : ''}${skinWhen(x)}</span></div><div class="skb">${moveBtns('skinMove', x.id, n, k, l.length)}<button class="icon pen" data-a="skinForm" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Schritte</p>'}
       <button class="wide" data-a="toSkin">Zurück</button></div>`;
 };
 views.skinForm = () => {
@@ -56,7 +56,7 @@ Object.assign(actions, {
   skinMove(d) {
     const l = S.skin.filter(x => !x.to), k = l.findIndex(x => x.id === d.id), o = l[k + +d.n]; if (!o) return;
     const i = S.skin.indexOf(l[k]), j = S.skin.indexOf(o); [S.skin[i], S.skin[j]] = [S.skin[j], S.skin[i]]; save(); render(true);
-    const b = [...document.querySelectorAll('[data-a=skinMove]')].filter(q => q.dataset.id === d.id); (b.find(q => q.dataset.n === d.n && !q.disabled) || b.find(q => !q.disabled))?.focus({ preventScroll: true });
+    refocusMove('skinMove', d);
   },
   skinSave() {
     const on = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value), slot = on('sslot'), days = on('sday').map(Number);

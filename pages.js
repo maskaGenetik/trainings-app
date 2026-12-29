@@ -81,8 +81,9 @@ Object.assign(views, {
         ${[...l].reverse().map(x => { const pr = b[b.indexOf(x) - 1]; return `<button class="went" data-a="weigh" data-id="${x.d}"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="soft">${pr ? signed(Math.round((x.kg - pr.kg) * 100) / 100) : ''}</span><b>${fmt(x.kg)} kg</b></button>`; }).join('')}</details>`; }).join('') || '<p class="soft">Noch keine Einträge</p>'}<button class="wide" data-a="toWeight">Zurück</button></div>`;
   },
   supps() {
-    return `<div class="narrow"><h1>Supplements anpassen</h1><section class="card supps">${L.suppList(S).map(x => `<div class="swipe" data-k="supp" data-id="${esc(x.id)}">${delX(x.name)}<div class="row mid front">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<button class="quiet" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten">Bearbeiten</button></div></div>`).join('') || '<p class="soft">Noch keine Supplements</p>'}</section>
-      <button class="wide" data-a="suppEdit">Eigenes Supplement hinzufügen</button><button class="wide" data-a="toFood">Zurück</button></div>`;
+    const l = L.suppList(S);
+    return `<div class="narrow">${headBack('Supplements anpassen', 'toFood')}${l.length ? `<section class="bare rows supps">${l.map((x, k) => { const n = esc(x.name); return `<div class="swipe" data-k="supp" data-id="${esc(x.id)}">${delX(x.name)}<div class="skr front">${suppRow('useSupp', x, x.on, [doseText(x), x.week ? 'einmal pro Woche' : 'täglich'].filter(Boolean).join(' · '))}<div class="skb">${moveBtns('suppMove', x.id, n, k, l.length)}<button class="icon pen" data-a="suppEdit" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Supplements</p>'}
+      <button class="wide" data-a="suppEdit">Eigenes Supplement hinzufügen</button></div>`;
   },
   foodForm() {
     const f = V.f, q = V.mode === 'quick', e = V.mode === 'entry', num_ = (id, t, v, ph = '') => `<label>${t}<input id="${id}" inputmode="decimal" value="${fmt(v)}" placeholder="${ph}"></label>`;
@@ -120,6 +121,9 @@ const fatParts = k => k.ate.f > 0 ? [['mf', 'ungesättigt', k.more.uns], ['ms', 
 const delX = name => `<button class="del" data-a="swDel" aria-label="${esc(name)} löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 const TICK = '<span class="sdot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
 const doseText = x => x.dose ? `${x.dose.toLocaleString('de-DE')} ${x.unit}` : '';
+// Pfeile zum Verschieben in einer Liste; nach dem Verschieben bleibt der Fokus am selben Eintrag
+const moveBtns = (a, id, n, k, len) => `<button class="icon" data-a="${a}" data-id="${esc(id)}" data-n="-1" ${k ? '' : 'disabled'} aria-label="${n} nach oben">↑</button><button class="icon" data-a="${a}" data-id="${esc(id)}" data-n="1" ${k < len - 1 ? '' : 'disabled'} aria-label="${n} nach unten">↓</button>`;
+const refocusMove = (a, d) => { const b = [...document.querySelectorAll(`[data-a=${a}]`)].filter(q => q.dataset.id === d.id); (b.find(q => q.dataset.n === d.n && !q.disabled) || b.find(q => !q.disabled))?.focus({ preventScroll: true }); };
 const suppRow = (a, x, on, info) => `<button class="supp" role="checkbox" aria-checked="${on}" data-a="${a}" data-id="${esc(x.id)}">${TICK}<span>${esc(x.name)}${info ? `<span class="soft sinfo">${info}</span>` : ''}</span></button>`;
 // Wasser als fünfte Zeile der Mahlzeiten: + trägt 250 ml ein, Antippen klappt Korrektur, 500 ml und Ziel auf
 const liter = ml => (Math.round(ml / 10) / 100).toLocaleString('de-DE');
@@ -381,6 +385,7 @@ Object.assign(actions, {
   supps: () => go({ tab: 'food', view: 'supps', d: V.d }),
   takeSupp(d) { S.taken = L.toggle(S, L.suppList(S).find(x => x.id === d.id), V.d); save(); render(true); refocus('takeSupp', d.id); },
   useSupp(d) { S.supps = L.suppList(S).map(x => x.id === d.id ? { ...x, on: !x.on } : { ...x }); save(); render(true); refocus('useSupp', d.id); },
+  suppMove(d) { const l = L.suppList(S).map(x => ({ ...x })), k = l.findIndex(x => x.id === d.id), j = k + +d.n; if (k < 0 || !l[j]) return; [l[k], l[j]] = [l[j], l[k]]; S.supps = l; save(); render(true); refocusMove('suppMove', d); },
   async suppEdit(d) {
     const l = L.suppList(S), x = l.find(q => q.id === d.id) || { id: 's-' + uid(), name: '', on: true, own: true, dose: null, unit: 'mg', week: false }, neu = !d.id;
     const out = await sheet(`<h2>${neu ? 'Eigenes Supplement' : esc(x.name)}</h2><label>Name<input id="sn" maxlength="60" autocomplete="off" value="${esc(x.name)}"></label>
