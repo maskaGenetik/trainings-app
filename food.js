@@ -33,7 +33,7 @@ function foodHits() {
       body = day + (recent.length ? short(recent) : day ? '' : '<p class="soft">Noch nichts eingetragen</p>') + quick;
     } else if (on === 'fav') { const l = favList(); body = l.length ? short(l) + all('fav', 'Favoriten') : '<p class="soft">Noch keine Favoriten. Der Stern bei einem Lebensmittel merkt es hier vor.</p>'; }
     else body = (S.recipes.length ? short(S.recipes.map(L.recipeFood).reverse()) : '') + '<button class="wide" data-a="newRecipe">Neues Rezept anlegen</button>' + (S.recipes.length ? all('rez', 'Rezepte') : '');
-    return `<div class="aims" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
+    return `<div class="aims sw" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
   }
   const w = q.split(/\s+/), hit = f => { const s = FOOD.plain(f.name + ' ' + (f.brand || '')); return w.every(t => s.includes(t)); }, all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
   const own = [...new Map(all.filter(hit).map(f => [f.id, f])).values()].slice(0, 12), db = V.db, known = new Set(S.foods.map(f => f.code).filter(Boolean)), list = (db?.list || []).filter(x => !known.has(x.code));
@@ -66,33 +66,33 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && $(
 
 Object.assign(views, {
   foodPick() {
-    return `<h1>${V.rec ? 'Zutat wählen' : MEALS[V.meal]}</h1><div class="find"><input id="fq" type="search" data-f="fq" value="${esc(V.q)}" placeholder="Lebensmittel suchen, z.B. Magerquark" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="find" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
+    return `${headBack(V.rec ? 'Zutat wählen' : MEALS[V.meal], V.rec ? 'toRecipe' : 'toFood')}<div class="find"><input id="fq" type="search" data-f="fq" value="${esc(V.q)}" placeholder="Lebensmittel suchen, z.B. Magerquark" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="find" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
       <div class="pair"><button data-a="scan">${ICON('<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"/>')}Barcode scannen</button><button data-a="newFood">${ICON('<path d="M12 5v14M5 12h14"/>')}Selbst hinzufügen</button></div>
-      <div id="fhits">${foodHits()}</div><button class="wide" data-a="${V.rec ? 'toRecipe' : 'toFood'}">Zurück</button>`;
+      <div id="fhits">${foodHits()}</div>`;
   },
   // Alle Favoriten oder Rezepte, alphabetisch
   foodAll() {
     const fav = V.kind === 'fav', l = (fav ? favList() : S.recipes.map(L.recipeFood)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    return `<h1>Alle ${fav ? 'Favoriten' : 'Rezepte'}</h1>${rows(l.map(f => foodRow(f)))}<button class="wide" data-a="toPick">Zurück</button>`;
+    return `${headBack(`Alle ${fav ? 'Favoriten' : 'Rezepte'}`, 'toPick')}${rows(l.map(f => foodRow(f)))}`;
   },
   scan() {
-    return `<div class="narrow"><h1>Barcode scannen</h1>${V.miss ? `<section class="card"><h2>Produkt nicht gefunden</h2><p class="soft">Nummer ${esc(V.miss)}</p><button class="wide main" data-a="newFood">Selbst hinzufügen</button><button class="wide" data-a="scan">Noch einmal scannen</button></section>`
+    return `<div class="narrow">${headBack('Barcode scannen', 'toPick')}${V.miss ? `<section class="card"><h2>Produkt nicht gefunden</h2><p class="soft">Nummer ${esc(V.miss)}</p><button class="wide main" data-a="newFood">Selbst hinzufügen</button><button class="wide" data-a="scan">Noch einmal scannen</button></section>`
       : `<div class="cam"><video id="cam" playsinline muted autoplay aria-label="Kamerabild"></video><span aria-hidden="true"></span></div><p class="soft" id="camMsg" role="status">Halte den Barcode in den Rahmen.</p>
-      <label for="ean">Nummer eintippen</label><div class="find"><input id="ean" inputmode="numeric" maxlength="18" autocomplete="off"><button class="icon" data-a="typeCode" aria-label="Nummer suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>`}<button class="wide" data-a="toPick">Zurück</button></div>`;
+      <label for="ean">Nummer eintippen</label><div class="find"><input id="ean" inputmode="numeric" maxlength="18" autocomplete="off"><button class="icon" data-a="typeCode" aria-label="Nummer suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>`}</div>`;
   },
   amount() {
     const f = V.f, r = f.unit === 'Portion', fav = S.favs.includes(f.id), us = L.unitsOf(f);
-    return `<div class="row top"><h1>${esc(f.name)}</h1>${V.rec ? '' : `<button class="icon star" data-a="fav" aria-pressed="${fav}" aria-label="Favorit">${ICON('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>')}</button>`}</div>
+    return `<div class="row top"><h1>${esc(f.name)}</h1>${V.rec ? '' : `<button class="icon star" data-a="fav" aria-pressed="${fav}" aria-label="Favorit">${ICON('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>')}</button>`}${backBtn('toPick')}</div>
       ${f.brand || f.src === 'off' ? `<p class="soft">${[esc(f.brand || ''), f.src === 'off' ? 'Open Food Facts' : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <div class="qty"><label>Menge<input id="amt" data-f="amt" inputmode="decimal" autocomplete="off" value="${fmt3(V.amount)}"></label><label>Einheit<select id="amu">${us.map(u => `<option value="${u}" ${u === V.u ? 'selected' : ''}>${u !== 'Portion' ? u : r ? 'Portionen' : `Portionen (${fmt(f.portion)} ${f.unit})`}</option>`).join('')}</select></label></div><p class="soft" id="amNote" role="status">${mlNote()}</p>
       <section class="card" id="calc"><h2>Nährwerte je ${per(f)}</h2>${calc()}</section><button class="quiet mid hot" data-a="${r ? 'editRecipe' : 'editFood'}">${r ? 'Rezept bearbeiten' : 'Nährwerte anpassen'}</button>
-      <button class="wide main" data-a="saveAmt">${saveText()}</button><button class="wide" data-a="toPick">Zurück</button>`;
+      <button class="wide main" data-a="saveAmt">${saveText()}</button>`;
   },
   recipe() {
     const t = rec.items.length ? L.recipeFood({ ...rec, portions: rec.portions || 1 }) : null;
-    return `<h1>${rec.neu ? 'Rezept anlegen' : 'Rezept bearbeiten'}</h1><label>Name<input id="rn" data-f="recName" maxlength="80" autocomplete="off" value="${esc(rec.name)}"></label><label>Ergibt Portionen<input id="rp" data-f="recPort" inputmode="decimal" autocomplete="off" value="${fmt(rec.portions)}"></label>
+    return `${headBack(rec.neu ? 'Rezept anlegen' : 'Rezept bearbeiten', 'leaveRecipe')}<label>Name<input id="rn" data-f="recName" maxlength="80" autocomplete="off" value="${esc(rec.name)}"></label><label>Ergibt Portionen<input id="rp" data-f="recPort" inputmode="decimal" autocomplete="off" value="${fmt(rec.portions)}"></label>
       <h3>Zutaten</h3>${rec.items.length ? `<div class="card rows">${rec.items.map((i, k) => `<div class="swipe" data-k="ing" data-id="${k}">${delX(i.name)}<div class="front"><button class="frow" data-a="ing" data-id="${k}"><span>${esc(i.name)}</span><span class="soft">${amountText(i)} · ${int(i.kcal)} kcal</span></button></div></div>`).join('')}</div>` : ''}<button class="wide" data-a="addIng">Zutat hinzufügen</button>
-      ${t ? `<h3>Je Portion</h3><section class="card" id="recSum">${bars(t, ORDER.filter(k => t[k] != null))}</section>` : ''}<button class="wide main" data-a="saveRecipe">Speichern</button><button class="wide" data-a="leaveRecipe">Zurück</button>${rec.neu ? '' : '<button class="text" data-a="delRecipe">Rezept löschen</button>'}`;
+      ${t ? `<h3>Je Portion</h3><section class="card" id="recSum">${bars(t, ORDER.filter(k => t[k] != null))}</section>` : ''}<button class="wide main" data-a="saveRecipe">Speichern</button>${rec.neu ? '' : '<button class="text" data-a="delRecipe">Rezept löschen</button>'}`;
   }
 });
 

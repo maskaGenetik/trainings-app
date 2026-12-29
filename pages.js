@@ -86,12 +86,12 @@ Object.assign(views, {
   },
   foodForm() {
     const f = V.f, q = V.mode === 'quick', e = V.mode === 'entry', num_ = (id, t, v, ph = '') => `<label>${t}<input id="${id}" inputmode="decimal" value="${fmt(v)}" placeholder="${ph}"></label>`;
-    return `<h1>${q ? 'Nährwerte eintragen' : e ? 'Eintrag ändern' : S.foods.some(x => x.id === f.id) || f.src || f.id.startsWith('b-') ? 'Nährwerte anpassen' : 'Selbst hinzufügen'}</h1><label>Name<input id="fn" maxlength="80" value="${esc(f.name)}"></label>
+    return `${headBack(q ? 'Nährwerte eintragen' : e ? 'Eintrag ändern' : S.foods.some(x => x.id === f.id) || f.src || f.id.startsWith('b-') ? 'Nährwerte anpassen' : 'Selbst hinzufügen', e ? 'toFood' : 'toPick')}<label>Name<input id="fn" maxlength="80" value="${esc(f.name)}"></label>
       ${q || e ? '' : `<label>Marke (optional)<input id="fb" maxlength="60" value="${esc(f.brand || '')}"></label>${f.code ? `<p class="soft">Barcode ${esc(f.code)}</p>` : ''}<label>Nährwerte gelten je<select id="fu"><option value="g" ${f.unit === 'g' ? 'selected' : ''}>100 g</option><option value="ml" ${f.unit === 'ml' ? 'selected' : ''}>100 ml</option><option value="Stück" ${f.unit === 'Stück' ? 'selected' : ''}>Stück</option></select></label>`}
       <div class="grid two">${e && f.amount != null ? `<label>${cntLabel(f)}<input id="famt" inputmode="decimal" value="${fmt3(cntOf(f))}"></label>` : ''}${num_('fkcal', 'Kalorien (kcal)', f.kcal)}${num_('fp', 'Protein (g)', f.p)}${num_('fc', 'Kohlenhydrate (g)', f.c)}${num_('fsug', 'davon Zucker (g)', f.sug, 'unbekannt')}${num_('ff', 'Fett (g)', f.f)}${num_('fsat', 'davon gesättigte Fettsäuren (g)', f.sat, 'unbekannt')}${num_('ffib', 'Ballaststoffe (g)', f.fib, 'unbekannt')}${q || e ? '' : num_('fport', 'Übliche Portion', f.portion)}</div>
       ${e && f.amount != null ? '<p class="soft">Änderst du die Menge, rechnet die App die Nährwerte passend um.</p>' : ''}
       ${e ? `<label>Mahlzeit<select id="fmeal">${MEALS.map((m, k) => `<option value="${k}" ${k === f.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
-      <button class="wide main" data-a="saveFood">Speichern</button><button class="wide" data-a="${e ? 'toFood' : 'toPick'}">Zurück</button>
+      <button class="wide main" data-a="saveFood">Speichern</button>
       ${e ? '<button class="text" data-a="delEntry">Eintrag löschen</button>' : S.foods.some(x => x.id === f.id) ? '<button class="text" data-a="delFood">Lebensmittel löschen</button>' : ''}`;
   },
   prof() {
@@ -223,10 +223,12 @@ function feed() {
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
       <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.work(i).length; return `<li>${exPic(i.ex)}<span>${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
 }
+// Pfeil zurück oben rechts neben der Überschrift
+const backBtn = a => `<button class="icon pen lback" data-a="${a}" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>`, headBack = (t, a) => `<div class="row top"><h1>${t}</h1>${backBtn(a)}</div>`;
 // Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
-  return `<div class="row top"><h1>${esc(x.name)}</h1><button class="icon pen lback" data-a="unlook" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button><button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="bare">${trainFigs(x, true)}</section>
+  return `<div class="row top"><h1>${esc(x.name)}</h1>${backBtn('unlook')}<button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="bare">${trainFigs(x, true)}</section>
       ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${e.group && e.group !== 'Sonstiges' ? `<p class="soft">${esc(L.groupName(e.group))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
       ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}`;
 };
