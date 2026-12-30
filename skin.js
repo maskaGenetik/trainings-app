@@ -18,7 +18,7 @@ function skinWeek(d) {
 function skinCard(d, t) {
   const l = L.skinDue(S, d, t); if (!l.length) return '';
   const on = x => L.skinHas(S, d, x.id, t), off = x => L.skinPaused(S, d, x.id, t), n = l.filter(on).length, z = l.filter(off).length;
-  return `<section class="card sks"><div class="skh">${slotIcon(t, 'plain')}<h2>${SLOTS[t][0]}</h2><span class="soft">${n - z} von ${l.length}${z ? ` · ${z} ${z === 1 ? 'Pause' : 'Pausen'}` : ''}</span></div>
+  return `<section class="bare sks"><div class="skh">${slotIcon(t, 'plain')}<h2>${SLOTS[t][0]}</h2><span class="soft">${n - z} von ${l.length}${z ? ` · ${z} ${z === 1 ? 'Pause' : 'Pausen'}` : ''}</span></div>
       ${l.map(x => `<button class="supp" role="checkbox" aria-checked="${off(x) ? 'mixed' : on(x)}" data-a="skinTick" data-id="${esc(x.id)}" data-t="${t}">${off(x) ? '<span class="sdot" aria-hidden="true">P</span>' : TICK}<span>${esc(skinName(x))}${off(x) ? '<span class="vh">, Pause</span>' : ''}${x.name ? `<span class="soft sinfo">${x.step}</span>` : ''}</span></button>`).join('')}
       ${n < l.length ? `<button class="quiet mid hot" data-a="skinAll" data-t="${t}">Alle abhaken</button>` : ''}</section>`;
 }
