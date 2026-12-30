@@ -99,7 +99,7 @@ Object.assign(views, {
   scan() {
     return `<div class="narrow">${headBack('Barcode scannen', 'toPick')}${V.miss ? `<section class="card"><h2>Produkt nicht gefunden</h2><p class="soft">Nummer ${esc(V.miss)}</p><button class="wide main" data-a="newFood">Selbst hinzufügen</button><button class="wide" data-a="scan">Noch einmal scannen</button></section>`
       : `<div class="cam"><video id="cam" playsinline muted autoplay aria-label="Kamerabild"></video><span aria-hidden="true"></span></div><p class="soft" id="camMsg" role="status">Halte den Barcode in den Rahmen.</p>
-      <label for="ean">Nummer eintippen</label><div class="find"><input id="ean" inputmode="numeric" maxlength="18" autocomplete="off"><button class="icon" data-a="typeCode" aria-label="Nummer suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>`}</div>`;
+      <div class="find flat"><input id="ean" placeholder="EAN eingeben" aria-label="EAN eingeben" inputmode="numeric" maxlength="18" autocomplete="off"><button class="icon" data-a="typeCode" aria-label="Nummer suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>`}</div>`;
   },
   amount() {
     const f = V.f, r = f.unit === 'Portion', fav = S.favs.includes(f.id), us = L.unitsOf(f);
