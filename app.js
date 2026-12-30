@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.10.5';
+const KEY = 'trainings-app:v1', VERSION = '3.10.6';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -91,6 +91,8 @@ let curK = null, jump = 0;
 const openIx = (s, from = 0) => { const n = s.items.length; for (let q = 0; q < n; q++) { const k = (from + q) % n; if (s.items[k].sets.some(t => !t.done)) return k; } return -1; };
 const curIx = s => { const n = s.items.length; if (!n) return -1; if (curK == null) { const k = openIx(s); curK = k < 0 ? n - 1 : k; } return curK = Math.min(curK, n - 1); };
 const ringOf = it => { const n = it.sets.length, d = L.done(it).length; return { dash: `${n ? Math.round(d / n * 100) : 0} 100`, on: d > 0, label: `${exOf(it).name}, ${d} von ${n} Sätzen erledigt` }; };
+// Kachel des laufenden Trainings, gleich auf Übersicht und Trainingsseite
+const runCard = () => `<section class="card runs"><h2>${esc(S.active.name)} läuft</h2><button class="exx" data-a="discard" aria-label="Training verwerfen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button><p class="soft"><span id="lt" role="timer">${runTime(Date.now() - S.active.start)}</span> · ${S.active.items.length ? esc(exOf(S.active.items[curIx(S.active)]).name) : 'noch keine Übung'}</p><button class="quiet mid hot free" data-a="resume">Weiter trainieren</button></section>`;
 const exIcons = s => `<div class="exos">${s.items.map((it, i) => { const r = ringOf(it); return `<button class="exo" data-a="toEx" data-i="${i}" ${i === curIx(s) ? 'aria-current="true"' : ''} aria-label="${esc(r.label)}">${exPic(it.ex)}<svg class="exr" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28"/><circle class="fg${r.on ? ' on' : ''}" cx="30" cy="30" r="28" pathLength="100" stroke-dasharray="${r.dash}" transform="rotate(-90 30 30)"/></svg></button>`; }).join('')}<button class="exo add" data-a="pickLive" aria-label="Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>`;
 // Die Reihe der Symbole lässt sich seitlich schieben; die aktuelle Übung rückt in die Mitte
 const centerEx = from => { const e = $('.exos'), b = e?.querySelector('[aria-current]'); if (!b) return; e.scrollLeft = from; e.scrollTo({ left: b.offsetLeft - (e.clientWidth - b.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
@@ -109,7 +111,7 @@ const views = {
     }).join('');
     const u = drafts.workout();
     return `<h1>Training</h1>
-      ${S.active ? `<section class="card runs"><h2>${esc(S.active.name)} läuft</h2><button class="exx" data-a="discard" aria-label="Training verwerfen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button><p class="soft"><span id="lt" role="timer">${runTime(Date.now() - S.active.start)}</span> · ${S.active.items.length ? esc(exOf(S.active.items[curIx(S.active)]).name) : 'noch keine Übung'}</p><button class="quiet mid hot free" data-a="resume">Weiter trainieren</button></section>` : '<button class="quiet mid hot free" data-a="startFree">Starte leeres Workout</button>'}
+      ${S.active ? runCard() : '<button class="quiet mid hot free" data-a="startFree">Starte leeres Workout</button>'}
       <div class="rout"><h2>Routinen</h2><button class="icon plusr" data-a="newW" aria-label="Neue Routine anlegen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
       ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neue Routine')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
       ${w || '<p class="soft">Noch keine Routinen</p>'}
@@ -310,7 +312,7 @@ const actions = {
     s.items.forEach(i => { const x = ro?.items.find(q => q.ex === i.ex), z = L.warmSets(i).length; if (x && (x.warm ?? 0) !== z) x.warm = z; });
     s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = end; S.sessions.push(s); S.active = null; save(); const z = L.summary(s, null).sets; toast(`Training gespeichert${z ? `: ${z} ${z === 1 ? 'Satz' : 'Sätze'}` : ''}`); go({ tab: 'over', view: 'look', id: s.id });
   },
-  async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
+  async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return; S.active = null; save(); go({ tab: V.tab === 'over' ? 'over' : 'train' }); },
   // Änderungen werden sofort gespeichert; „alt“ ist der Stand vor dem Bearbeiten, den das X wiederherstellt
   past: d => go({ tab: 'train', view: 'session', past: d.id, alt: JSON.stringify(S.sessions.find(x => x.id === d.id)) }),
   async unpast() {

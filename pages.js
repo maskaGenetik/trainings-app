@@ -52,7 +52,7 @@ Object.assign(views, {
     const p = S.profile;
     return `<div class="row top hey"><div><h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>${flame()}</div>${installHint()}<div class="cols">
       ${todayCard()}
-      ${S.active ? `<section class="card lead"><h2>${esc(S.active.name)} läuft</h2><p>Begonnen ${ago(S.active.start)}. Deine Sätze sind gespeichert.</p><button class="main wide" data-a="resume">Weiter trainieren</button></section>` : ''}
+      ${S.active ? runCard() : ''}
       ${feed()}
       </div>${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg im Profil wieder ein Backup an.</p>' : ''}`;
   },
