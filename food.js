@@ -110,7 +110,7 @@ Object.assign(actions, {
   saveAmt() {
     const f = V.f, b = baseAmt(); if (!b || b > 10000) return toast('Bitte prüfe die Menge.'); const x = { food: f.id, name: f.name, amount: b, unit: f.unit, ...(V.u === f.unit ? {} : { via: V.u, cnt: V.amount }), ...L.portion(f, b) };
     if (V.rec) { rec.items.push(x); return actions.toRecipe(); }
-    keepFood(f); S.log.push({ id: uid(), d: V.d, meal: V.meal, ...x }); save(); toast(`${f.name} eingetragen`); actions.toFood();
+    keepFood(f); S.log.push({ id: uid(), d: V.d, meal: V.meal, ...x }); save(); toast(`${f.name} eingetragen`); actions.addFood({ n: V.meal }); // zurück zur Suche, bereit für das nächste Lebensmittel
   },
   // Ein angefangenes neues Rezept bleibt erhalten, solange die App offen ist
   newRecipe() { if (!(rec?.neu && rec.items.length)) rec = { id: 'r-' + uid(), name: '', portions: 1, items: [], neu: true }; actions.toRecipe(); },
