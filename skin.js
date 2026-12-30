@@ -5,6 +5,7 @@ const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const PEN = '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/>';
 const dayNav = d => `<div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>`;
 const skinName = x => x.name || x.step;
+const skinSub = x => [esc(x.brand || ''), x.name ? x.step : ''].filter(Boolean).join(' · ');
 const skinWhen = x => [x.am && x.pm ? 'Morgens und abends' : x.am ? 'Morgens' : 'Abends', x.days.length === 7 ? 'täglich' : x.days.map(i => WD[i]).join(', ')].join(' · ');
 const slotIcon = (t, k) => `<span class="mv ${k}" aria-hidden="true">${k === 'none' ? '' : ICON(SLOTS[t][1])}</span>`;
 
@@ -19,7 +20,7 @@ function skinCard(d, t) {
   const l = L.skinDue(S, d, t); if (!l.length) return '';
   const on = x => L.skinHas(S, d, x.id, t), off = x => L.skinPaused(S, d, x.id, t), n = l.filter(on).length, z = l.filter(off).length;
   return `<section class="bare sks"><div class="skh">${slotIcon(t, 'plain')}<h2>${SLOTS[t][0]}</h2><span class="soft">${n - z} von ${l.length}${z ? ` · ${z} ${z === 1 ? 'Pause' : 'Pausen'}` : ''}</span></div>
-      ${l.map(x => `<button class="supp" role="checkbox" aria-checked="${off(x) ? 'mixed' : on(x)}" data-a="skinTick" data-id="${esc(x.id)}" data-t="${t}">${off(x) ? '<span class="sdot" aria-hidden="true">P</span>' : TICK}<span>${esc(skinName(x))}${off(x) ? '<span class="vh">, Pause</span>' : ''}${x.name ? `<span class="soft sinfo">${x.step}</span>` : ''}</span></button>`).join('')}
+      ${l.map(x => `<button class="supp" role="checkbox" aria-checked="${off(x) ? 'mixed' : on(x)}" data-a="skinTick" data-id="${esc(x.id)}" data-t="${t}">${off(x) ? '<span class="sdot" aria-hidden="true">P</span>' : TICK}<span>${esc(skinName(x))}${off(x) ? '<span class="vh">, Pause</span>' : ''}${skinSub(x) ? `<span class="soft sinfo">${skinSub(x)}</span>` : ''}</span></button>`).join('')}
       ${n < l.length ? `<button class="quiet mid hot" data-a="skinAll" data-t="${t}">Alle abhaken</button>` : ''}</section>`;
 }
 views.skin = () => {
@@ -29,25 +30,25 @@ views.skin = () => {
 };
 views.skinEdit = () => {
   const l = S.skin.filter(x => !x.to);
-  return `<div class="narrow">${headBack('Skincare', 'toSkin')}${l.length ? `<section class="bare rows">${l.map((x, k) => { const n = esc(skinName(x)); return `<div class="swipe" data-k="skin" data-both data-id="${esc(x.id)}">${delX(skinName(x))}<div class="skr front"><div><b>${n}</b><span class="soft">${x.name ? x.step + '<br>' : ''}${skinWhen(x)}</span></div><div class="skb">${moveBtns('skinMove', x.id, n, k, l.length)}<button class="icon pen" data-a="skinForm" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Schritte</p>'}
+  return `<div class="narrow">${headBack('Skincare', 'toSkin')}${l.length ? `<section class="bare rows">${l.map((x, k) => { const n = esc(skinName(x)); return `<div class="swipe" data-k="skin" data-both data-id="${esc(x.id)}">${delX(skinName(x))}<div class="skr front"><div><b>${n}</b><span class="soft">${skinSub(x) ? skinSub(x) + '<br>' : ''}${skinWhen(x)}</span></div><div class="skb">${moveBtns('skinMove', x.id, n, k, l.length)}<button class="icon pen" data-a="skinForm" data-id="${esc(x.id)}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Schritte</p>'}
       <button class="quiet mid hot" data-a="skinNew">Skincare-Produkt hinzufügen</button></div>`;
 };
 views.skinForm = () => {
   const f = V.f, box = (type, name, v, t, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${t}</span></label>`;
-  return `<div class="narrow skf"><h1>${f.id ? 'Schritt bearbeiten' : 'Neuer Schritt'}</h1>
-      <fieldset><legend>Art</legend><div class="pick">${L.SKIN.map(s => box('radio', 'sstep', s, s, s === f.step)).join('')}</div></fieldset>
-      <label>Produkt (optional)<input id="sn" maxlength="60" autocomplete="off" value="${esc(f.name)}"></label>
+  return `<div class="narrow skf">${headBack(f.id ? 'Schritt bearbeiten' : 'Neuer Schritt', f.id || S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin')}
+      <div class="sup skp"><label>Art des Produkts<select id="ss">${L.SKIN.map(s => `<option ${s === f.step ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      <input id="sn" maxlength="60" autocomplete="off" placeholder="Produktname (optional)" aria-label="Produktname (optional)" value="${esc(f.name)}">
+      <input id="sb" maxlength="60" autocomplete="off" placeholder="Marke (optional)" aria-label="Marke (optional)" value="${esc(f.brand || '')}"></div>
       <fieldset><legend>Wann</legend><div class="pick bar">${Object.entries(SLOTS).map(([t, [n]]) => box('checkbox', 'sslot', t, n, f[t])).join('')}</div></fieldset>
       <fieldset><legend>Tage</legend><div class="pick bar wd">${WD.map((n, i) => box('checkbox', 'sday', i, n, f.days.includes(i))).join('')}</div></fieldset>
-      <label>Gilt ab<input id="sf" type="date" value="${f.from}" min="${L.skinMin(S, f)}" max="${L.day()}"></label>
-      <button class="wide main" data-a="skinSave">Speichern</button><button class="wide" data-a="${f.id || S.skin.length ? 'skinEdit' : 'toSkin'}">Abbrechen</button>${f.id ? '<button class="text" data-a="skinDrop">Schritt entfernen</button>' : ''}</div>`;
+      <button class="quiet mid hot free" data-a="skinSave">Speichern</button>${f.id ? '<button class="quiet mid" data-a="skinDrop">Schritt entfernen</button>' : ''}</div>`;
 };
 Object.assign(actions, {
   toSkin: () => go({ tab: 'skin', d: V.d }),
   skinEdit: () => go({ tab: 'skin', d: V.d, view: 'skinEdit' }),
-  skinNew: () => go({ tab: 'skin', d: V.d, view: 'skinForm', f: { id: null, step: L.SKIN[0], name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6], from: V.d || L.day() } }),
+  skinNew: () => go({ tab: 'skin', d: V.d, view: 'skinForm', f: { id: null, step: L.SKIN[0], name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6] } }),
   skinForm(d) { const x = S.skin.find(o => o.id === d.id); if (x) go({ tab: 'skin', d: V.d, view: 'skinForm', f: structuredClone(x) }); },
-  skinBase() { S.skin = [['Reinigung', true, true], ['Feuchtigkeitspflege', true, true], ['Sonnenschutz', true, false]].map(([step, am, pm]) => ({ id: 'h-' + uid(), step, name: '', am, pm, days: [0, 1, 2, 3, 4, 5, 6], from: V.d || L.day(), to: null })); save(); actions.toSkin(); },
+  skinBase() { V.d = L.day(); S.skin = [['Reinigung', true, true], ['Feuchtigkeitspflege', true, true], ['Sonnenschutz', true, false]].map(([step, am, pm]) => ({ id: 'h-' + uid(), step, name: '', am, pm, days: [0, 1, 2, 3, 4, 5, 6], from: V.d, to: null })); save(); actions.toSkin(); },
   skinTick(d) {
     S.skinDone = L.skinToggle(S, V.d, d.id, d.t); save(); render(true);
     [...document.querySelectorAll('[data-a=skinTick]')].find(b => b.dataset.id === d.id && b.dataset.t === d.t)?.focus({ preventScroll: true });
@@ -62,8 +63,8 @@ Object.assign(actions, {
     const on = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value), slot = on('sslot'), days = on('sday').map(Number);
     if (!slot.length) return toast('Wähle morgens, abends oder beides.');
     if (!days.length) return toast('Wähle mindestens einen Tag.');
-    const from = $('#sf').value; if (!from || from > L.day() || from < L.skinMin(S, V.f)) return toast('Bitte prüfe das Datum unter „Gilt ab“.');
-    const x = { id: V.f.id, step: on('sstep')[0], name: $('#sn').value.trim(), am: slot.includes('am'), pm: slot.includes('pm'), days, from };
+    // Neues gilt ab heute, beim Bearbeiten bleibt der Beginn
+    const from = V.f.from || L.day(), brand = $('#sb').value.trim(), x = { id: V.f.id, step: $('#ss').value, name: $('#sn').value.trim(), ...(brand ? { brand } : {}), am: slot.includes('am'), pm: slot.includes('pm'), days, from };
     Object.assign(S, L.skinSave(S, x, 'h-' + uid(), L.day(), from)); save(); toast('Gespeichert'); actions.skinEdit();
   },
   skinDrop: () => actions.dropSkin(V.f.id),
