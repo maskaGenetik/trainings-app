@@ -9,11 +9,29 @@ const FOOD = (() => {
   const load = () => names ||= get('db/namen.txt').then(r => r.text()).then(t => t.split('\n').map(z => { const [code, name, brand, kcal, p, ml] = z.split('\t'); return { code, name, brand, kcal: +kcal, p: +p, unit: ml === '1' ? 'ml' : 'g', s: ' ' + plain(name + ' ' + brand) }; })).catch(e => { names = null; throw e; });
   // Alle Wörter müssen vorkommen. Treffer am Wortanfang zuerst, sonst nach Verbreitung (Reihenfolge der Datei).
   const search = async q => { const w = plain(q).split(/\s+/).filter(Boolean), hit = (await load()).filter(x => w.every(t => x.s.includes(t))), top = x => w.every(t => x.s.includes(' ' + t)); return [...hit.filter(top), ...hit.filter(x => !top(x))].slice(0, 30); };
-  return { plain, product, search };
+  // Grundnahrungsmittel und Gerichte aus dem Bundeslebensmittelschlüssel, Werte je 100 g; einmal geladen auch ohne Internet da
+  let basics = null, wait = null;
+  const base = () => wait ||= get('db/bls.txt').then(r => r.text()).then(t => { basics = t.trim().split('\n').map(z => { const [c, name, ...v] = z.split('\t'), [kcal, p, k, f, sat, fib, sug] = v.map(x => x === '' ? null : +x); return { id: 'bls-' + c, name, kcal, p, c: k, f, sat: sat ?? null, fib: fib ?? null, sug: sug ?? null, unit: 'g', portion: 100, brand: '', code: '', src: 'bls', l: parts(name), dish: /^[XY]/.test(c) }; }); }).catch(e => { wait = null; throw e; });
+  // Alltagswörter, die dort anders heißen
+  const ALIAS = { ei: 'huhnerei', eier: 'huhnerei', eiweiss: 'eiklar', brokkoli: 'broccoli', huttenkase: 'korniger frischkase', haferflocken: 'hafer flocken', hahnchenbrust: 'hahnchen brust', putenbrust: 'pute brust', rinderhack: 'rind hackfleisch', rinderhackfleisch: 'rind hackfleisch', schweinehack: 'schwein hackfleisch', hack: 'hackfleisch', quark: 'speisequark', paprika: 'gemusepaprika', zwiebel: 'speisezwiebel', zwiebeln: 'speisezwiebel', toast: 'toastbrot', sahne: 'schlagsahne', nudeln: 'teigwaren', spaghetti: 'teigwaren', pasta: 'teigwaren' };
+  const ENDS = ['n', 'en', 'e', 's', 'er', 'r'], parts = s => plain(s).replace(/-(?=[a-z])/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  const ask = q => { const w = parts(q); return w.some(x => Object.hasOwn(ALIAS, x)) ? [w, w.flatMap(x => Object.hasOwn(ALIAS, x) ? ALIAS[x].split(' ') : x)] : [w]; };
+  // Wie gut die Wörter eines Namens zur Suche passen: 0 ist am besten, null kein Treffer. Ganze Wörter (auch Mehrzahl) vor Wortanfang vor Wortteil, vorn im Namen vor hinten
+  const fit = (qs, l) => qs.reduce((best, q) => {
+    let sum = 0;
+    for (const w of q) {
+      let b = 9; l.forEach((t, i) => { const at = Math.min(i, 3) * .5; if (t === w || t.length > 1 && w.startsWith(t) && ENDS.includes(w.slice(t.length))) b = Math.min(b, at); else if (t.startsWith(w)) b = Math.min(b, 3 + at); else if (w.length > 2 && t.includes(w)) b = Math.min(b, 6); });
+      if (b === 9) return best; sum += b;
+    }
+    return best == null ? sum : Math.min(best, sum);
+  }, null);
+  const matches = q => { const qs = ask(q); return s => fit(qs, parts(s)) != null; };
+  const basic = q => { const qs = ask(q); return (basics || []).map(f => [fit(qs, f.l), f]).filter(x => x[0] != null).map(([r, f]) => [r + (f.dish ? 2 : 0) - (f.l.includes('roh') || f.l.includes('gekocht') ? .3 : 0), f]).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).map(x => x[1]); };
+  return { plain, product, search, base, basic, matches, ready: () => !!basics, byId: id => basics?.find(f => f.id === id) };
 })();
 
 const ICON = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const foodById = id => allFood().find(f => f.id === id) || S.recipes.filter(r => r.id === id).map(L.recipeFood)[0];
+const foodById = id => allFood().find(f => f.id === id) || S.recipes.filter(r => r.id === id).map(L.recipeFood)[0] || FOOD.byId(id);
 const per = f => f.unit === 'Stück' || f.unit === 'Portion' ? f.unit : '100 ' + f.unit;
 const foodRow = (f, a = 'takeFood', id = f.id) => `<button class="frow" data-a="${a}" data-id="${esc(id)}"><span>${esc(f.name)}</span><span class="soft">${[esc(f.brand || ''), `${int(f.kcal)} kcal je ${per(f)}`].filter(Boolean).join(' · ')}</span></button>`;
 const rows = l => `<div class="card rows">${l.join('')}</div>`;
@@ -35,13 +53,15 @@ function foodHits() {
     else body = (S.recipes.length ? short(S.recipes.map(L.recipeFood).reverse()) : '') + '<button class="wide" data-a="newRecipe">Neues Rezept anlegen</button>' + (S.recipes.length ? all('rez', 'Rezepte') : '');
     return `<div class="aims sw" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
   }
-  const w = q.split(/\s+/), hit = f => { const s = FOOD.plain(f.name + ' ' + (f.brand || '')); return w.every(t => s.includes(t)); }, all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
-  const own = [...new Map(all.filter(hit).map(f => [f.id, f])).values()].slice(0, 12), db = V.db, known = new Set(S.foods.map(f => f.code).filter(Boolean)), list = (db?.list || []).filter(x => !known.has(x.code));
+  const m = FOOD.matches(q), hit = f => m(f.name + ' ' + (f.brand || '')), all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
+  const mine = [...new Map(all.filter(hit).map(f => [f.id, f])).values()].slice(0, 12), seen = new Set(mine.flatMap(f => [f.id, f.name])), own = [...mine, ...FOOD.basic(q).filter(f => !seen.has(f.id) && !seen.has(f.name)).slice(0, 15)], db = V.db, known = new Set(S.foods.map(f => f.code).filter(Boolean)), list = (db?.list || []).filter(x => !known.has(x.code));
   return (own.length ? `<h3>Eigene und Grundnahrungsmittel</h3>${rows(own.map(f => foodRow(f)))}` : '')
     + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`) + quick;
 }
 // Lange Listen: genau fünf Einträge sichtbar, der Rest durch Wischen in der Liste
 function fitLast() { document.querySelectorAll('.last,.many').forEach(l => { const b = l.children, n = +l.dataset.n || 5; if (b.length > n) l.style.maxHeight = b[n].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }); }
+// Lädt die Grundnahrungsmittel beim ersten Öffnen der Suche nach
+const loadBasics = () => { if (!FOOD.ready()) FOOD.base().then(() => { if (V.view === 'foodPick' && V.q.trim()) showHits(); }).catch(() => {}); };
 const showHits = () => { const h = $('#fhits'); if (h) h.innerHTML = foodHits(); };
 let findT = 0, findN = 0;
 function findFood(ms) {
@@ -50,7 +70,7 @@ function findFood(ms) {
 }
 // Lebensmittel in der Form, in der es gespeichert wird
 const toStore = f => ({ id: f.id, name: f.name, ...Object.fromEntries([...L.MACROS, ...L.EXTRA].map(k => [k, f[k] ?? null])), unit: f.unit, portion: f.portion, brand: f.brand || '', code: f.code || '', src: f.src || '' });
-const keepFood = f => { if (f.src === 'off' && !S.foods.some(x => x.id === f.id)) S.foods.push(toStore(f)); };
+const keepFood = f => { if (f.src && !S.foods.some(x => x.id === f.id)) S.foods.push(toStore(f)); };
 const openFood = f => { const l = [...S.log].reverse().find(e => e.food === f.id && e.unit === f.unit && e.amount); go({ ...V, view: 'amount', miss: null, f, amount: l ? cntOf(l) : f.portion, u: l ? viaOf(l) : f.unit }); };
 async function openCode(code) {
   const own = S.foods.find(f => f.code === code); if (own) return openFood(own);
@@ -66,6 +86,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && $(
 
 Object.assign(views, {
   foodPick() {
+    loadBasics();
     return `${headBack(V.rec ? 'Zutat wählen' : MEALS[V.meal], V.rec ? 'toRecipe' : 'toFood')}<div class="find flat"><input id="fq" type="search" data-f="fq" value="${esc(V.q)}" placeholder="Lebensmittel suchen, z.B. Magerquark" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="find" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
       <div class="pair"><button data-a="scan">${ICON('<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"/>')}Barcode scannen</button><button data-a="newFood">${ICON('<path d="M12 5v14M5 12h14"/>')}Selbst hinzufügen</button></div>
       <div id="fhits">${foodHits()}</div>`;
@@ -83,7 +104,7 @@ Object.assign(views, {
   amount() {
     const f = V.f, r = f.unit === 'Portion', fav = S.favs.includes(f.id), us = L.unitsOf(f);
     return `<div class="row top"><h1>${esc(f.name)}</h1>${V.rec ? '' : `<button class="icon star" data-a="fav" aria-pressed="${fav}" aria-label="Favorit">${ICON('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>')}</button>`}${backBtn('toPick')}</div>
-      ${f.brand || f.src === 'off' ? `<p class="soft">${[esc(f.brand || ''), f.src === 'off' ? 'Open Food Facts' : ''].filter(Boolean).join(' · ')}</p>` : ''}
+      ${f.brand || f.src ? `<p class="soft">${[esc(f.brand || ''), f.src === 'off' ? 'Open Food Facts' : f.src === 'bls' ? 'Bundeslebensmittelschlüssel' : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <div class="qty"><label>Menge<input id="amt" data-f="amt" inputmode="decimal" autocomplete="off" value="${fmt3(V.amount)}"></label><label>Einheit<select id="amu">${us.map(u => `<option value="${u}" ${u === V.u ? 'selected' : ''}>${u !== 'Portion' ? u : r ? 'Portionen' : `Portionen (${fmt(f.portion)} ${f.unit})`}</option>`).join('')}</select></label></div><p class="soft" id="amNote" role="status">${mlNote()}</p>
       <section class="card" id="calc"><h2>Nährwerte je ${per(f)}</h2>${calc()}</section><button class="quiet mid hot" data-a="${r ? 'editRecipe' : 'editFood'}">${r ? 'Rezept bearbeiten' : 'Nährwerte anpassen'}</button>
       <button class="wide main" data-a="saveAmt">${saveText()}</button>`;

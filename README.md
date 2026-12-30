@@ -4,9 +4,9 @@ Trainings- und Ernährungstagebuch für das Handy mit fünf Bereichen: Übersich
 
 **Daten:** Alle Einträge bleiben im Speicher des Geräts. Die App sendet nichts. Backups gehören nicht in dieses Repository.
 
-**Quelle:** Ballaststoffe, Zucker und gesättigte Fettsäuren der Grundnahrungsmittel beruhen auf: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0, https://blsdb.de, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), gerundet und angepasst (siehe `logic.js`).
+**Quelle:** `db/bls.txt` (7.137 Grundnahrungsmittel und Gerichte, Werte je 100 g) sowie Ballaststoffe, Zucker und gesättigte Fettsäuren der eingebauten Grundnahrungsmittel beruhen auf: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0, https://blsdb.de, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), ausgewählt, gerundet (Spuren als 0) und angepasst (siehe `logic.js`).
 
-**Produktdaten:** Der Ordner `db` enthält deutsche Produkte aus [Open Food Facts](https://de.openfoodfacts.org) (Stand siehe `db/stand.json`), ausgewählt, geprüft und gerundet. Diese Daten stehen unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Die App lädt sie nur von ihrer eigenen Adresse; Suchbegriffe bleiben auf dem Gerät.
+**Produktdaten:** Der Ordner `db` enthält außer `bls.txt` deutsche Produkte aus [Open Food Facts](https://de.openfoodfacts.org) (Stand siehe `db/stand.json`), ausgewählt, geprüft und gerundet. Diese Daten stehen unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Die App lädt sie nur von ihrer eigenen Adresse; Suchbegriffe bleiben auf dem Gerät.
 
 **Übungsfiguren:** `figur.js` zeichnet für jede mitgelieferte Übung eine kleine Bewegung aus Gelenkpunkten. Kräftiges Orange sind die Hauptmuskeln, der helle Ton die Hilfsmuskeln. Zuordnung nach [ExRx.net](https://exrx.net) und [free-exercise-db](https://github.com/yuhonas/free-exercise-db), teils eigene Einordnung. Bei „Bewegung reduzieren“ steht das Bild still.
 
