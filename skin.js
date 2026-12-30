@@ -35,18 +35,19 @@ views.skinEdit = () => {
 };
 views.skinForm = () => {
   const f = V.f, box = (type, name, v, t, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${t}</span></label>`;
-  return `<div class="narrow skf">${headBack(f.id ? 'Schritt bearbeiten' : 'Neuer Schritt', f.id || S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin')}
-      <div class="sup skp"><label>Art des Produkts<select id="ss">${L.SKIN.map(s => `<option ${s === f.step ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+  return `<div class="narrow skf">${headBack(f.id ? 'Produkt bearbeiten' : 'Neues Produkt', f.id || S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin')}
+      <div class="sup skp"><label><span class="vh">Art des Produkts</span><select id="ss">${L.SKIN.map(s => `<option ${s === f.step ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <input id="sn" maxlength="60" autocomplete="off" placeholder="Produktname (optional)" aria-label="Produktname (optional)" value="${esc(f.name)}">
       <input id="sb" maxlength="60" autocomplete="off" placeholder="Marke (optional)" aria-label="Marke (optional)" value="${esc(f.brand || '')}"></div>
-      <fieldset><legend>Wann</legend><div class="pick bar">${Object.entries(SLOTS).map(([t, [n]]) => box('checkbox', 'sslot', t, n, f[t])).join('')}</div></fieldset>
-      <fieldset><legend>Tage</legend><div class="pick bar wd">${WD.map((n, i) => box('checkbox', 'sday', i, n, f.days.includes(i))).join('')}</div></fieldset>
-      <button class="quiet mid hot free" data-a="skinSave">Speichern</button>${f.id ? '<button class="quiet mid" data-a="skinDrop">Schritt entfernen</button>' : ''}</div>`;
+      <fieldset><legend class="vh">Wann</legend><div class="pick tz">${Object.entries(SLOTS).map(([t, [n]]) => box('checkbox', 'sslot', t, slotIcon(t, t) + n, f[t])).join('')}</div></fieldset>
+      <fieldset><legend class="vh">Tage</legend><div class="pick wd">${WD.map((n, i) => box('checkbox', 'sday', i, n, f.days.includes(i))).join('')}</div></fieldset>
+      <button class="quiet mid hot free" data-a="skinSave">Speichern</button>${f.id ? '<button class="quiet mid" data-a="skinDrop">Produkt entfernen</button>' : ''}</div>`;
 };
 Object.assign(actions, {
   toSkin: () => go({ tab: 'skin', d: V.d }),
   skinEdit: () => go({ tab: 'skin', d: V.d, view: 'skinEdit' }),
-  skinNew: () => go({ tab: 'skin', d: V.d, view: 'skinForm', f: { id: null, step: L.SKIN[0], name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6] } }),
+  // Noch keine Art gewählt: Der Hinweistext liegt über der leeren Auswahl und steht nicht in der Liste
+  skinNew() { go({ tab: 'skin', d: V.d, view: 'skinForm', f: { id: null, step: '', name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6] } }); const s = $('#ss'); s.selectedIndex = -1; s.parentElement.classList.add('leer'); s.onchange = () => s.parentElement.classList.remove('leer'); },
   skinForm(d) { const x = S.skin.find(o => o.id === d.id); if (x) go({ tab: 'skin', d: V.d, view: 'skinForm', f: structuredClone(x) }); },
   skinBase() { V.d = L.day(); S.skin = [['Reinigung', true, true], ['Feuchtigkeitspflege', true, true], ['Sonnenschutz', true, false]].map(([step, am, pm]) => ({ id: 'h-' + uid(), step, name: '', am, pm, days: [0, 1, 2, 3, 4, 5, 6], from: V.d, to: null })); save(); actions.toSkin(); },
   skinTick(d) {
@@ -61,6 +62,7 @@ Object.assign(actions, {
   },
   skinSave() {
     const on = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value), slot = on('sslot'), days = on('sday').map(Number);
+    if (!$('#ss').value) return toast('Wähle die Art des Produkts.');
     if (!slot.length) return toast('Wähle morgens, abends oder beides.');
     if (!days.length) return toast('Wähle mindestens einen Tag.');
     // Neues gilt ab heute, beim Bearbeiten bleibt der Beginn
