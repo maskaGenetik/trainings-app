@@ -89,7 +89,7 @@ Object.assign(views, {
   foodForm() {
     const f = V.f, q = V.mode === 'quick', e = V.mode === 'entry', free = q || e, amt = e && f.amount != null, own = S.foods.some(x => x.id === f.id), pu = f.pu || f.unit;
     // Der Hinweistext steht im leeren Feld; ist es ausgefüllt, erscheint er klein darüber
-    const fl = (id, t, v, o = 'inputmode="decimal"') => `<label class="fl"><span>${t}</span><input id="${id}" ${o} autocomplete="off" placeholder="${t}" value="${v}"></label>`, nu = (id, t, k) => fl(id, t, fmt(f[k])), opt = (l, on) => l.map(([v, t]) => `<option value="${v}" ${v === on ? 'selected' : ''}>${t}</option>`).join('');
+    const nu = (id, t, k) => fl(id, t, fmt(f[k])), opt = (l, on) => l.map(([v, t]) => `<option value="${v}" ${v === on ? 'selected' : ''}>${t}</option>`).join('');
     return `${headBack(q ? 'Nährwerte eintragen' : e ? 'Eintrag ändern' : own || f.src || f.id.startsWith('b-') ? 'Nährwerte anpassen' : 'Selbst hinzufügen', e ? 'toFood' : 'toPick')}<div class="sup skp ff">
       ${fl('fn', q ? 'Name (optional)' : 'Name', esc(f.name), 'maxlength="80"')}
       ${free ? '' : `${fl('fb', 'Marke (optional)', esc(f.brand || ''), 'maxlength="60"')}${f.code ? `<p class="soft">Barcode ${esc(f.code)}</p>` : ''}
@@ -295,6 +295,14 @@ const saveText = () => { const b = baseAmt(); return (V.rec ? 'Zum Rezept hinzuf
 const mlNote = () => V.f.dens || !L.unitsOf(V.f).includes('ml') || V.u === 'Portion' || ['ml', 'L'].includes(V.u) === (V.f.unit === 'ml') ? '' : '1 ml wird als 1 g gerechnet';
 const setFiber = g => [...S.fiber.filter(x => x.d !== V.d), { d: V.d, g }].sort((x, y) => x.d.localeCompare(y.d));
 // Fenster mit Eingabefeldern: check speichert und liefert true, wenn alles stimmt. Ergebnis: 'ja', Wert eines anderen Knopfs oder null
+// Kopf eines Fensters: Titel und X; Speichern als Link; Feld mit Hinweistext, der ausgefüllt klein darüber steht
+const winHead = t => `<div class="whead"><h2>${t}</h2><button class="icon pen" value="" aria-label="Schließen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`, winSave = (t = 'Speichern') => `<button class="quiet mid hot free" value="ja">${t}</button>`;
+const fl = (id, t, v, o = 'inputmode="decimal"') => `<label class="fl"><span>${t}</span><input id="${id}" ${o} autocomplete="off" placeholder="${t}" value="${v}"></label>`;
+// Fenster öffnen, ohne dass ein Eingabefeld aktiv wird: Die Bildschirmtastatur kommt erst beim Antippen eines Feldes
+function showWin(d) {
+  if (!d.querySelector('[autofocus]')) { const h = d.querySelector('h2') || d.querySelector('button'); if (h) { h.tabIndex = h.tagName === 'BUTTON' ? 0 : -1; h.setAttribute('autofocus', ''); } }
+  d.showModal(); if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) document.activeElement.blur();
+}
 function sheet(html, check) {
   return new Promise(res => {
     const d = $('#dlg'); let out = null; const done = () => { if (check()) { out = 'ja'; d.close(); } };
@@ -302,7 +310,7 @@ function sheet(html, check) {
     d.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.value === 'ja') done(); else { out = b.value || null; d.close(); } };
     d.onkeydown = e => { if (e.key === 'Enter' && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); done(); } };
     d.oncancel = null; d.onclose = () => { d.onkeydown = null; res(out); };
-    d.showModal();
+    showWin(d);
   });
 }
 // Fenster, das von unten hochkommt; schließen durch Wegwischen nach unten, Tipp auf den Griff oder daneben
@@ -403,7 +411,7 @@ Object.assign(actions, {
   },
   async setBurn() {
     const k = L.kcalDay(S, V.d);
-    const v = await askValue({ title: 'Verbrannte Kalorien', text: 'Summe für diesen Tag, zum Beispiel vom Training. Sie erhöht, was du noch essen kannst.', label: 'Verbrannt in kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.burned || ''}"`, ok: 'Speichern', check: x => !x || (num(x) != null && num(x) <= 9000) ? '' : 'Bitte gib einen Wert zwischen 0 und 9000 kcal ein.' });
+    const v = await askValue({ title: 'Verbrannte Kalorien', text: 'Summe für diesen Tag, zum Beispiel vom Training. Sie erhöht, was du noch essen kannst.', label: 'Verbrannte kcal', attr: `inputmode="numeric" autocomplete="off" value="${k.burned || ''}"`, ok: 'Speichern', check: x => !x || (num(x) != null && num(x) <= 9000) ? '' : 'Bitte gib einen Wert zwischen 0 und 9000 kcal ein.' });
     if (v != null) { const n = Math.round(num(v) || 0); S.burn = n ? L.setDay(S.burn, V.d, { kcal: n }) : S.burn.filter(x => x.d !== V.d); save(); render(true); toast('Gespeichert'); }
   },
   supps: () => go({ tab: 'food', view: 'supps', d: V.d }),
@@ -411,7 +419,7 @@ Object.assign(actions, {
   suppMove(d) { const l = L.suppList(S).map(x => ({ ...x })), k = l.findIndex(x => x.id === d.id), j = k + +d.n; if (k < 0 || !l[j]) return; [l[k], l[j]] = [l[j], l[k]]; S.supps = l; save(); render(true); refocusMove('suppMove', d); },
   async suppEdit(d) {
     const l = L.suppList(S), x = l.find(q => q.id === d.id) || { id: 's-' + uid(), name: '', on: true, own: true, dose: null, unit: 'mg', week: false }, neu = !d.id;
-    const offen = sheet(`<div class="row shead" ${neu ? '' : 'tabindex="-1" autofocus'}><div class="ttl"><textarea id="sn" rows="1" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Name" aria-label="Name" ${neu ? 'autofocus' : ''}>${esc(x.name)}</textarea></div><div class="sbtn"><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>${neu ? '' : `<button class="icon pen" value="weg" aria-label="Löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`}</div></div>
+    const offen = sheet(`<div class="row shead" tabindex="-1" autofocus><div class="ttl"><textarea id="sn" rows="1" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Name" aria-label="Name">${esc(x.name)}</textarea></div><div class="sbtn"><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>${neu ? '' : `<button class="icon pen" value="weg" aria-label="Löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`}</div></div>
       <div class="grid two sup"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
       <label class="sup">Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.on && x.week ? 'selected' : ''}>Einmal pro Woche</option>${neu ? '' : `<option value="aus" ${x.on ? '' : 'selected'}>Pausiert</option>`}</select></label><p class="err" id="se" role="status"></p>
       <button class="text" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>`, () => {
@@ -442,7 +450,7 @@ Object.assign(actions, {
   drink(d) { S.water = L.setDay(S.water, V.d, { ml: Math.min(15000, Math.max(0, L.waterDay(S, V.d).ml + +d.id)) }).filter(x => x.ml); save(); render(true); refocus('drink', d.id); },
   async water() {
     const w = L.waterDay(S, V.d), day = V.d;
-    if (await sheet(`<h2>Wasser</h2><label>Getrunken in Litern<input id="wa" inputmode="decimal" autocomplete="off" value="${w.ml ? liter(w.ml) : ''}" placeholder="0" aria-describedby="we"></label><label>Tagesziel in Litern<input id="wg" inputmode="decimal" autocomplete="off" value="${liter(w.goal)}" aria-describedby="we"></label><p class="err" id="we" role="status"></p><button class="main" value="ja">Speichern</button><button value="">Abbrechen</button>`, () => {
+    if (await sheet(`<div class="wform frage">${winHead('Wasser')}<div class="ff zwei">${fl('wa', 'Getrunken (L)', w.ml ? liter(w.ml) : '', 'inputmode="decimal" aria-describedby="we"')}${fl('wg', 'Tagesziel (L)', liter(w.goal), 'inputmode="decimal" aria-describedby="we"')}</div><p class="err" id="we" role="status"></p>${winSave()}</div>`, () => {
       const a = $('#wa').value.trim() ? num($('#wa').value) : 0, g = num($('#wg').value), badA = a == null || a > 15, badG = g == null || g < .5 || g > 10;
       [['#wa', badA], ['#wg', badG]].forEach(([q, bad]) => bad ? $(q).setAttribute('aria-invalid', 'true') : $(q).removeAttribute('aria-invalid'));
       if (badA || badG) { $('#we').textContent = badA ? 'Bitte gib 0 bis 15 Liter ein.' : 'Bitte gib ein Ziel von 0,5 bis 10 Litern ein.'; $(badA ? '#wa' : '#wg').focus(); return false; }
@@ -455,7 +463,7 @@ Object.assign(actions, {
   restDay() { const d = L.day(), on = S.rest.some(x => x.d === d); S.rest = on ? S.rest.filter(x => x.d !== d) : L.setDay(S.rest, d, {}); save(); render(true); toast(on ? 'Ruhetag entfernt' : 'Ruhetag eingetragen'); $('[data-a=restDay]')?.focus({ preventScroll: true }); },
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
   // Die Lizenzen der Daten und Bilder verlangen, dass Quelle und Lizenz in der App auffindbar bleiben.
-  sources: () => sheet(`<h2>Quellen</h2><p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Grundnahrungsmittel und Gerichte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Muskeln je Übung: <a href="https://exrx.net" target="_blank" rel="noopener noreferrer">ExRx.net</a> und <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer">free-exercise-db</a>, teils eigene Einordnung.</p><button value="" autofocus>Schließen</button>`, () => true),
+  sources: () => sheet(`<div class="wform frage">${winHead('Quellen')}<p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Grundnahrungsmittel und Gerichte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Muskeln je Übung: <a href="https://exrx.net" target="_blank" rel="noopener noreferrer">ExRx.net</a> und <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer">free-exercise-db</a>, teils eigene Einordnung.</p></div>`, () => true),
   look: d => go({ tab: 'over', view: 'look', id: d.id }),
   // Freies Workout als Routine: Sätze wie trainiert, Startgewicht ist das schwerste; das Training zählt danach zur neuen Routine
   async asRoutine(d) {
@@ -483,7 +491,7 @@ Object.assign(actions, {
       if (noKg || noDay) { $('#be').textContent = noKg ? 'Bitte gib ein Gewicht zwischen 20 und 400 kg ein.' : twin ? 'Für diesen Tag gibt es schon einen Eintrag.' : 'Bitte prüfe das Datum.'; $(noKg ? '#bkg' : '#bd').focus(); return false; }
       S.body = [...S.body.filter(x => x.d !== day && x.d !== old?.d), { d: day, kg }]; if (V.view === 'weights') V.mon = day.slice(0, 7); return true;
     });
-    $('#bkg').focus(); const out = await p;
+    const out = await p;
     if (out === 'weg') { S.body = S.body.filter(x => x.d !== old.d); V.mon = old.d.slice(0, 7); }
     if (out) { save(); render(true); toast(out === 'weg' ? 'Eintrag gelöscht' : old ? 'Gespeichert' : 'Gewicht eingetragen'); }
     old ? refocus('weigh', old.d) : $('[data-a=weigh]')?.focus({ preventScroll: true });

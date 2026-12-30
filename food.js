@@ -141,11 +141,11 @@ Object.assign(actions, {
   toRecipe: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'recipe' }),
   addIng: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'foodPick', q: '', rec: true }),
   async ing(d) {
-    const i = rec.items[d.id], out = await sheet(`<h2>${esc(i.name)}</h2><label>${cntLabel(i)}<input id="ia" inputmode="decimal" autocomplete="off" value="${fmt3(cntOf(i))}"></label><p class="err" id="ie" role="status"></p><button class="main" value="ja">Speichern</button><button class="text" value="weg">Löschen</button><button value="">Abbrechen</button>`, () => {
+    const i = rec.items[d.id], out = await sheet(`<div class="wform frage">${winHead(esc(i.name))}<div class="ff">${fl('ia', cntLabel(i), fmt3(cntOf(i)))}</div><p class="err" id="ie" role="status"></p>${winSave()}</div>`, () => {
       const a = num($('#ia').value); if (!a) { $('#ie').textContent = 'Bitte prüfe die Menge.'; return false; }
       const f = foodById(i.food), k = a / cntOf(i), nu = recount(i, a); Object.assign(i, f && f.unit === i.unit ? L.portion(f, nu.amount) : Object.fromEntries([...L.MACROS, ...L.EXTRA].map(q => [q, i[q] == null ? null : Math.round(i[q] * k * 10) / 10])), nu); return true;
     });
-    if (out === 'weg') return actions.dropIng(+d.id); if (out) render(true);
+    if (out) render(true);
   },
   dropIng(k) { const [i] = rec.items.splice(k, 1), r = rec; render(true); toast(`${i.name} gelöscht`, () => { r.items.splice(k, 0, i); if (V.view === 'recipe' && rec === r) render(true); }); },
   saveRecipe() {

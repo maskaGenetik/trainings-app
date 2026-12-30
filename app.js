@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.4.1';
+const KEY = 'trainings-app:v1', VERSION = '3.5.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -62,13 +62,13 @@ function ask(title, text, options) { // options: [[Wert, Text, Klasse]]
 function askValue({ title, text, label, attr, ok, check }) {
   return new Promise(res => {
     const d = $('#dlg');
-    d.innerHTML = `<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}<label for="dv">${esc(label)}</label><input id="dv" aria-describedby="dve" ${attr}><p class="err" id="dve"></p><button class="main" value="ja">${esc(ok)}</button><button value="">Abbrechen</button>`;
+    d.innerHTML = `<div class="wform frage">${winHead(esc(title))}${text ? `<p>${esc(text)}</p>` : ''}<div class="ff"><label class="fl"><span>${esc(label)}</span><input id="dv" aria-describedby="dve" placeholder="${esc(label)}" ${attr}></label></div><p class="err" id="dve"></p>${winSave(esc(ok))}</div>`;
     let out = null; const i = $('#dv');
     const done = () => { const e = check(i.value.trim()); if (e) { $('#dve').textContent = e; i.setAttribute('aria-invalid', 'true'); i.focus(); } else { out = i.value.trim(); d.close(); } };
     d.onclick = e => { const b = e.target.closest('button'); if (b) b.value ? done() : d.close(); };
     d.onkeydown = e => { if (e.key === 'Enter' && e.target === i) { e.preventDefault(); done(); } };
     d.oncancel = null; d.onclose = () => { d.onkeydown = null; res(out); };
-    d.showModal();
+    showWin(d);
   });
 }
 
