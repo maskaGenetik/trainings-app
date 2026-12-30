@@ -259,7 +259,7 @@ const L = (() => {
     });
     const out = {
       app: 'trainings-app', v: 1,
-      exercises: arr(x.exercises, 'Übungen').map(e => ({ id: str(e.id, 'Übung'), name: str(e.name, 'Übung'), group: GROUPS.includes(e.group) ? e.group : 'Sonstiges', step: n(e.step, 'Schritt') || 2.5, unit: e.unit === 'Sek.' ? 'Sek.' : 'Wdh.' })),
+      exercises: arr(x.exercises, 'Übungen').map(e => ({ id: str(e.id, 'Übung'), name: str(e.name, 'Übung'), group: GROUPS.includes(e.group) ? e.group : 'Sonstiges', step: n(e.step, 'Schritt') || 2.5, unit: e.unit === 'Sek.' ? 'Sek.' : 'Wdh.', ...(e.gone === true ? { gone: true } : {}) })),
       workouts: arr(x.workouts, 'Workouts').map(w => ({ id: str(w.id, 'Workout'), name: str(w.name, 'Workout'), items: arr(w.items, 'Workout').map(i => ({ ex: str(i.ex, 'Übung'), sets: int(i.sets, 'Sätze'), lo: int(i.lo, 'Bereich'), hi: int(i.hi, 'Bereich'), weight: opt(i.weight, 'Gewicht'), ...(Number.isInteger(i.warm) && i.warm >= 0 && i.warm <= 20 ? { warm: i.warm } : {}) })) })),
       sessions: arr(x.sessions, 'Trainings').map(session),
       active: x.active ? session(x.active) : null,

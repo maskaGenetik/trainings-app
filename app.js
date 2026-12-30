@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.10.6';
+const KEY = 'trainings-app:v1', VERSION = '3.11.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -73,6 +73,8 @@ function askValue({ title, text, label, attr, ok, check }) {
 }
 
 const allEx = () => [...new Map([...L.LIB, ...S.exercises].map(e => [e.id, e])).values()];
+// Gelöschte eigene Übungen, die noch in Trainings oder Routinen stecken, bleiben als „gone“ für Name und Einheit gespeichert
+const isOwn = e => !L.LIB.some(x => x.id === e.id), ownEx = () => S.exercises.filter(e => !e.gone && isOwn(e));
 const exOf = i => allEx().find(e => e.id === i.ex) || { id: i.ex, name: i.name || i.ex, group: 'Sonstiges', step: 2.5, unit: 'Wdh.' };
 const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5); return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`; };
 const backupDue = () => (S.sessions.length || S.log.length || S.skin.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
@@ -115,6 +117,7 @@ const views = {
       <div class="rout"><h2>Routinen</h2><button class="icon plusr" data-a="newW" aria-label="Neue Routine anlegen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
       ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neue Routine')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
       ${w || '<p class="soft">Noch keine Routinen</p>'}
+      <button class="quiet" data-a="exs">Übungen verwalten</button>
       ${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg im Profil wieder ein Backup an.</p>' : ''}`;
   },
   workout() {
@@ -134,12 +137,18 @@ const views = {
   },
   exercise() {
     const e = V.e;
-    return `${headBack(V.isNewEx ? 'Eigene Übung' : 'Übung anpassen', 'back')}
-      <label>Name<input id="ename" maxlength="60" value="${esc(e.name)}"></label><br>
-      <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option value="${g}" ${g === e.group ? 'selected' : ''}>${esc(L.groupName(g))}</option>`).join('')}</select></label><br>
-      <label>Gezählt wird in<select id="eunit"><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label><br>
-      <label>Kleinste Gewichtsstufe in kg<input id="estep" inputmode="decimal" value="${fmt(e.step)}"></label><br>
-      <button class="wide main" data-a="saveEx">Speichern</button>`;
+    return `<div class="row top"><h1>${V.isNewEx ? 'Eigene Übung' : 'Übung bearbeiten'}</h1>${backBtn('back')}${!V.isNewEx && isOwn(e) ? `<button class="icon pen lback" data-a="delEx" aria-label="Übung löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : ''}</div>
+      <div class="sup skp ff exf">${fl('ename', 'Name', esc(e.name), 'maxlength="60"')}
+      <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option value="${g}" ${g === e.group ? 'selected' : ''}>${esc(L.groupName(g))}</option>`).join('')}</select></label>
+      <label>Gezählt wird in<select id="eunit"><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label>
+      ${fl('estep', 'Kleinste Gewichtsstufe in kg', fmt(e.step))}</div>
+      <button class="quiet mid hot free" data-a="saveEx">Speichern</button>`;
+  },
+  // Eigene Übungen: antippen zum Bearbeiten, wischen zum Löschen
+  exs() {
+    const l = ownEx().sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return `${headBack('Übungen verwalten', 'back')}<div class="rout"><h2>Eigene Übungen</h2><button class="icon plusr" data-a="newEx" aria-label="Neue Übung erstellen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
+      ${l.length ? plainRows(l.map(e => `<div class="swipe" data-k="ex" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button class="frow" data-a="editEx" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${esc(L.groupName(e.group))}</span></button></div></div>`)) : '<p class="soft">Noch keine eigenen Übungen</p>'}`;
   },
   session() {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
@@ -164,7 +173,7 @@ const views = {
 };
 function hits() {
   const q = V.q.trim().toLowerCase(), taken = V.from === 'live' ? S.active.items.map(i => i.ex) : V.from === 'more' ? [] : V.w.items.map(i => i.ex);
-  const f = allEx().filter(e => !taken.includes(e.id) && `${e.name} ${e.group} ${L.groupName(e.group)}`.toLowerCase().includes(q));
+  const f = allEx().filter(e => !e.gone && !taken.includes(e.id) && `${e.name} ${e.group} ${L.groupName(e.group)}`.toLowerCase().includes(q));
   return L.GROUPS.map(g => { const x = f.filter(e => e.group === g); return x.length ? `<h3>${esc(L.groupName(g))}</h3><div class="xrows">${x.map(e => `<button data-a="take" data-id="${esc(e.id)}">${exPic(e.id)}<span>${esc(e.name)}</span></button>`).join('')}</div>` : ''; }).join('') || '<p class="soft">Nichts gefunden.</p>';
 }
 function draw() { const c = $('#chart'); if (c && V.chart) drawFine(c); }
@@ -241,7 +250,9 @@ const actions = {
   pickLive: () => go({ tab: 'train', view: 'pick', from: 'live', q: '' }),
   // Derzeit ohne Knopf in der App: öffnet die Übungsliste zum Ändern von Name und Gewichtsstufe.
   exList: () => go({ tab: 'prof', view: 'pick', from: 'more', q: '' }),
-  back() { go(V.view === 'exercise' ? { ...V, view: 'pick' } : V.from === 'w' ? { ...V, view: 'workout' } : V.from === 'live' ? { tab: 'train', view: 'session' } : { tab: 'prof' }); },
+  exs: () => go({ tab: 'train', view: 'exs', from: 'own', q: '' }),
+  editEx: d => go({ ...V, view: 'exercise', e: { ...S.exercises.find(x => x.id === d.id) }, isNewEx: false }),
+  back() { go(V.view === 'exercise' ? { ...V, view: V.from === 'own' ? 'exs' : 'pick' } : V.from === 'own' ? { tab: 'train' } : V.from === 'w' ? { ...V, view: 'workout' } : V.from === 'live' ? { tab: 'train', view: 'session' } : { tab: 'prof' }); },
   take(d) {
     const e = allEx().find(x => x.id === d.id);
     if (V.from === 'more') return go({ ...V, view: 'exercise', e: { ...e }, isNewEx: false });
@@ -252,14 +263,24 @@ const actions = {
   // Die Liste filtert schon beim Tippen: Die Lupe schließt die Tastatur oder setzt den Cursor ins leere Feld
   findEx() { V.q.trim() ? $('#q').blur() : $('#q').focus(); },
   newEx: () => go({ ...V, view: 'exercise', isNewEx: true, e: { id: 'eigen-' + uid(), name: V.q.trim().slice(0, 60), group: 'Sonstiges', step: 2.5, unit: 'Wdh.' } }),
+  async wipeEx(id) {
+    const e = ownEx().find(x => x.id === id); if (!e) return false;
+    const drin = o => o?.items.some(i => i.ex === id), r = S.workouts.filter(drin).map(o => `„${o.name}“`), old = S.sessions.some(drin) || drin(S.active), used = old || r.length || drin(drafts.get('workout')?.w);
+    const t = [old ? 'Deine bisherigen Trainings bleiben erhalten.' : '', r.length ? `In ${r.join(', ')} bleibt sie, bis du sie dort entfernst.` : ''].filter(Boolean).join(' ') || 'Das lässt sich nicht rückgängig machen.';
+    if (await ask(`${e.name} löschen?`, t, [['ja', 'Löschen', 'weg']]) !== 'ja') return false;
+    S.exercises = used ? S.exercises.map(x => x.id === id ? { ...x, gone: true } : x) : S.exercises.filter(x => x.id !== id); save(); toast('Übung gelöscht'); return true;
+  },
+  async delEx() { if (await actions.wipeEx(V.e.id)) go({ ...V, view: V.from === 'own' ? 'exs' : 'pick' }); },
   saveEx() {
     const name = $('#ename').value.trim(), step = num($('#estep').value), e = { ...V.e, name, group: $('#egroup').value, unit: $('#eunit').value, step };
     if (!name) return toast('Gib der Übung einen Namen.');
     if (!step) return toast('Die Gewichtsstufe muss größer als 0 sein.');
-    if (allEx().some(x => x.id !== e.id && x.name.toLowerCase() === name.toLowerCase())) return toast('Eine Übung mit diesem Namen gibt es schon.');
+    if (allEx().some(x => !x.gone && x.id !== e.id && x.name.toLowerCase() === name.toLowerCase())) return toast('Eine Übung mit diesem Namen gibt es schon.');
+    // Gleicher Name wie eine gelöschte: Sie kommt mit ihrem Verlauf zurück
+    const alt = V.isNewEx && S.exercises.find(x => x.gone && x.unit === e.unit && x.name.toLowerCase() === name.toLowerCase()); if (alt) e.id = alt.id;
     S.exercises = [...S.exercises.filter(x => x.id !== e.id), e]; save();
-    if (V.isNewEx && V.from !== 'more') return actions.take({ id: e.id });
-    toast('Übung gespeichert'); go({ ...V, view: 'pick', q: '' });
+    if (V.isNewEx && !['more', 'own'].includes(V.from)) return actions.take({ id: e.id });
+    toast('Übung gespeichert'); go({ ...V, view: V.from === 'own' ? 'exs' : 'pick', q: '' });
   },
   saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); save(); toast('Routine gespeichert'); go({ tab: 'train' }); },
   async leaveW() { if (dirty() && !await confirmLeave()) return; go({ tab: 'train' }); },
