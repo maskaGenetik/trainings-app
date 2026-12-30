@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.8.0';
+const KEY = 'trainings-app:v1', VERSION = '3.9.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -35,7 +35,7 @@ let V = { tab: 'over' }; // aktuelle Ansicht: Bereich und darin geöffnete Seite
 
 function save() {
   if (broken) return toast('Nicht gespeichert: Der vorhandene Speicher ist nicht lesbar. Siehe „Profil“.');
-  const raw = JSON.stringify(S); copy.write(raw);
+  S.places = L.placesOf(S); const raw = JSON.stringify(S); copy.write(raw);
   try { localStorage.setItem(KEY, raw); }
   catch (e) { toast('Speichern hat nicht geklappt. Bitte in den Einstellungen (Profil, dann Zahnrad) ein Backup erstellen.'); }
 }

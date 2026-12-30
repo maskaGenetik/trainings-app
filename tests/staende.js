@@ -14,7 +14,7 @@ const STAENDE = (() => {
     log: [{ id: 'l1', d: '2025-12-20', meal: 1, food: 'f-1', name: 'Eintopf', amount: 300, unit: 'g', kcal: 180, p: 9, c: 24, f: 4.5 }, { id: 'l2', d: '2025-12-20', meal: 3, food: null, name: 'Schnelleintrag', amount: null, unit: 'g', kcal: 250, p: 0, c: 0, f: 0 }]
   };
   const profil = { name: 'Alex', height: 190.5, bday: '1990-06-15', sex: 'm', act: 1.8, aim: 'gain', kcal: 3000, p: 160, c: 380, f: 95 };
-  return {
+  const staende = {
     '1.0.0': basis,
     '1.1.0': { ...basis, ...essen, profile: { name: 'Alex', height: 190.5, birth: 1990, sex: 'm', act: 1.8, aim: 'gain', kcal: 3000, p: 160, c: 380, f: 95 } },
     '1.2.0': { ...basis, ...essen, profile: profil },
@@ -41,4 +41,6 @@ const STAENDE = (() => {
     '2.95.0': { ...basis, full: ['2025-12-18', '2025-12-19'], water: [{ d: '2025-12-19', ml: 1250 }, { d: '2025-12-20', ml: 2500 }], waterGoals: [{ d: '2025-12-20', ml: 3000 }], workouts: basis.workouts.map(w => ({ ...w, items: w.items.map((x, k) => ({ ...x, warm: k * 2 })) })), skinOn: false, remind: 30, skin: [{ id: 'h-1', step: 'Serum', name: 'Muster', brand: 'Beispielmarke', am: true, pm: false, days: [0, 2, 4], from: '2025-12-01', to: '2025-12-20' }, { id: 'h-2', step: 'Reinigung', name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6], from: '2025-12-20', to: null }], skinDone: [{ d: '2025-12-19', id: 'h-1', t: 'am' }, { d: '2025-12-20', id: 'h-2', t: 'pm', p: true }], ...essen, sessions: basis.sessions.map(s => ({ ...s, place: 'Studio Nord', items: s.items.map(i => ({ ...i, sets: ['warm', 'fail', 'drop'].map(kind => ({ ...set(40, 8), kind })) })) })), phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil },
     '3.0.0': { ...basis, full: ['2025-12-18', '2025-12-19'], water: [{ d: '2025-12-19', ml: 1250 }, { d: '2025-12-20', ml: 2500 }], waterGoals: [{ d: '2025-12-20', ml: 3000 }], workouts: basis.workouts.map(w => ({ ...w, items: w.items.map((x, k) => ({ ...x, warm: k * 2 })) })), skinOn: false, remind: 30, skin: [{ id: 'h-1', step: 'Serum', name: 'Muster', brand: 'Beispielmarke', am: true, pm: false, days: [0, 2, 4], from: '2025-12-01', to: '2025-12-20' }, { id: 'h-2', step: 'Reinigung', name: '', am: true, pm: true, days: [0, 1, 2, 3, 4, 5, 6], from: '2025-12-20', to: null }], skinDone: [{ d: '2025-12-19', id: 'h-1', t: 'am' }, { d: '2025-12-20', id: 'h-2', t: 'pm', p: true }], ...essen, sessions: basis.sessions.map(s => ({ ...s, place: 'Studio Nord', items: s.items.map(i => ({ ...i, sets: ['warm', 'fail', 'drop'].map(kind => ({ ...set(40, 8), kind })) })) })), phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], profile: profil, foods: [{ ...essen.foods[0], sat: null, fib: null, sug: null, pu: 'ml', brand: '', code: '', src: '' }, { ...essen.foods[0], id: 'f-2', name: 'Bowl', sat: null, fib: null, sug: null, unit: 'Portion', portion: 1, brand: '', code: '', src: '' }] }
   };
+  staende['3.9.0'] = { ...staende['3.0.0'], places: ['Studio A', 'Studio B'], sessions: staende['3.0.0'].sessions.map(x => ({ ...x, place: 'Studio A' })) };
+  return staende;
 })();

@@ -329,7 +329,8 @@ function lowSheet(html) {
   });
 }
 // Alle selbst eingetragenen Orte, zuletzt benutzte zuerst
-const places = () => [...new Set([S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(Boolean))];
+// Zuletzt genutzte Orte zuerst, danach die übrigen gemerkten
+const places = () => [...new Set([...[S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(Boolean), ...S.places])];
 const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
 const field = id => num($('#' + id).value.trim() || '0');
 
@@ -480,13 +481,13 @@ Object.assign(actions, {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
     const known = places();
     // Bisherige Orte im Auswahlfeld; das Textfeld erscheint nur für einen neuen Ort
-    const wahl = known.length ? `<label><span class="vh">Ort</span><select id="os">${x.place ? '' : '<option value="" disabled selected hidden>Ort auswählen</option>'}${known.map((n, i) => `<option value="o${i}" ${n === x.place ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="neu">Neuer Ort</option>${x.place ? '<option value="weg">Kein Ort</option>' : ''}</select></label>` : '';
-    const offen = sheet(`<div class="wform frage">${winHead('Ort')}<div class="ff">${wahl}<div id="on" ${wahl ? 'hidden' : ''}>${fl('op', 'Name des Ortes', '', 'maxlength="60"')}</div></div>${winSave()}</div>`, () => {
-      const v = $('#os')?.value ?? 'neu', t = $('#op').value.trim(), q = v === 'neu' ? '#op' : '#os';
+    const wahl = `<label><span class="vh">Ort</span><select id="os">${x.place ? '' : '<option value="" disabled selected hidden>Ort auswählen</option>'}${known.map((n, i) => `<option value="o${i}" ${n === x.place ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="neu">Neuer Ort</option>${x.place ? '<option value="weg">Kein Ort</option>' : ''}</select></label>`;
+    const offen = sheet(`<div class="wform frage">${winHead('Ort')}<div class="ff">${wahl}<div id="on" hidden>${fl('op', 'Name des Ortes', '', 'maxlength="60"')}</div></div>${winSave()}</div>`, () => {
+      const v = $('#os').value, t = $('#op').value.trim(), q = v === 'neu' ? '#op' : '#os';
       if (!v || (v === 'neu' && !t)) { $(q).setAttribute('aria-invalid', 'true'); $(q).focus(); return false; }
       x.place = v === 'neu' ? t : v === 'weg' ? '' : known[+v.slice(1)]; return true;
     });
-    if (wahl) $('#os').onchange = e => { e.target.removeAttribute('aria-invalid'); $('#on').hidden = e.target.value !== 'neu'; };
+    $('#os').onchange = e => { e.target.removeAttribute('aria-invalid'); $('#on').hidden = e.target.value !== 'neu'; };
     if (await offen !== 'ja') return;
     save(); render(true); refocus('place', x.id);
   },
