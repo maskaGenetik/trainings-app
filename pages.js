@@ -77,9 +77,9 @@ Object.assign(views, {
   },
   weights() {
     const b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), mons = [...new Set(b.map(x => x.d.slice(0, 7)))].reverse(), r1 = v => (Math.round(v * 10) / 10).toLocaleString('de-DE');
-    return `<div class="narrow"><h1>Gewichtseinträge</h1><button class="wide main" data-a="weigh">Neues Gewicht eintragen</button>${mons.map((m, i) => { const l = b.filter(x => x.d.startsWith(m));
-      return `<details class="card mon" ${m === (V.mon || mons[0]) || !i ? 'open' : ''}><summary><b>${new Date(noon(m + '-01')).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><span class="soft">${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · Ø ${r1(l.reduce((a, x) => a + x.kg, 0) / l.length)} kg</span></summary>
-        ${[...l].reverse().map(x => { const pr = b[b.indexOf(x) - 1]; return `<button class="went" data-a="weigh" data-id="${x.d}"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="soft">${pr ? signed(Math.round((x.kg - pr.kg) * 100) / 100) : ''}</span><b>${fmt(x.kg)} kg</b></button>`; }).join('')}</details>`; }).join('') || '<p class="soft">Noch keine Einträge</p>'}<button class="wide" data-a="toWeight">Zurück</button></div>`;
+    return `<div class="narrow">${headBack('Gewichtseinträge', 'toWeight')}${mons.map((m, i) => { const l = b.filter(x => x.d.startsWith(m));
+      return `<details class="bare mon" ${m === (V.mon || mons[0]) || !i ? 'open' : ''}><summary><b>${new Date(noon(m + '-01')).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><span class="soft">${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · Ø ${r1(l.reduce((a, x) => a + x.kg, 0) / l.length)} kg</span></summary>
+        ${[...l].reverse().map(x => { const pr = b[b.indexOf(x) - 1]; return `<div class="swipe" data-k="body" data-id="${x.d}">${delX('Gewicht vom ' + dstr(noon(x.d)))}<div class="front"><button class="went" data-a="weigh" data-id="${x.d}"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="soft">${pr ? signed(Math.round((x.kg - pr.kg) * 100) / 100) : ''}</span><b>${fmt(x.kg)} kg</b></button></div></div>`; }).join('')}</details>`; }).join('') || '<p class="soft">Noch keine Einträge</p>'}</div>`;
   },
   supps() {
     const l = L.suppList(S);
@@ -349,6 +349,11 @@ Object.assign(actions, {
     save(); toast('Gespeichert'); actions.toFood();
   },
   delEntry() { const id = V.f.id; actions.toFood(); actions.dropEntry(id); },
+  dropBody(d) {
+    const x = S.body.find(b => b.d === d); if (!x) return;
+    S.body = S.body.filter(b => b !== x); V.mon = d.slice(0, 7); save(); render(true);
+    toast('Eintrag gelöscht', () => { if (!S.body.some(b => b.d === d)) S.body.push(x); if (V.view === 'weights') V.mon = d.slice(0, 7); save(); if (V.view === 'weights' || !V.view) render(true); });
+  },
   dropEntry(id) {
     const i = S.log.findIndex(x => x.id === id), e = S.log[i]; if (!e) return; S.log = S.log.filter(x => x.id !== id); save(); render(true);
     toast(`${e.name} gelöscht`, () => { if (S.log.some(x => x.id === id)) return; S.log.splice(Math.min(i, S.log.length), 0, e); save(); if (V.tab === 'food' && !V.view) render(true); });
@@ -509,11 +514,11 @@ document.addEventListener('input', e => {
 });
 // Breite in CSSOM setzen, weil die Sicherheitsregel der Seite style-Attribute sperrt.
 new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; i.removeAttribute('data-w'); })).observe($('#v'), { childList: true, subtree: true });
-// Wischen nach links (bei data-both in beide Richtungen): leicht zeigt ein Kreuz zum Löschen, weit löscht sofort. Supplements mit Rückfrage, Lebensmittel und Sätze mit „Rückgängig“.
+// Wischen nach links (bei data-both in beide Richtungen): leicht zeigt ein Kreuz zum Löschen, weit löscht sofort. Supplements mit Rückfrage, Lebensmittel, Sätze und Gewichte mit „Rückgängig“.
 const SW = 60; let sw = null, swOpen = null, swiped = false;
 const swSet = (el, x) => { el.querySelector('.front').style.transform = x ? `translateX(${x}px)` : ''; el.classList.toggle('on', !!x); el.classList.toggle('re', x > 0); el._x = x; };
 const swShut = () => { if (swOpen) swSet(swOpen, 0); swOpen = null; };
-const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'set') actions.dropSet(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else if (el.dataset.k === 'skin') await actions.dropSkin(id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
+const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'set') actions.dropSet(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else if (el.dataset.k === 'body') actions.dropBody(id); else if (el.dataset.k === 'skin') await actions.dropSkin(id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
 const swMute = () => { swiped = true; setTimeout(() => { swiped = false; }, 50); };
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest?.('.swipe'), was = swOpen; swiped = false; sw = null; if (e.isPrimary === false || e.target.closest?.('.del')) return;
