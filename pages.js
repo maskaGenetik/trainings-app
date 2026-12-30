@@ -528,7 +528,7 @@ new MutationObserver(() => document.querySelectorAll('i[data-w]').forEach(i => {
 const SW = 60; let sw = null, swOpen = null, swiped = false;
 const swSet = (el, x) => { el.querySelector('.front').style.transform = x ? `translateX(${x}px)` : ''; el.classList.toggle('on', !!x); el.classList.toggle('re', x > 0); el._x = x; };
 const swShut = () => { if (swOpen) swSet(swOpen, 0); swOpen = null; };
-const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'set') actions.dropSet(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else if (el.dataset.k === 'body') actions.dropBody(id); else if (el.dataset.k === 'skin') await actions.dropSkin(id); else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
+const swDrop = async el => { const id = el.dataset.id; if (el.dataset.k === 'entry') actions.dropEntry(id); else if (el.dataset.k === 'set') actions.dropSet(id); else if (el.dataset.k === 'ing') actions.dropIng(+id); else if (el.dataset.k === 'body') actions.dropBody(id); else if (el.dataset.k === 'skin') await actions.dropSkin(id); else if (el.dataset.k === 'rec') { if (await actions.dropRecipe(id)) render(true); } else await actions.rmSupp({ id }); swShut(); swSet(el, 0); };
 const swMute = () => { swiped = true; setTimeout(() => { swiped = false; }, 50); };
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest?.('.swipe'), was = swOpen; swiped = false; sw = null; if (e.isPrimary === false || e.target.closest?.('.del')) return;

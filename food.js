@@ -35,7 +35,8 @@ const foodById = id => allFood().find(f => f.id === id) || S.recipes.filter(r =>
 const each = u => u === 'Stück' || u === 'Portion', isRec = f => S.recipes.some(r => r.id === f.id);
 const per = f => each(f.unit) ? f.unit : '100 ' + f.unit;
 const foodRow = (f, a = 'takeFood', id = f.id) => `<button class="frow" data-a="${a}" data-id="${esc(id)}"><span>${esc(f.name)}</span><span class="soft">${[esc(f.brand || ''), `${int(f.kcal)} kcal je ${per(f)}`].filter(Boolean).join(' · ')}</span></button>`;
-const rows = l => `<div class="card rows">${l.join('')}</div>`;
+const rows = l => `<div class="card rows">${l.join('')}</div>`, plainRows = (l, more = '') => `<div class="bare rows${more}">${l.join('')}</div>`;
+const recRow = f => `<div class="swipe" data-k="rec" data-id="${esc(f.id)}">${delX(f.name)}<div class="front">${foodRow(f)}</div></div>`;
 let pickTab = 'last', rec = null; // gewählte Schnellauswahl; Rezept in Bearbeitung
 
 const favList = () => S.favs.map(foodById).filter(f => f && !(V.rec && isRec(f))); // zuletzt vorgemerkte zuerst
@@ -44,14 +45,14 @@ function foodHits() {
   const q = FOOD.plain(V.q.trim()), recent = [...new Set([...S.log].reverse().map(e => e.food))].map(foodById).filter(f => f && !(V.rec && isRec(f)));
   const quick = V.rec ? '' : '<button class="quiet mid hot" data-a="quick">Nur Nährwerte eintragen</button>';
   if (!q) {
-    const short = l => `<div class="card rows last">${l.slice(0, 25).map(f => foodRow(f)).join('')}</div>`, all = (k, t) => `<button class="quiet mid hot" data-a="listAll" data-id="${k}">Alle ${t} anzeigen</button>`;
+    const short = (l, row = f => foodRow(f)) => plainRows(l.slice(0, 25).map(row), ' last'), all = (k, t) => `<button class="quiet mid hot" data-a="listAll" data-id="${k}">Alle ${t} anzeigen</button>`;
     const tabs = [['last', 'Zuletzt'], ['fav', 'Favoriten'], ...(V.rec ? [] : [['rez', 'Rezepte']])], on = tabs.some(t => t[0] === pickTab) ? pickTab : 'last'; let body;
     if (on === 'last') {
       const g = V.rec || dayLog(V.d).some(e => e.meal === V.meal) ? [] : dayLog(L.shift(V.d, -1)).filter(e => e.meal === V.meal);
-      const day = g.length ? rows([`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`]) : '';
+      const day = g.length ? plainRows([`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`]) : '';
       body = day + (recent.length ? short(recent) : day ? '' : '<p class="soft">Noch nichts eingetragen</p>') + quick;
     } else if (on === 'fav') { const l = favList(); body = l.length ? short(l) + all('fav', 'Favoriten') : '<p class="soft">Noch keine Favoriten. Der Stern bei einem Lebensmittel merkt es hier vor.</p>'; }
-    else body = (S.recipes.length ? short(S.recipes.map(L.recipeFood).reverse()) : '') + '<button class="wide" data-a="newRecipe">Neues Rezept anlegen</button>' + (S.recipes.length ? all('rez', 'Rezepte') : '');
+    else body = (S.recipes.length ? short(S.recipes.map(L.recipeFood).reverse(), recRow) : '') + '<button class="wide" data-a="newRecipe">Neues Rezept anlegen</button>' + (S.recipes.length ? all('rez', 'Rezepte') : '');
     return `<div class="aims sw" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
   }
   const m = FOOD.matches(q), hit = f => m(f.name + ' ' + (f.brand || '')), all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
@@ -95,7 +96,7 @@ Object.assign(views, {
   // Alle Favoriten oder Rezepte, alphabetisch
   foodAll() {
     const fav = V.kind === 'fav', l = (fav ? favList() : S.recipes.map(L.recipeFood)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    return `${headBack(`Alle ${fav ? 'Favoriten' : 'Rezepte'}`, 'toPick')}${rows(l.map(f => foodRow(f)))}`;
+    return `${headBack(`Alle ${fav ? 'Favoriten' : 'Rezepte'}`, 'toPick')}${l.length ? plainRows(l.map(fav ? f => foodRow(f) : recRow)) : `<p class="soft">Noch keine ${fav ? 'Favoriten' : 'Rezepte'}</p>`}`;
   },
   scan() {
     return `<div class="narrow">${headBack('Barcode scannen', 'toPick')}${V.miss ? `<section class="card"><h2>Produkt nicht gefunden</h2><p class="soft">Nummer ${esc(V.miss)}</p><button class="wide main" data-a="newFood">Selbst hinzufügen</button><button class="wide" data-a="scan">Noch einmal scannen</button></section>`
@@ -156,7 +157,11 @@ Object.assign(actions, {
     if (!same && await ask('Änderungen verwerfen?', 'Das Rezept ist noch nicht gespeichert.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return;
     rec = null; pickTab = 'rez'; go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' });
   },
-  async delRecipe() { if (await ask('Rezept löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.recipes = S.recipes.filter(r => r.id !== rec.id); S.favs = S.favs.filter(x => x !== rec.id); rec = null; save(); go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' }); }
+  async dropRecipe(id) {
+    const r = S.recipes.find(x => x.id === id); if (!r || await ask(`${r.name} löschen?`, 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return false;
+    S.recipes = S.recipes.filter(x => x.id !== id); S.favs = S.favs.filter(x => x !== id); if (rec?.id === id) rec = null; save(); return true;
+  },
+  async delRecipe() { if (await actions.dropRecipe(rec.id)) go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' }); }
 });
 // Einheit wechseln: die Menge bleibt gleich, bei Portionen beginnt es mit einer
 document.addEventListener('change', e => { if (e.target.id !== 'amu') return; const u = e.target.value, b = baseAmt(); V.amount = u === 'Portion' || !b ? 1 : Math.max(.001, Math.round(b / L.sizeOf(V.f, u) * 1000) / 1000); V.u = u; $('#amt').value = fmt3(V.amount); $('#amNote').textContent = mlNote(); $('[data-a=saveAmt]').textContent = saveText(); });
