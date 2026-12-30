@@ -77,8 +77,8 @@ Object.assign(views, {
   },
   weights() {
     const b = [...S.body].sort((x, y) => x.d.localeCompare(y.d)), mons = [...new Set(b.map(x => x.d.slice(0, 7)))].reverse(), r1 = v => (Math.round(v * 10) / 10).toLocaleString('de-DE');
-    return `<div class="narrow">${headBack('Gewichtseinträge', 'toWeight')}${mons.map((m, i) => { const l = b.filter(x => x.d.startsWith(m));
-      return `<details class="bare mon" ${m === (V.mon || mons[0]) || !i ? 'open' : ''}><summary><b>${new Date(noon(m + '-01')).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><span class="soft">${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · Ø ${r1(l.reduce((a, x) => a + x.kg, 0) / l.length)} kg</span></summary>
+    return `<div class="narrow">${headBack('Gewichtseinträge', 'toWeight')}${mons.map((m, i) => { const l = b.filter(x => x.d.startsWith(m)), vor = b[b.indexOf(l[0]) - 1] || (l.length > 1 ? l[0] : null); // Bilanz: letzter Wert des Monats gegen den letzten davor
+      return `<details class="bare mon" ${m === (V.mon || mons[0]) || !i ? 'open' : ''}><summary><b>${new Date(noon(m + '-01')).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}${ICON('<path d="M6 9l6 6 6-6"/>')}</b><span class="mbil">${vor ? `<b>${signed(l[l.length - 1].kg - vor.kg)} kg</b>` : ''}<span class="soft">${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · Ø ${r1(l.reduce((a, x) => a + x.kg, 0) / l.length)} kg</span></span></summary>
         ${[...l].reverse().map(x => { const pr = b[b.indexOf(x) - 1]; return `<div class="swipe" data-k="body" data-id="${x.d}">${delX('Gewicht vom ' + dstr(noon(x.d)))}<div class="front"><button class="went" data-a="weigh" data-id="${x.d}"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="soft">${pr ? signed(Math.round((x.kg - pr.kg) * 100) / 100) : ''}</span><b>${fmt(x.kg)} kg</b></button></div></div>`; }).join('')}</details>`; }).join('') || '<p class="soft">Noch keine Einträge</p>'}</div>`;
   },
   supps() {
@@ -379,10 +379,11 @@ Object.assign(actions, {
   toWeight() { go({ tab: 'food', d: V.d }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
   range() {
     const d = $('#dlg'); let out = null;
-    d.innerHTML = `<h2>Zeitraum</h2><div class="opts">${Object.entries(RANGES).map(([k, r]) => `<button value="${k}" aria-pressed="${range === k}">${r[0]}</button>`).join('')}</div><button value="">Abbrechen</button>`;
+    d.innerHTML = `<div class="wform" role="group" aria-label="Zeitraum ändern"><div class="whead"><label for="zr">Zeitraum</label><button class="icon pen" value="" aria-label="Schließen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div><select id="zr">${Object.entries(RANGES).map(([k, r]) => `<option value="${k}" ${range === k ? 'selected' : ''}>${r[0]}</option>`).join('')}</select></div>`;
+    $('#zr').onchange = e => { out = e.target.value; d.close(); };
     d.onclick = e => { const b = e.target.closest('button'); if (b) { out = b.value; d.close(); } else if (e.target === d) d.close(); };
     d.oncancel = null; d.onclose = () => { if (out) { range = out; render(true); } $('[data-a=range]')?.focus({ preventScroll: true }); };
-    d.showModal(); d.querySelector('[aria-pressed=true]').focus();
+    d.showModal(); $('#zr').focus();
   },
   weight() { go({ tab: 'food' }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
   setAim(d, aim) { S.phases = L.setPhase(S.phases, d, aim); save(); render(true); },
