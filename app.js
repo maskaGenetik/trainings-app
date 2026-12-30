@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.74.0';
+const KEY = 'trainings-app:v1', VERSION = '2.75.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -124,18 +124,18 @@ const views = {
       ${V.isNew ? '' : '<button class="quiet mid" data-a="delW">Routine löschen</button>'}`;
   },
   pick() {
-    return `<h1>Übung auswählen</h1><div class="find flat"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
+    return `${headBack('Übung auswählen', 'back')}<div class="find flat"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
       <button class="text own" data-a="newEx">Eigene Übung eingeben</button>
-      <div id="hits">${hits()}</div><button class="wide" data-a="back">Zurück</button>`;
+      <div id="hits">${hits()}</div>`;
   },
   exercise() {
     const e = V.e;
-    return `<h1>${V.isNewEx ? 'Eigene Übung' : 'Übung anpassen'}</h1>
+    return `${headBack(V.isNewEx ? 'Eigene Übung' : 'Übung anpassen', 'back')}
       <label>Name<input id="ename" maxlength="60" value="${esc(e.name)}"></label><br>
       <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option value="${g}" ${g === e.group ? 'selected' : ''}>${esc(L.groupName(g))}</option>`).join('')}</select></label><br>
       <label>Gezählt wird in<select id="eunit"><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label><br>
       <label>Kleinste Gewichtsstufe in kg<input id="estep" inputmode="decimal" value="${fmt(e.step)}"></label><br>
-      <button class="wide main" data-a="saveEx">Speichern</button><button class="wide" data-a="back">Zurück</button>`;
+      <button class="wide main" data-a="saveEx">Speichern</button>`;
   },
   session() {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;

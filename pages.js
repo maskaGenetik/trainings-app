@@ -417,7 +417,12 @@ Object.assign(actions, {
   },
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
   addPh() { const d = $('#phd').value, aim = $('#pha').value; if (!d || d > L.day()) return toast('Bitte prüfe das Datum.'); const old = JSON.stringify(S.phases), n = S.phases.length; actions.setAim(d, aim); toast(old === JSON.stringify(S.phases) ? 'Nichts geändert, das gilt bereits' : S.phases.length > n ? 'Phase eingetragen' : `${AIM[aim]} beginnt jetzt am ${dstr(noon(d))}`); },
-  rmPh(d) { S.phases = L.tidy(S.phases.filter(x => x.d !== d.id)); save(); render(true); },
+  // Liegt die Phase zwischen zwei gleichen Zielen, fasst tidy diese zusammen; die Rückfrage nennt den Eintrag, der mit verschwindet
+  async rmPh(d) {
+    const x = S.phases.find(q => q.d === d.id); if (!x) return; const n = q => `${AIM[q.aim]} ab ${dstr(noon(q.d))}`, rest = S.phases.filter(q => q !== x), weg = rest.filter(q => !L.tidy(rest).includes(q));
+    if (await ask(`${n(x)} löschen?`, weg.length ? `Der Eintrag „${weg.map(n).join('“, „')}“ verschwindet mit, weil davor dann schon dasselbe Ziel gilt.` : 'Das lässt sich nicht rückgängig machen.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
+    S.phases = L.tidy(S.phases.filter(q => q.d !== d.id)); save(); render(true);
+  },
   toEat: () => go({ tab: 'food' }),
   drink(d) { S.water = L.setDay(S.water, V.d, { ml: Math.min(15000, Math.max(0, L.waterDay(S, V.d).ml + +d.id)) }).filter(x => x.ml); save(); render(true); refocus('drink', d.id); },
   async water() {
