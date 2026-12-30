@@ -258,7 +258,7 @@ views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
   return `<div class="row top"><h1>${esc(x.name)}</h1>${backBtn('unlook')}<button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div><p class="soft">${longDay(L.day(x.start))}${x.place ? ' · ' + esc(x.place) : ''}</p><section class="bare">${trainFigs(x, true)}</section>
       ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${e.group && e.group !== 'Sonstiges' ? `<p class="soft">${esc(L.groupName(e.group))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
-      ${isFree(x) ? `<button class="wide main" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}`;
+      ${isFree(x) ? `<button class="quiet mid hot free" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}`;
 };
 // Streak oben rechts: Zahl der Tage in Folge mit vollen Kreisen; die Flamme brennt, sobald die Kreise heute voll sind
 const settleDays = () => { const f = L.settle(S, L.day()); if (f !== S.full) { S.full = f; save(); } };
@@ -468,7 +468,7 @@ Object.assign(actions, {
   // Freies Workout als Routine: Sätze wie trainiert, Startgewicht ist das schwerste; das Training zählt danach zur neuen Routine
   async asRoutine(d) {
     const x = S.sessions.find(s => s.id === d.id); if (!x) return;
-    const p = await sheet(`<h2>Als Routine speichern</h2><label>Name<input id="rn" maxlength="60" autocomplete="off" value="${x.name === FREE ? '' : esc(x.name)}"></label><button class="main" value="ja">Speichern</button><button value="">Abbrechen</button>`, () => {
+    const p = await sheet(`<div class="wform frage">${winHead('Als Routine speichern')}<div class="ff">${fl('rn', 'Name', x.name === FREE ? '' : esc(x.name), 'maxlength="60"')}</div>${winSave()}</div>`, () => {
       const name = $('#rn').value.trim(); if (!name) { $('#rn').setAttribute('aria-invalid', 'true'); $('#rn').focus(); return false; }
       const w = { id: uid(), name, items: x.items.map(i => { const q = L.main(i); return { ex: i.ex, sets: Math.min(20, q.length) || i.plan.sets, lo: i.plan.lo, hi: i.plan.hi, weight: Math.max(0, ...q.map(t => t.w)) || null, warm: L.warmSets(i).length }; }) };
       S.workouts.push(w); x.wid = w.id; x.name = name; save(); return true;

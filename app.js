@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.6.0';
+const KEY = 'trainings-app:v1', VERSION = '3.7.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -50,7 +50,7 @@ function ask(title, text, options) { // options: [[Wert, Text, Klasse]]
   return new Promise(res => {
     const d = $('#dlg');
     // Löschen und Verwerfen: X zum Schließen oben rechts, die Aktion als Link
-    if (options[0][2] === 'weg') d.innerHTML = `<div class="wform frage"><div class="whead"><h2>${esc(title)}</h2><button class="icon pen" value="" aria-label="Schließen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div><p>${esc(text)}</p><button class="quiet mid hot free" value="${options[0][0]}">${esc(options[0][1])}</button></div>`;
+    if (options[0][2] === 'weg') d.innerHTML = `<div class="wform frage"><div class="whead"><h2>${esc(title)}</h2><button class="icon pen" value="" aria-label="Schließen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>${text ? `<p>${esc(text)}</p>` : ''}<button class="quiet mid hot free" value="${options[0][0]}">${esc(options[0][1])}</button></div>`;
     else d.innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p>` + [...options, ['', 'Abbrechen']].map(([v, t, c = '']) => `<button value="${v}" class="${c}">${esc(t)}</button>`).join('');
     d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); };
     d.oncancel = () => { d.returnValue = ''; };
@@ -216,7 +216,7 @@ const actions = {
     const w = S.workouts.find(x => x.id === d.id);
     if (S.active) return toast('Beende zuerst das laufende Training.');
     if (!w.items.length) return toast('Diese Routine hat noch keine Übungen.');
-    if (await ask(`${w.name} starten?`, '', [['ja', 'Starten', 'main']]) === 'ja') begin(w.id, w.name, w.items);
+    if (await ask(`${w.name} starten?`, '', [['ja', 'Starten', 'weg']]) === 'ja') begin(w.id, w.name, w.items);
   },
   // Leeres Workout: eigene Kennung je Training, damit Gewichte immer vom jüngsten Training der Übung kommen
   startFree: () => begin('frei-' + uid(), FREE, []),
@@ -303,7 +303,7 @@ const actions = {
     const s = S.active, n = s.items.reduce((a, i) => a + L.done(i).length, 0), open = s.items.reduce((a, i) => a + i.sets.length, 0) - n;
     if (!n) return toast('Hake zuerst mindestens einen Satz ab.');
     const end = Date.now(), known = places();
-    if (await sheet(`<h2 tabindex="-1" autofocus>Training speichern</h2>${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}${nameField(s, 'fn')}<label>Ort<input id="op" data-f="op" maxlength="60" autocomplete="off" value="${esc(s.place || '')}"></label>${known.length ? `<div class="pick orte" role="radiogroup" aria-label="Bisherige Orte">${known.map(o => `<label><input type="radio" name="fp" data-f="pickOrt" value="${esc(o)}" ${o === s.place ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>` : ''}<button class="main" value="ja">Speichern</button><button value="">Weiter trainieren</button>`,
+    if (await sheet(`<div class="wform frage">${winHead('Training speichern')}${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}<div class="ff tsp">${nameField(s, 'fn')}<label>Ort<input id="op" data-f="op" maxlength="60" autocomplete="off" value="${esc(s.place || '')}"></label>${known.length ? `<div class="pick orte" role="radiogroup" aria-label="Bisherige Orte">${known.map(o => `<label><input type="radio" name="fp" data-f="pickOrt" value="${esc(o)}" ${o === s.place ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>` : ''}</div>${winSave()}</div>`,
       () => { s.name = $('#fn').value.trim() || baseName(s); s.place = $('#op').value.trim(); return true; }) !== 'ja') return;
     // Die Routine merkt sich, wie viele Aufwärmsätze zuletzt dabei waren
     const ro = S.workouts.find(w => w.id === s.wid);

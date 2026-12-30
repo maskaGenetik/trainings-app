@@ -191,3 +191,5 @@ dialog h2:focus{outline:0}dialog button[aria-pressed=true]{background:var(--ink)
 /* Eingabefenster */.frage .ff{margin:.3rem 0 0}.zwei{display:grid;grid-template-columns:1fr 1fr;gap:0 1.1rem;align-items:end}.zwei>*{min-width:0}
 /* Kalender ohne Kacheln */.cal .icon{border:0;background:none}.cal .quiet{margin:0;font-size:1rem;font-weight:650}
 /* Ort */#dlg #os[aria-invalid=true]{border-color:var(--maint)}#on{margin-top:.6rem}#on[hidden]{display:none}
+/* Training speichern */.tsp>label+label{display:block;margin-top:1rem}
+[data-a=asRoutine].free{margin-top:1rem}
