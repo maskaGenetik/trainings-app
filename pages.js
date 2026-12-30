@@ -183,7 +183,7 @@ function askDay(cur) {
       for (let x = first; x.slice(0, 7) === m; x = L.shift(x, 1)) days.push(x);
       d.innerHTML = `<div class="row top mid"><button class="icon" data-m="-1" aria-label="Vorheriger Monat" ${m <= '2000-01' ? 'disabled' : ''}>‹</button><h2 aria-live="polite">${name}</h2><button class="icon" data-m="1" aria-label="Nächster Monat" ${m >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
         <div class="days7">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span aria-hidden="true">${t}</span>`).join('')}${'<span></span>'.repeat(gap)}${days.map(x => `<button value="${x}" class="${has.has(x) ? 'has' : ''}" ${x > today ? 'disabled' : ''} ${x === today ? 'aria-current="date"' : ''} aria-pressed="${x === cur}" aria-label="${new Date(noon(x)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${has.has(x) ? ', mit Einträgen' : ''}">${+x.slice(8)}</button>`).join('')}</div>
-        <div class="row"><button class="grow" value="${today}">Heute</button><button class="grow" value="">Abbrechen</button></div>`;
+        <div class="row"><button class="quiet hot grow" value="${today}">Heute</button><button class="quiet grow" value="">Abbrechen</button></div>`;
     };
     d.onclick = e => {
       const b = e.target.closest('button'); if (!b) { if (e.target === d) d.close(); return; }
@@ -479,8 +479,15 @@ Object.assign(actions, {
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
     const known = places();
-    const p = await sheet(`<h2>Ort</h2>${known.map((n, i) => `<button value="o${i}" aria-pressed="${n === x.place}">${esc(n)}</button>`).join('')}<label>${known.length ? 'Anderer Ort' : 'Name'}<input id="op" maxlength="60" autocomplete="off" value="${known.includes(x.place) ? '' : esc(x.place || '')}"></label><button class="main" value="ja">Speichern</button>${x.place ? '<button class="text" value="weg">Ort entfernen</button>' : ''}<button value="">Abbrechen</button>`, () => { const v = $('#op').value.trim(); if (!v) { $('#op').setAttribute('aria-invalid', 'true'); $('#op').focus(); return false; } x.place = v; return true; });
-    if (!p) return; if (p === 'weg') x.place = ''; else if (p !== 'ja') x.place = known[+p.slice(1)];
+    // Bisherige Orte im Auswahlfeld; das Textfeld erscheint nur für einen neuen Ort
+    const wahl = known.length ? `<label><span class="vh">Ort</span><select id="os">${x.place ? '' : '<option value="" disabled selected hidden>Ort auswählen</option>'}${known.map((n, i) => `<option value="o${i}" ${n === x.place ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="neu">Neuer Ort</option>${x.place ? '<option value="weg">Kein Ort</option>' : ''}</select></label>` : '';
+    const offen = sheet(`<div class="wform frage">${winHead('Ort')}<div class="ff">${wahl}<div id="on" ${wahl ? 'hidden' : ''}>${fl('op', 'Name des Ortes', '', 'maxlength="60"')}</div></div>${winSave()}</div>`, () => {
+      const v = $('#os')?.value ?? 'neu', t = $('#op').value.trim(), q = v === 'neu' ? '#op' : '#os';
+      if (!v || (v === 'neu' && !t)) { $(q).setAttribute('aria-invalid', 'true'); $(q).focus(); return false; }
+      x.place = v === 'neu' ? t : v === 'weg' ? '' : known[+v.slice(1)]; return true;
+    });
+    if (wahl) $('#os').onchange = e => { e.target.removeAttribute('aria-invalid'); $('#on').hidden = e.target.value !== 'neu'; };
+    if (await offen !== 'ja') return;
     save(); render(true); refocus('place', x.id);
   },
   toTrain: () => go({ tab: 'train' }),
