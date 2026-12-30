@@ -179,3 +179,5 @@ dialog h2:focus{outline:0}dialog button[aria-pressed=true]{background:var(--ink)
 /* Pfeil und X nebeneinander, damit der Titel in eine Zeile passt */.skf .row.top:has(>.lback+.lback)>.lback{margin-left:-.5rem}
 /* Hinweis unter der Kamera */#camMsg{margin:1.2rem 0;text-align:center}
 #ean::placeholder{font-size:1em}
+/* Einstellungen ohne Kachel */.bare.es{margin:0 0 1.7rem}.es h2{margin-bottom:.5rem}
+.row.top+.bare.es{margin-top:.9rem}

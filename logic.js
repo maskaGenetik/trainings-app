@@ -195,7 +195,7 @@ const L = (() => {
     return old > 0 && best([x]) > old + 1e-9;
   }).length;
   // Skincare: Ein Schritt gilt ab from und bis vor to. Ändert sich der Plan, endet der alte Schritt heute und ein neuer beginnt, damit vergangene Tage stimmen.
-  const SKIN = ['Reinigung', 'Toner', 'Serum', 'Wirkstoff', 'Augenpflege', 'Feuchtigkeitspflege', 'Sonnenschutz', 'Maske', 'Sonstiges'];
+  const SKIN = ['Reinigung', 'Peeling', 'Toner', 'Serum', 'Wirkstoff', 'Augenpflege', 'Feuchtigkeitspflege', 'Sonnenschutz', 'Maske', 'Sonstiges'];
   const skinDue = (s, d, t) => s.skin.filter(x => x[t] && x.from <= d && (!x.to || d < x.to) && x.days.includes((new Date(d + 'T12:00').getDay() + 6) % 7));
   const skinHas = (s, d, id, t) => s.skinDone.some(o => o.d === d && o.id === id && o.t === t);
   const skinPaused = (s, d, id, t) => s.skinDone.some(o => o.d === d && o.id === id && o.t === t && o.p);
