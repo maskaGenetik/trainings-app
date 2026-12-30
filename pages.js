@@ -298,10 +298,10 @@ const setFiber = g => [...S.fiber.filter(x => x.d !== V.d), { d: V.d, g }].sort(
 // Kopf eines Fensters: Titel und X; Speichern als Link; Feld mit Hinweistext, der ausgefüllt klein darüber steht
 const winHead = t => `<div class="whead"><h2>${t}</h2><button class="icon pen" value="" aria-label="Schließen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`, winSave = (t = 'Speichern') => `<button class="quiet mid hot free" value="ja">${t}</button>`;
 const fl = (id, t, v, o = 'inputmode="decimal"') => `<label class="fl"><span>${t}</span><input id="${id}" ${o} autocomplete="off" placeholder="${t}" value="${v}"></label>`;
-// Fenster öffnen, ohne dass ein Eingabefeld aktiv wird: Die Bildschirmtastatur kommt erst beim Antippen eines Feldes
+// Fenster öffnen, ohne dass ein Feld aktiv wird: Bildschirmtastatur und Auswahlmenü kommen erst beim Antippen
 function showWin(d) {
   if (!d.querySelector('[autofocus]')) { const h = d.querySelector('h2') || d.querySelector('button'); if (h) { h.tabIndex = h.tagName === 'BUTTON' ? 0 : -1; h.setAttribute('autofocus', ''); } }
-  d.showModal(); if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) document.activeElement.blur();
+  d.showModal(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) document.activeElement.blur();
 }
 function sheet(html, check) {
   return new Promise(res => {
@@ -412,7 +412,7 @@ Object.assign(actions, {
     $('#zr').onchange = e => { out = e.target.value; d.close(); };
     d.onclick = e => { const b = e.target.closest('button'); if (b) { out = b.value; d.close(); } else if (e.target === d) d.close(); };
     d.oncancel = null; d.onclose = () => { if (out) { range = out; render(true); } $('[data-a=range]')?.focus({ preventScroll: true }); };
-    d.showModal(); $('#zr').focus();
+    showWin(d);
   },
   weight() { go({ tab: 'food' }); $('#weight').scrollIntoView(); $('#weight').focus({ preventScroll: true }); },
   setAim(d, aim) { S.phases = L.setPhase(S.phases, d, aim); save(); render(true); },
@@ -432,8 +432,8 @@ Object.assign(actions, {
   async suppEdit(d) {
     const l = L.suppList(S), x = l.find(q => q.id === d.id) || { id: 's-' + uid(), name: '', on: true, own: true, dose: null, unit: 'mg', week: false }, neu = !d.id;
     const offen = sheet(`<div class="row shead" tabindex="-1" autofocus><div class="ttl"><textarea id="sn" rows="1" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Name" aria-label="Name">${esc(x.name)}</textarea></div><div class="sbtn"><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>${neu ? '' : `<button class="icon pen" value="weg" aria-label="Löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`}</div></div>
-      <div class="grid two sup"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
-      <label class="sup">Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.on && x.week ? 'selected' : ''}>Einmal pro Woche</option>${neu ? '' : `<option value="aus" ${x.on ? '' : 'selected'}>Pausiert</option>`}</select></label><p class="err" id="se" role="status"></p>
+      <div class="grid two sup skp"><label>Dosierung<input id="sd" inputmode="decimal" autocomplete="off" value="${x.dose ? x.dose.toLocaleString('de-DE') : ''}"></label><label>Einheit<select id="su">${L.DOSES.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
+      <label class="sup skp">Einnahme<select id="sw"><option value="">Täglich</option><option value="w" ${x.on && x.week ? 'selected' : ''}>Einmal pro Woche</option>${neu ? '' : `<option value="aus" ${x.on ? '' : 'selected'}>Pausiert</option>`}</select></label><p class="err" id="se" role="status"></p>
       <button class="text" value="ja">${neu ? 'Hinzufügen' : 'Speichern'}</button>`, () => {
       const name = $('#sn').value.replace(/\s+/g, ' ').trim(), t = $('#sd').value.trim(), dose = t ? L.dose(t, $('#su').value) : null, twin = l.some(q => q.id !== x.id && q.name.toLowerCase() === name.toLowerCase());
       const e = !name ? 'Gib einen Namen ein.' : twin ? 'Dieses Supplement gibt es schon.' : t && !dose ? 'Bitte prüfe die Dosierung.' : '';
