@@ -105,10 +105,10 @@ Object.assign(views, {
   amount() {
     const f = V.f, r = isRec(f), fav = S.favs.includes(f.id), us = L.unitsOf(f);
     return `<div class="row top"><h1>${esc(f.name)}</h1>${V.rec ? '' : `<button class="icon star" data-a="fav" aria-pressed="${fav}" aria-label="Favorit">${ICON('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>')}</button>`}${backBtn('toPick')}</div>
-      ${f.brand || f.src ? `<p class="soft">${[esc(f.brand || ''), f.src === 'off' ? 'Open Food Facts' : f.src === 'bls' ? 'Bundeslebensmittelschlüssel' : ''].filter(Boolean).join(' · ')}</p>` : ''}
-      <div class="qty"><label>Menge<input id="amt" data-f="amt" inputmode="decimal" autocomplete="off" value="${fmt3(V.amount)}"></label><label>Einheit<select id="amu">${us.map(u => `<option value="${u}" ${u === V.u ? 'selected' : ''}>${u !== 'Portion' ? u : f.unit === u ? 'Portionen' : `Portionen (${fmt(f.portion)} ${f.pu || f.unit})`}</option>`).join('')}</select></label></div><p class="soft" id="amNote" role="status">${mlNote()}</p>
-      <section class="card" id="calc"><h2>Nährwerte je ${per(f)}</h2>${calc()}</section><button class="quiet mid hot" data-a="${r ? 'editRecipe' : 'editFood'}">${r ? 'Rezept bearbeiten' : 'Nährwerte anpassen'}</button>
-      <button class="wide main" data-a="saveAmt">${saveText()}</button>`;
+      ${f.brand ? `<p class="soft">${esc(f.brand)}</p>` : ''}
+      <div class="qty skp"><label>Menge<input id="amt" data-f="amt" inputmode="decimal" autocomplete="off" value="${fmt3(V.amount)}"></label><label>Einheit<select id="amu">${us.map(u => `<option value="${u}" ${u === V.u ? 'selected' : ''}>${u !== 'Portion' ? u : f.unit === u ? 'Portionen' : `Portionen (${fmt(f.portion)} ${f.pu || f.unit})`}</option>`).join('')}</select></label></div><p class="soft" id="amNote" role="status">${mlNote()}</p>
+      <section class="card" id="calc"><div class="cedit"><h2>Nährwerte je ${per(f)}</h2><button class="icon pen" data-a="${r ? 'editRecipe' : 'editFood'}" aria-label="${r ? 'Rezept bearbeiten' : 'Nährwerte anpassen'}">${ICON(PEN)}</button></div>${calc()}</section>
+      <button class="quiet mid hot free" data-a="saveAmt">${saveText()}</button>`;
   },
   recipe() {
     const t = rec.items.length ? L.recipeFood({ ...rec, portions: rec.portions || 1 }) : null;
