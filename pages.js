@@ -334,7 +334,7 @@ const places = () => [...new Set([...[S.active, ...[...S.sessions].sort((a, b) =
 const keepPlace = o => { if (o && !S.places.includes(o)) S.places.push(o); };
 // Orte aus der Auswahl nehmen; Trainings behalten ihren Ort. Bis zum Schließen lässt sich jeder Schritt zurücknehmen
 function editPlaces() {
-  const l = places(), rows = () => l.map((o, i) => { const da = S.places.includes(o); return `<div class="ortr${da ? '' : ' weg'}"><span>${esc(o)}</span>${da ? `<button class="icon pen" data-i="${i}" aria-label="${esc(o)} entfernen">${ICON('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/>')}</button>` : `<button class="quiet hot" data-i="${i}" aria-label="${esc(o)} wieder aufnehmen">Rückgängig</button>`}</div>`; }).join('');
+  const l = places(), rows = () => l.map((o, i) => { const da = S.places.includes(o); return `<div class="ortr${da ? '' : ' weg'}"><span>${esc(o)}</span>${da ? `<button class="icon pen" data-i="${i}" aria-label="${esc(o)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : `<button class="quiet hot" data-i="${i}" aria-label="${esc(o)} wieder aufnehmen">Rückgängig</button>`}</div>`; }).join('');
   const p = sheet(`<div class="wform frage"><div class="whead"><h2>Orte bearbeiten</h2><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button></div><div id="ol">${rows()}</div></div>`, () => true);
   $('#ol').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const i = b.dataset.i, o = l[i];
