@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.10.4';
+const KEY = 'trainings-app:v1', VERSION = '3.10.5';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -151,7 +151,7 @@ const views = {
         return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${ex.group && ex.group !== 'Sonstiges' ? `<p class="soft grp">${esc(L.groupName(ex.group))}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(ex.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
           <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
           ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
-            <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
+            <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" placeholder="0" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
             <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(t.kind === 'warm' && wu[w++]?.r || a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div></div>`; }).join('')}
           <button class="text adds" data-a="addSet" data-i="${i}">Satz hinzufügen</button></section>`;
