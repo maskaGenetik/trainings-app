@@ -198,3 +198,4 @@ dialog h2:focus{outline:0}dialog button[aria-pressed=true]{background:var(--ink)
 /* Orte bearbeiten */.ortr{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:max(48px,3rem);border-bottom:1px solid var(--line)}.ortr:last-child{border:0}.ortr>span{min-width:0;overflow-wrap:anywhere}.ortr.weg>span{color:var(--soft);text-decoration:line-through}#dlg .ortr button{flex:none;margin:0;min-height:max(44px,2.75rem)}#dlg .ortr .quiet{margin:0;padding-right:0}#dlg .ortr .icon{width:max(44px,2.75rem);margin-right:-.6rem}
 /* Sätze dicht untereinander */.exs .swipe[data-k=set]{margin-top:2px}.exs .front.set{padding-block:.05rem}
 /* Eigene Übung */.exf>label:not(.fl){display:block;margin:1rem 0 0}.exf .fl:last-child{margin-top:1rem}[data-a=exs].quiet{margin-top:.6rem}
+.exf select:disabled{opacity:1;color:var(--soft);-webkit-text-fill-color:var(--soft);background-image:none}

@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.11.0';
+const KEY = 'trainings-app:v1', VERSION = '3.11.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -74,6 +74,8 @@ function askValue({ title, text, label, attr, ok, check }) {
 
 const allEx = () => [...new Map([...L.LIB, ...S.exercises].map(e => [e.id, e])).values()];
 // Gelöschte eigene Übungen, die noch in Trainings oder Routinen stecken, bleiben als „gone“ für Name und Einheit gespeichert
+// Die Zählweise gilt für die ganze Übung, auch rückwirkend; nach dem ersten Training ist sie deshalb fest
+const trained = id => [S.active, ...S.sessions].some(s => s?.items.some(i => i.ex === id));
 const isOwn = e => !L.LIB.some(x => x.id === e.id), ownEx = () => S.exercises.filter(e => !e.gone && isOwn(e));
 const exOf = i => allEx().find(e => e.id === i.ex) || { id: i.ex, name: i.name || i.ex, group: 'Sonstiges', step: 2.5, unit: 'Wdh.' };
 const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5); return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`; };
@@ -137,10 +139,10 @@ const views = {
   },
   exercise() {
     const e = V.e;
-    return `<div class="row top"><h1>${V.isNewEx ? 'Eigene Übung' : 'Übung bearbeiten'}</h1>${backBtn('back')}${!V.isNewEx && isOwn(e) ? `<button class="icon pen lback" data-a="delEx" aria-label="Übung löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : ''}</div>
+    return `<div class="row top"><h1>${V.isNewEx ? 'Eigene Übung' : 'Übung ändern'}</h1>${backBtn('back')}${!V.isNewEx && isOwn(e) ? `<button class="icon pen lback" data-a="delEx" aria-label="Übung löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : ''}</div>
       <div class="sup skp ff exf">${fl('ename', 'Name', esc(e.name), 'maxlength="60"')}
       <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option value="${g}" ${g === e.group ? 'selected' : ''}>${esc(L.groupName(g))}</option>`).join('')}</select></label>
-      <label>Gezählt wird in<select id="eunit"><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label>
+      <label>Gezählt wird in<select id="eunit" ${trained(e.id) ? 'disabled' : ''}><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label>
       ${fl('estep', 'Kleinste Gewichtsstufe in kg', fmt(e.step))}</div>
       <button class="quiet mid hot free" data-a="saveEx">Speichern</button>`;
   },
@@ -272,7 +274,7 @@ const actions = {
   },
   async delEx() { if (await actions.wipeEx(V.e.id)) go({ ...V, view: V.from === 'own' ? 'exs' : 'pick' }); },
   saveEx() {
-    const name = $('#ename').value.trim(), step = num($('#estep').value), e = { ...V.e, name, group: $('#egroup').value, unit: $('#eunit').value, step };
+    const name = $('#ename').value.trim(), step = num($('#estep').value), e = { ...V.e, name, group: $('#egroup').value, unit: trained(V.e.id) ? V.e.unit : $('#eunit').value, step };
     if (!name) return toast('Gib der Übung einen Namen.');
     if (!step) return toast('Die Gewichtsstufe muss größer als 0 sein.');
     if (allEx().some(x => !x.gone && x.id !== e.id && x.name.toLowerCase() === name.toLowerCase())) return toast('Eine Übung mit diesem Namen gibt es schon.');
