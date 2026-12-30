@@ -590,9 +590,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) keep(
 new ResizeObserver(draw).observe($('#v'));
 new ResizeObserver(fitLast).observe($('#v'));
 new MutationObserver(fitLast).observe($('#v'), { childList: true, subtree: true });
-// Ladebildschirm: bleibt, bis Daten und Ansicht bereit sind, mindestens aber gut eine Sekunde.
+// Ladebildschirm: bleibt, bis Daten und Ansicht bereit sind, mindestens aber 2,5 Sekunden ab dem ersten Bild.
 async function endSplash() {
-  await new Promise(r => setTimeout(r, Math.max(0, 1200 - performance.now())));
+  const t0 = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
+  await new Promise(r => setTimeout(r, Math.max(0, t0 + 2500 - performance.now())));
   $('#splash').classList.add('off'); await new Promise(r => setTimeout(r, 250)); $('#splash').remove();
 }
 (async () => {
@@ -601,6 +602,7 @@ async function endSplash() {
     const old = await Promise.race([copy.read(), new Promise(r => setTimeout(r, 1500))]);
     if (old) try { S = L.clean(JSON.parse(old)); save(); note = 'Daten aus der zweiten Kopie wiederhergestellt'; } catch (e) { /* Kopie unbrauchbar */ }
   } else if (!broken && raw !== 1) copy.write(raw);
-  render(); await endSplash(); if (note) toast(note);
+  render(); loadBasics(); await endSplash(); // Grundnahrungsmittel schon laden, darauf aber nicht warten
+  if (note) toast(note);
 })();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
