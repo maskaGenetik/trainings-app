@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.9.0';
+const KEY = 'trainings-app:v1', VERSION = '3.10.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -35,7 +35,7 @@ let V = { tab: 'over' }; // aktuelle Ansicht: Bereich und darin geöffnete Seite
 
 function save() {
   if (broken) return toast('Nicht gespeichert: Der vorhandene Speicher ist nicht lesbar. Siehe „Profil“.');
-  S.places = L.placesOf(S); const raw = JSON.stringify(S); copy.write(raw);
+  const raw = JSON.stringify(S); copy.write(raw);
   try { localStorage.setItem(KEY, raw); }
   catch (e) { toast('Speichern hat nicht geklappt. Bitte in den Einstellungen (Profil, dann Zahnrad) ein Backup erstellen.'); }
 }
@@ -205,7 +205,7 @@ async function deliver(text, name) {
 const dirty = () => JSON.stringify(S.workouts.find(x => x.id === V.w.id) || { id: V.w.id, name: '', items: [] }) !== JSON.stringify(V.w);
 function begin(wid, name, items) {
   if (S.active) return; curK = null;
-  S.active = { id: uid(), wid, name, start: Date.now(), end: null, place: [...S.sessions].sort((a, b) => b.start - a.start)[0]?.place || '', items: items.map(i => sessionItem(i, wid)) };
+  S.active = { id: uid(), wid, name, start: Date.now(), end: null, place: [[...S.sessions].sort((a, b) => b.start - a.start)[0]?.place].find(o => S.places.includes(o)) || '', items: items.map(i => sessionItem(i, wid)) };
   save(); go({ tab: 'train', view: 'session' }); navigator.storage?.persist?.();
 }
 const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an dieser Routine gehen verloren.', [['ja', 'Verwerfen', 'weg']]) === 'ja' && (drafts.set('workout', null), true);
@@ -304,7 +304,7 @@ const actions = {
     if (!n) return toast('Hake zuerst mindestens einen Satz ab.');
     const end = Date.now(), known = places();
     if (await sheet(`<div class="wform frage">${winHead('Training speichern')}${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}<div class="ff tsp">${nameField(s, 'fn')}<label>Ort<input id="op" data-f="op" maxlength="60" autocomplete="off" value="${esc(s.place || '')}"></label>${known.length ? `<div class="pick orte" role="radiogroup" aria-label="Bisherige Orte">${known.map(o => `<label><input type="radio" name="fp" data-f="pickOrt" value="${esc(o)}" ${o === s.place ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>` : ''}</div>${winSave()}</div>`,
-      () => { s.name = $('#fn').value.trim() || baseName(s); s.place = $('#op').value.trim(); return true; }) !== 'ja') return;
+      () => { s.name = $('#fn').value.trim() || baseName(s); const o = $('#op').value.trim(); if (o !== s.place) keepPlace(o); s.place = o; return true; }) !== 'ja') return;
     // Die Routine merkt sich, wie viele Aufwärmsätze zuletzt dabei waren
     const ro = S.workouts.find(w => w.id === s.wid);
     s.items.forEach(i => { const x = ro?.items.find(q => q.ex === i.ex), z = L.warmSets(i).length; if (x && (x.warm ?? 0) !== z) x.warm = z; });

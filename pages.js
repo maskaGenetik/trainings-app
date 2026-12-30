@@ -330,7 +330,18 @@ function lowSheet(html) {
 }
 // Alle selbst eingetragenen Orte, zuletzt benutzte zuerst
 // Zuletzt genutzte Orte zuerst, danach die übrigen gemerkten
-const places = () => [...new Set([...[S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(Boolean), ...S.places])];
+const places = () => [...new Set([...[S.active, ...[...S.sessions].sort((a, b) => b.start - a.start)].map(s => s?.place).filter(o => S.places.includes(o)), ...S.places])];
+const keepPlace = o => { if (o && !S.places.includes(o)) S.places.push(o); };
+// Orte aus der Auswahl nehmen; Trainings behalten ihren Ort. Bis zum Schließen lässt sich jeder Schritt zurücknehmen
+function editPlaces() {
+  const l = places(), rows = () => l.map((o, i) => { const da = S.places.includes(o); return `<div class="ortr${da ? '' : ' weg'}"><span>${esc(o)}</span>${da ? `<button class="icon pen" data-i="${i}" aria-label="${esc(o)} entfernen">${ICON('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/>')}</button>` : `<button class="quiet hot" data-i="${i}" aria-label="${esc(o)} wieder aufnehmen">Rückgängig</button>`}</div>`; }).join('');
+  const p = sheet(`<div class="wform frage"><div class="whead"><h2>Orte bearbeiten</h2><button class="icon pen" value="" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button></div><div id="ol">${rows()}</div></div>`, () => true);
+  $('#ol').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const i = b.dataset.i, o = l[i];
+    S.places = S.places.includes(o) ? S.places.filter(q => q !== o) : [...S.places, o]; save(); $('#ol').innerHTML = rows(); $(`#ol [data-i="${i}"]`).focus();
+  };
+  return p;
+}
 const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
 const field = id => num($('#' + id).value.trim() || '0');
 
@@ -479,16 +490,17 @@ Object.assign(actions, {
   unlook: () => go({ tab: 'over' }),
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
-    const known = places();
+    const known = [...new Set([...places(), x.place].filter(Boolean))]; let edit = false;
     // Bisherige Orte im Auswahlfeld; das Textfeld erscheint nur für einen neuen Ort
-    const wahl = `<label><span class="vh">Ort</span><select id="os">${x.place ? '' : '<option value="" disabled selected hidden>Ort auswählen</option>'}${known.map((n, i) => `<option value="o${i}" ${n === x.place ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="neu">Neuer Ort</option>${x.place ? '<option value="weg">Kein Ort</option>' : ''}</select></label>`;
+    const wahl = `<label><span class="vh">Ort</span><select id="os">${x.place ? '' : '<option value="" disabled selected hidden>Ort auswählen</option>'}${known.map((n, i) => `<option value="o${i}" ${n === x.place ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="neu">Neuer Ort</option>${x.place ? '<option value="weg">Kein Ort</option>' : ''}${S.places.length ? '<option value="edit">Orte bearbeiten</option>' : ''}</select></label>`;
     const offen = sheet(`<div class="wform frage">${winHead('Ort')}<div class="ff">${wahl}<div id="on" hidden>${fl('op', 'Name des Ortes', '', 'maxlength="60"')}</div></div>${winSave()}</div>`, () => {
       const v = $('#os').value, t = $('#op').value.trim(), q = v === 'neu' ? '#op' : '#os';
       if (!v || (v === 'neu' && !t)) { $(q).setAttribute('aria-invalid', 'true'); $(q).focus(); return false; }
-      x.place = v === 'neu' ? t : v === 'weg' ? '' : known[+v.slice(1)]; return true;
+      x.place = v === 'neu' ? t : v === 'weg' ? '' : known[+v.slice(1)]; if (v === 'neu') keepPlace(t); return true;
     });
-    $('#os').onchange = e => { e.target.removeAttribute('aria-invalid'); $('#on').hidden = e.target.value !== 'neu'; };
-    if (await offen !== 'ja') return;
+    $('#os').onchange = e => { if (e.target.value === 'edit') { edit = true; $('#dlg').close(); return; } e.target.removeAttribute('aria-invalid'); $('#on').hidden = e.target.value !== 'neu'; };
+    const out = await offen; if (edit) { await editPlaces(); return actions.place(d); }
+    if (out !== 'ja') return;
     save(); render(true); refocus('place', x.id);
   },
   toTrain: () => go({ tab: 'train' }),
