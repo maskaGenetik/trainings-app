@@ -35,7 +35,7 @@ const foodById = id => allFood().find(f => f.id === id) || S.recipes.filter(r =>
 const each = u => u === 'Stück' || u === 'Portion', isRec = f => S.recipes.some(r => r.id === f.id);
 const per = f => each(f.unit) ? f.unit : '100 ' + f.unit;
 const foodRow = (f, a = 'takeFood', id = f.id) => `<button class="frow" data-a="${a}" data-id="${esc(id)}"><span>${esc(f.name)}</span><span class="soft">${[esc(f.brand || ''), `${int(f.kcal)} kcal je ${per(f)}`].filter(Boolean).join(' · ')}</span></button>`;
-const rows = l => `<div class="card rows">${l.join('')}</div>`, plainRows = (l, more = '') => `<div class="bare rows${more}">${l.join('')}</div>`;
+const plainRows = (l, more = '') => `<div class="bare rows${more}">${l.join('')}</div>`;
 const recRow = f => `<div class="swipe" data-k="rec" data-id="${esc(f.id)}">${delX(f.name)}<div class="front">${foodRow(f)}</div></div>`;
 let pickTab = 'last', rec = null; // gewählte Schnellauswahl; Rezept in Bearbeitung
 
@@ -57,8 +57,8 @@ function foodHits() {
   }
   const m = FOOD.matches(q), hit = f => m(f.name + ' ' + (f.brand || '')), all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
   const mine = [...new Map(all.filter(hit).map(f => [f.id, f])).values()].slice(0, 12), seen = new Set(mine.flatMap(f => [f.id, f.name])), own = [...mine, ...FOOD.basic(q).filter(f => !seen.has(f.id) && !seen.has(f.name)).slice(0, 15)], db = V.db, known = new Set(S.foods.map(f => f.code).filter(Boolean)), list = (db?.list || []).filter(x => !known.has(x.code));
-  return (own.length ? `<h3>Eigene und Grundnahrungsmittel</h3>${rows(own.map(f => foodRow(f)))}` : '')
-    + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? rows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`) + quick;
+  return (own.length ? `<h3>Eigene und Grundnahrungsmittel</h3>${plainRows(own.map(f => foodRow(f)))}` : '')
+    + (!db ? (own.length ? '' : '<p class="soft">Nichts gefunden</p>') : `<h3>Produkte</h3>${db.wait ? '<p class="soft">Suche läuft …</p>' : db.err ? '<p class="soft">Die Produktsuche braucht eine Internetverbindung.</p>' : list.length ? plainRows(list.map(x => foodRow(x, 'takeCode', x.code))) : '<p class="soft">Kein Produkt gefunden</p>'}`) + quick;
 }
 // Lange Listen: genau fünf Einträge sichtbar, der Rest durch Wischen in der Liste
 function fitLast() { document.querySelectorAll('.last,.many').forEach(l => { const b = l.children, n = +l.dataset.n || 5; if (b.length > n) l.style.maxHeight = b[n].offsetTop + l.offsetHeight - l.clientHeight + 'px'; }); }
