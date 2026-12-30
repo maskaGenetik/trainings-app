@@ -25,9 +25,9 @@ function profileForm(first) {
   if (old && typeof old === 'object') draft = Object.fromEntries(['name', 'photo', 'bday', 'height', 'sex', 'kg'].map(k => [k, k === 'photo' && !L.isPhoto(old[k]) ? '' : String(old[k] ?? '')]));
   draft ||= { name: p.name, photo: p.photo, bday: p.bday || '', height: fmt(p.height), sex: p.sex, ...(first ? { kg: fmt(lastKg()?.kg) } : {}) };
   const f = (n, label, attr) => `<label for="d${n}">${label}</label><input id="d${n}" data-f="draft" data-n="${n}" value="${esc(draft[n])}" aria-describedby="e${n}" ${attr}><p class="err" id="e${n}"></p>`;
-  return `<div class="photo">${face(draft)}<div><button data-a="pickPic">${draft.photo ? 'Anderes Bild wählen' : 'Profilbild wählen'}</button>${draft.photo ? '<button class="text" data-a="rmPic">Entfernen</button>' : ''}</div></div>`
-    + f('name', 'Nutzername', 'maxlength="40" autocomplete="off"') + f('bday', 'Geburtstag', `type="date" min="1900-01-01" max="${L.day()}"`)
-    + `<fieldset><legend>Geschlecht</legend><div class="pick">${Object.entries(SEX).map(([v, t]) => `<label><input type="radio" name="sex" data-f="draft" data-n="sex" value="${v}" ${draft.sex === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div><p class="err" id="esex"></p></fieldset>`
+  return `<div class="photo"><button class="pfp" data-a="pickPic" aria-label="${draft.photo ? 'Anderes Bild wählen' : 'Profilbild wählen'}">${face(draft)}<span class="pfe" aria-hidden="true">${ICON(PEN)}</span></button>${draft.photo ? '<button class="quiet mid" data-a="rmPic">Bild entfernen</button>' : ''}</div>`
+    + (a => first ? a.join('') : `<div class="grid two tops">${a.map(x => `<div>${x}</div>`).join('')}</div>`)([f('name', 'Nutzername', 'maxlength="40" autocomplete="off"'), f('bday', 'Geburtstag', `type="date" min="1900-01-01" max="${L.day()}"`)])
+    + `<fieldset><legend>Geschlecht</legend><div class="pick bar sw">${Object.entries(SEX).map(([v, t]) => `<label><input type="radio" name="sex" data-f="draft" data-n="sex" value="${v}" ${draft.sex === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div><p class="err" id="esex"></p></fieldset>`
     + `<div class="grid two tops"><div>${f('height', 'Körpergröße in cm', 'inputmode="decimal" autocomplete="off"')}</div>${first ? `<div>${f('kg', 'Aktuelles Gewicht in kg', 'inputmode="decimal" autocomplete="off"')}</div>` : ''}</div>`;
 }
 
@@ -46,7 +46,7 @@ Object.assign(views, {
       <button class="quiet mid" data-a="sources">Quellen</button></div>`;
   },
   profEdit() {
-    return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
+    return `<div class="narrow">${headBack('Profil bearbeiten', V.from === 'settings' ? 'settings' : 'toProf')}<section class="bare pf">${profileForm(false)}<button class="quiet mid hot free" data-a="saveProf">Speichern</button></section></div>`;
   },
   over() {
     const p = S.profile;
