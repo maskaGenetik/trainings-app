@@ -71,7 +71,7 @@ Object.assign(actions, {
   },
   skinDrop: () => actions.dropSkin(V.f.id),
   async dropSkin(id) {
-    const x = S.skin.find(o => o.id === id && !o.to); if (!x || await ask(`${skinName(x)} löschen?`, 'Das Produkt entfällt ab heute, auch ein heutiger Haken. Frühere Tage bleiben unverändert.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
+    const x = S.skin.find(o => o.id === id && !o.to); if (!x || await ask(`${skinName(x)} löschen?`, 'Das Produkt entfällt ab heute, auch ein heutiger Haken. Frühere Tage bleiben unverändert.', [['ja', 'Löschen', 'weg']]) !== 'ja') return;
     Object.assign(S, L.skinDrop(S, id, L.day())); save(); actions[S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin']();
   }
 });

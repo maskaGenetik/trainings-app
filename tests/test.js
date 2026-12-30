@@ -395,6 +395,11 @@
     await click('#tabs [data-id=train]'); await click(`[data-a=start][data-id="${ro.id}"]`); await click('#dlg [value=ja]'); await wait(40); is('Neue Routine kennt das letzte Training', $('#w0-0').value, '112,5'); 
     await click('#tabs [data-id=train]'); ok('Stift oben und seitlich gleich weit vom Rand', (() => { const c = $('.rcard').getBoundingClientRect(), p = $('.rcard .pen svg').getBoundingClientRect(); return Math.abs((p.top - c.top) - (c.right - p.right)) < 1; })());
     await click('#tabs [data-id=prof]'); is('Nur Alle Daten löschen ist rot', (g => [g($('[data-a=wipe]')) !== g($('#tabs [aria-current]')), g($('[data-a=wipe]'))])(e => f.contentWindow.getComputedStyle(e).color), [true, f.contentWindow.matchMedia('(prefers-color-scheme: dark)').matches ? 'rgb(255, 90, 99)' : 'rgb(200, 32, 47)']);
+    // Rückfragen vor dem Löschen
+    { const vor = localStorage.getItem('trainings-app:v1'), g = x => f.contentWindow.getComputedStyle(x); await click('#tabs [data-id=skin]'); if ($('[data-a=skinBase]')) await click('[data-a=skinBase]'); await click('[data-a=skinEdit]'); await click('[data-a=skinForm]'); await click('[data-a=skinDrop]');
+      const d = $('#dlg'), b = [...d.querySelectorAll('button')], x = b[0].getBoundingClientRect(), r = d.getBoundingClientRect(), n = store().skin.length;
+      is('Löschen-Fenster: X oben rechts, Löschen als Link, kein Abbrechen', [b.map(q => [q.value, q.textContent.trim(), g(q).borderTopWidth]), b[1].className, x.top - r.top < 24 && r.right - x.right < 24, x.width >= 44 && x.height >= 44, f.contentDocument.activeElement === b[0]], [[['', '', '0px'], ['ja', 'Löschen', '0px']], 'quiet mid hot free', true, true, true]);
+      b[0].click(); await wait(40); is('X löscht nichts', [d.open, store().skin.length], [false, n]); localStorage.setItem('trainings-app:v1', vor); await open(); }
     // Keine blaue Umrandung
     { const g = x => f.contentWindow.getComputedStyle(x), regeln = l => [...l].flatMap(r => r.cssRules?.length ? [r, ...regeln(r.cssRules)] : [r]), alle = [...f.contentDocument.styleSheets].flatMap(s => regeln(s.cssRules)).filter(r => r.style);
       is('keine Regel zeichnet eine Umrandung', [alle.length > 300, alle.filter(r => !['', 'none', 'initial'].includes(r.style.outlineStyle) || /focus/.test(r.selectorText) && /--blue/.test(r.cssText)).map(r => r.selectorText)], [true, []]);

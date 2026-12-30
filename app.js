@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.3.2';
+const KEY = 'trainings-app:v1', VERSION = '3.4.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -49,7 +49,9 @@ function toast(m, back) {
 function ask(title, text, options) { // options: [[Wert, Text, Klasse]]
   return new Promise(res => {
     const d = $('#dlg');
-    d.innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p>` + [...options, ['', 'Abbrechen']].map(([v, t, c = '']) => `<button value="${v}" class="${c}">${esc(t)}</button>`).join('');
+    // Löschen und Verwerfen: X zum Schließen oben rechts, die Aktion als Link
+    if (options[0][2] === 'weg') d.innerHTML = `<div class="wform frage"><div class="whead"><h2>${esc(title)}</h2><button class="icon pen" value="" aria-label="Schließen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div><p>${esc(text)}</p><button class="quiet mid hot free" value="${options[0][0]}">${esc(options[0][1])}</button></div>`;
+    else d.innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p>` + [...options, ['', 'Abbrechen']].map(([v, t, c = '']) => `<button value="${v}" class="${c}">${esc(t)}</button>`).join('');
     d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); };
     d.oncancel = () => { d.returnValue = ''; };
     d.onclose = () => res(d.returnValue);
@@ -206,7 +208,7 @@ function begin(wid, name, items) {
   S.active = { id: uid(), wid, name, start: Date.now(), end: null, place: [...S.sessions].sort((a, b) => b.start - a.start)[0]?.place || '', items: items.map(i => sessionItem(i, wid)) };
   save(); go({ tab: 'train', view: 'session' }); navigator.storage?.persist?.();
 }
-const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an dieser Routine gehen verloren.', [['ja', 'Verwerfen', 'main']]) === 'ja' && (drafts.set('workout', null), true);
+const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an dieser Routine gehen verloren.', [['ja', 'Verwerfen', 'weg']]) === 'ja' && (drafts.set('workout', null), true);
 
 const actions = {
   async tab(d) { if (V.view === 'workout' && dirty() && !await confirmLeave()) return; go({ tab: d.id }); },
@@ -219,7 +221,7 @@ const actions = {
   // Leeres Workout: eigene Kennung je Training, damit Gewichte immer vom jüngsten Training der Übung kommen
   startFree: () => begin('frei-' + uid(), FREE, []),
   openDraft() { const u = drafts.workout(); if (u) go({ tab: 'train', view: 'workout', ...u }); },
-  async dropDraft() { if (await ask('Entwurf verwerfen?', 'Die nicht gespeicherte Routine wird gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; drafts.set('workout', null); render(); },
+  async dropDraft() { if (await ask('Entwurf verwerfen?', 'Die nicht gespeicherte Routine wird gelöscht.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return; drafts.set('workout', null); render(); },
   resume: () => go({ tab: 'train', view: 'session' }),
   newW: () => go({ tab: 'train', view: 'workout', isNew: true, w: { id: uid(), name: '', items: [] } }),
   fold(d) {
@@ -259,7 +261,7 @@ const actions = {
   },
   saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); save(); toast('Routine gespeichert'); go({ tab: 'train' }); },
   async leaveW() { if (dirty() && !await confirmLeave()) return; go({ tab: 'train' }); },
-  async delW() { if (await ask('Routine löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Routine löschen', 'main']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
+  async delW() { if (await ask('Routine löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Routine löschen', 'weg']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
   tick(d) {
     const it = cur().items[d.i], t = it.sets[d.j], W = $(`#w${d.i}-${d.j}`), R = $(`#r${d.i}-${d.j}`);
     if (t.done) t.done = false;
@@ -308,13 +310,13 @@ const actions = {
     s.items.forEach(i => { const x = ro?.items.find(q => q.ex === i.ex), z = L.warmSets(i).length; if (x && (x.warm ?? 0) !== z) x.warm = z; });
     s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = end; S.sessions.push(s); S.active = null; save(); const z = L.summary(s, null).sets; toast(`Training gespeichert${z ? `: ${z} ${z === 1 ? 'Satz' : 'Sätze'}` : ''}`); go({ tab: 'over', view: 'look', id: s.id });
   },
-  async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
+  async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
   past: d => go({ tab: 'train', view: 'session', past: d.id }),
-  async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'main']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'over' }); },
+  async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'weg']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'over' }); },
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Skincare, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'main']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Skincare, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'weg']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }

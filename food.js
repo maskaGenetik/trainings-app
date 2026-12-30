@@ -154,11 +154,11 @@ Object.assign(actions, {
   },
   async leaveRecipe() {
     const old = S.recipes.find(x => x.id === rec.id), same = rec.neu ? !rec.items.length && !rec.name.trim() : JSON.stringify(old) === JSON.stringify(rec);
-    if (!same && await ask('Änderungen verwerfen?', 'Das Rezept ist noch nicht gespeichert.', [['ja', 'Verwerfen', 'main']]) !== 'ja') return;
+    if (!same && await ask('Änderungen verwerfen?', 'Das Rezept ist noch nicht gespeichert.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return;
     rec = null; pickTab = 'rez'; go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' });
   },
   async dropRecipe(id) {
-    const r = S.recipes.find(x => x.id === id); if (!r || await ask(`${r.name} löschen?`, 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return false;
+    const r = S.recipes.find(x => x.id === id); if (!r || await ask(`${r.name} löschen?`, 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'weg']]) !== 'ja') return false;
     S.recipes = S.recipes.filter(x => x.id !== id); S.favs = S.favs.filter(x => x !== id); if (rec?.id === id) rec = null; save(); return true;
   },
   async delRecipe() { if (await actions.dropRecipe(rec.id)) go({ tab: 'food', d: V.d, view: 'foodPick', meal: V.meal, q: '' }); }

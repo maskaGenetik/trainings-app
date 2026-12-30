@@ -368,7 +368,7 @@ Object.assign(actions, {
     toast(`${e.name} gelöscht`, () => { if (S.log.some(x => x.id === id)) return; S.log.splice(Math.min(i, S.log.length), 0, e); save(); if (V.tab === 'food' && !V.view) render(true); });
   },
   swDel: () => swOpen && swDrop(swOpen),
-  async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); if (!foodById(V.f.id)) S.favs = S.favs.filter(x => x !== V.f.id); save(); actions.toPick(); },
+  async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'weg']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); if (!foodById(V.f.id)) S.favs = S.favs.filter(x => x !== V.f.id); save(); actions.toPick(); },
   copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); toast('Vom Vortag übernommen'); actions.toFood(); },
   editProf() { draft = null; go({ tab: 'prof', view: 'profEdit' }); },
   pickPic() { $('#pic').value = ''; $('#pic').click(); },
@@ -427,7 +427,7 @@ Object.assign(actions, {
     if (out) { save(); render(true); toast('Gespeichert'); } refocus('suppEdit', x.id);
   },
   async rmSupp(d) {
-    const x = L.suppList(S).find(q => q.id === d.id); if (await ask(`${x.name} löschen?`, 'Auch die Häkchen früherer Tage werden gelöscht. Möchtest du es nur ausblenden, stelle die Einnahme auf „Pausiert“.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
+    const x = L.suppList(S).find(q => q.id === d.id); if (await ask(`${x.name} löschen?`, 'Auch die Häkchen früherer Tage werden gelöscht. Möchtest du es nur ausblenden, stelle die Einnahme auf „Pausiert“.', [['ja', 'Löschen', 'weg']]) !== 'ja') return;
     S.supps = L.suppList(S).filter(q => q.id !== d.id); S.taken = S.taken.filter(t => t.id !== d.id); save(); render(true);
   },
   goals: () => go({ tab: 'food', view: 'goals', d: V.d }),
@@ -435,7 +435,7 @@ Object.assign(actions, {
   // Liegt die Phase zwischen zwei gleichen Zielen, fasst tidy diese zusammen; die Rückfrage nennt den Eintrag, der mit verschwindet
   async rmPh(d) {
     const x = S.phases.find(q => q.d === d.id); if (!x) return; const n = q => `${AIM[q.aim]} ab ${dstr(noon(q.d))}`, rest = S.phases.filter(q => q !== x), weg = rest.filter(q => !L.tidy(rest).includes(q));
-    if (await ask(`${n(x)} löschen?`, weg.length ? `Der Eintrag „${weg.map(n).join('“, „')}“ verschwindet mit, weil davor dann schon dasselbe Ziel gilt.` : 'Das lässt sich nicht rückgängig machen.', [['ja', 'Löschen', 'main']]) !== 'ja') return;
+    if (await ask(`${n(x)} löschen?`, weg.length ? `Der Eintrag „${weg.map(n).join('“, „')}“ verschwindet mit, weil davor dann schon dasselbe Ziel gilt.` : 'Das lässt sich nicht rückgängig machen.', [['ja', 'Löschen', 'weg']]) !== 'ja') return;
     S.phases = L.tidy(S.phases.filter(q => q.d !== d.id)); save(); render(true);
   },
   toEat: () => go({ tab: 'food' }),
