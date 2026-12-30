@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.7.0';
+const KEY = 'trainings-app:v1', VERSION = '3.8.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -143,8 +143,8 @@ const views = {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
     if (!s) { V = { tab: 'train' }; return views.train(); }
     if (live) curIx(s);
-    return `${live ? `<div class="wo"><div class="live"><div class="lfig"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>${s.items.length ? '<button class="text fin" data-a="finish" aria-label="Training beenden">Beenden</button>' : ''}</div>` : ''}${live ? `<h1 id="sh"${isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>` : `<h1 class="ttl"><input id="sname" data-f="sname" maxlength="60" autocomplete="off" aria-label="Name" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></h1>${placeBtn(s)}`}${live ? exIcons(s) : ''}
-      ${live ? '' : `<label>Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><br>`}
+    return `${live ? `<div class="wo"><div class="live"><div class="lfig"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>${s.items.length ? '<button class="text fin" data-a="finish" aria-label="Training beenden">Beenden</button>' : ''}</div>` : ''}${live ? `<h1 id="sh"${isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>` : `<div class="row top"><h1 class="ttl"><input id="sname" data-f="sname" maxlength="60" autocomplete="off" aria-label="Name" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></h1><button class="icon pen lback" data-a="unpast" aria-label="Bearbeitung abbrechen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>${placeBtn(s)}`}${live ? exIcons(s) : ''}
+      ${live ? '' : `<label class="sdt">Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label>`}
       ${s.items.map((it, i) => {
         if (live && i !== curK) return '';
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), wu = L.warmup(S.sessions.filter(x => x.id !== s.id), { ex: it.ex, warm: it.sets.length }, s.wid); let w = 0; let n = -1;
@@ -157,7 +157,7 @@ const views = {
           <button class="text adds" data-a="addSet" data-i="${i}">Satz hinzufügen</button></section>`;
       }).join('')}
       ${live ? '<div class="foot"><button class="text" data-a="discard">Training verwerfen</button></div></div>'
-      : `<button class="wide main" data-a="look" data-id="${esc(s.id)}">Fertig</button><button class="text" data-a="delS">Training löschen</button>`}`;
+      : `<button class="quiet mid hot free" data-a="look" data-id="${esc(s.id)}">Fertig</button><button class="quiet mid" data-a="delS">Training löschen</button>`}`;
   }
 };
 function hits() {
@@ -311,7 +311,16 @@ const actions = {
     s.items.forEach(i => { i.sets = L.done(i); }); s.items = s.items.filter(i => i.sets.length); s.end = end; S.sessions.push(s); S.active = null; save(); const z = L.summary(s, null).sets; toast(`Training gespeichert${z ? `: ${z} ${z === 1 ? 'Satz' : 'Sätze'}` : ''}`); go({ tab: 'over', view: 'look', id: s.id });
   },
   async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return; S.active = null; save(); go({ tab: 'train' }); },
-  past: d => go({ tab: 'train', view: 'session', past: d.id }),
+  // Änderungen werden sofort gespeichert; „alt“ ist der Stand vor dem Bearbeiten, den das X wiederherstellt
+  past: d => go({ tab: 'train', view: 'session', past: d.id, alt: JSON.stringify(S.sessions.find(x => x.id === d.id)) }),
+  async unpast() {
+    const id = V.past, alt = V.alt, k = S.sessions.findIndex(x => x.id === id), neu = k >= 0 && alt && JSON.stringify(S.sessions[k]) !== alt;
+    if (neu) {
+      if (await ask('Änderungen verwerfen?', 'Das Training bleibt, wie es vor dem Bearbeiten war.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return;
+      S.sessions[k] = JSON.parse(alt); save(); toast('Änderungen verworfen');
+    }
+    go({ tab: 'over', view: 'look', id });
+  },
   async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'weg']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'over' }); },
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
