@@ -172,3 +172,4 @@ dialog h2:focus{outline:0}dialog button[aria-pressed=true]{background:var(--ink)
 .fg-s{fill:var(--fg-g);fill-opacity:.1;stroke:var(--fg-g);stroke-width:2.6}
 .fg-klein .fg-k{stroke:var(--fg-k);stroke-width:1.2}.fg-klein .fg-h{stroke:var(--fg-h);stroke-width:1.6}.fg-klein .fg-n{stroke:var(--fg-n);stroke-width:.8}
 .fg-klein .fg-r{stroke-width:4.4}.fg-klein .fg-hals{stroke-width:12}.fg-klein .fg-st{stroke-width:3.6}.fg-klein .fg-ka{stroke-width:2}.fg-klein .fg-s{fill-opacity:0;stroke-width:3.4}
+/* Ernährungsziel ohne Kacheln: Felder nur mit Linie, Trennlinie unter dem Link */.zph{margin-top:1.4rem}.zph .sup :is(select,input){border:0;border-bottom:1px solid var(--line);border-radius:0;background-color:transparent}.zph .sup :is(select,input):focus-visible{outline:0;border-color:var(--soft)}.zpl{margin:.6rem 0 .4rem;padding-bottom:.5rem;border-bottom:1px solid var(--line)}
