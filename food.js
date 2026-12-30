@@ -112,9 +112,9 @@ Object.assign(views, {
   },
   recipe() {
     const t = rec.items.length ? L.recipeFood({ ...rec, portions: rec.portions || 1 }) : null;
-    return `${headBack(rec.neu ? 'Rezept anlegen' : 'Rezept bearbeiten', 'leaveRecipe')}<label>Name<input id="rn" data-f="recName" maxlength="80" autocomplete="off" value="${esc(rec.name)}"></label><label>Ergibt Portionen<input id="rp" data-f="recPort" inputmode="decimal" autocomplete="off" value="${fmt(rec.portions)}"></label>
-      <h3>Zutaten</h3>${rec.items.length ? `<div class="card rows">${rec.items.map((i, k) => `<div class="swipe" data-k="ing" data-id="${k}">${delX(i.name)}<div class="front"><button class="frow" data-a="ing" data-id="${k}"><span>${esc(i.name)}</span><span class="soft">${amountText(i)} · ${int(i.kcal)} kcal</span></button></div></div>`).join('')}</div>` : ''}<button class="wide" data-a="addIng">Zutat hinzufügen</button>
-      ${t ? `<h3>Je Portion</h3><section class="card" id="recSum">${bars(t, ORDER.filter(k => t[k] != null))}</section>` : ''}<button class="wide main" data-a="saveRecipe">Speichern</button>${rec.neu ? '' : '<button class="text" data-a="delRecipe">Rezept löschen</button>'}`;
+    return `${headBack(rec.neu ? 'Rezept anlegen' : 'Rezept bearbeiten', 'leaveRecipe')}<div class="sup skp ff"><label class="fl"><span>Rezeptname</span><input id="rn" data-f="recName" maxlength="80" autocomplete="off" placeholder="Rezeptname" value="${esc(rec.name)}"></label><label class="fl"><span>Portionsanzahl</span><input id="rp" data-f="recPort" inputmode="decimal" autocomplete="off" placeholder="Portionsanzahl" value="${rec.portions ? fmt(rec.portions) : ''}"></label></div>
+      <div class="rout"><h3>Zutaten</h3><button class="icon plusr" data-a="addIng" aria-label="Zutat hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>${rec.items.length ? `<div class="card rows">${rec.items.map((i, k) => `<div class="swipe" data-k="ing" data-id="${k}">${delX(i.name)}<div class="front"><button class="frow" data-a="ing" data-id="${k}"><span>${esc(i.name)}</span><span class="soft">${amountText(i)} · ${int(i.kcal)} kcal</span></button></div></div>`).join('')}</div>` : ''}
+      ${t ? `<h3 id="recH">${rec.portions ? 'Je Portion' : 'Gesamt'}</h3><section class="card" id="recSum">${bars(t, ORDER.filter(k => t[k] != null))}</section>` : ''}<button class="quiet mid hot free" data-a="saveRecipe">Speichern</button>${rec.neu ? '' : '<button class="quiet mid" data-a="delRecipe">Rezept löschen</button>'}`;
   }
 });
 
@@ -135,7 +135,7 @@ Object.assign(actions, {
     keepFood(f); S.log.push({ id: uid(), d: V.d, meal: V.meal, ...x }); save(); toast(`${f.name} eingetragen`); actions.addFood({ n: V.meal }); // zurück zur Suche, bereit für das nächste Lebensmittel
   },
   // Ein angefangenes neues Rezept bleibt erhalten, solange die App offen ist
-  newRecipe() { if (!(rec?.neu && rec.items.length)) rec = { id: 'r-' + uid(), name: '', portions: 1, items: [], neu: true }; actions.toRecipe(); },
+  newRecipe() { if (!(rec?.neu && rec.items.length)) rec = { id: 'r-' + uid(), name: '', portions: null, items: [], neu: true }; actions.toRecipe(); },
   editRecipe() { const r = S.recipes.find(x => x.id === V.f.id); rec = { ...structuredClone(r) }; actions.toRecipe(); },
   toRecipe: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'recipe' }),
   addIng: () => go({ tab: 'food', d: V.d, meal: V.meal, view: 'foodPick', q: '', rec: true }),
@@ -160,7 +160,7 @@ Object.assign(actions, {
 });
 // Einheit wechseln: die Menge bleibt gleich, bei Portionen beginnt es mit einer
 document.addEventListener('change', e => { if (e.target.id !== 'amu') return; const u = e.target.value, b = baseAmt(); V.amount = u === 'Portion' || !b ? 1 : Math.max(.001, Math.round(b / L.sizeOf(V.f, u) * 1000) / 1000); V.u = u; $('#amt').value = fmt3(V.amount); $('#amNote').textContent = mlNote(); $('[data-a=saveAmt]').textContent = saveText(); });
-document.addEventListener('input', e => { const f = e.target.dataset.f; if (f === 'fq') { V.q = e.target.value; findFood(350); } if (f === 'recName') rec.name = e.target.value; if (f === 'recPort') { rec.portions = num(e.target.value) || 0; const s = $('#recSum'); if (s && rec.portions) { const t = L.recipeFood(rec); s.innerHTML = bars(t, ORDER.filter(k => t[k] != null)); } } });
+document.addEventListener('input', e => { const f = e.target.dataset.f; if (f === 'fq') { V.q = e.target.value; findFood(350); } if (f === 'recName') rec.name = e.target.value; if (f === 'recPort') { rec.portions = num(e.target.value) || 0; const s = $('#recSum'); if (s) { const t = L.recipeFood({ ...rec, portions: rec.portions || 1 }); $('#recH').textContent = rec.portions ? 'Je Portion' : 'Gesamt'; s.innerHTML = bars(t, ORDER.filter(k => t[k] != null)); } } });
 document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'fq') actions.find(); if (e.target.id === 'q') actions.findEx(); if (e.target.id === 'ean') actions.typeCode(); });
 // Selbst hinzufügen: Bezug der Nährwerte und Einheit der Portion passen immer zusammen, denn eine Portion ohne Gewicht lässt sich nicht aus 100 g berechnen
 document.addEventListener('change', e => {
