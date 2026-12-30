@@ -35,13 +35,13 @@ views.skinEdit = () => {
 };
 views.skinForm = () => {
   const f = V.f, box = (type, name, v, t, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${t}</span></label>`;
-  return `<div class="narrow skf">${headBack(f.id ? 'Produkt bearbeiten' : 'Neues Produkt', f.id || S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin')}
+  return `<div class="narrow skf"><div class="row top"><h1>${f.id ? 'Produkt bearbeiten' : 'Neues Produkt'}</h1>${backBtn(f.id || S.skin.some(x => !x.to) ? 'skinEdit' : 'toSkin')}${f.id ? `<button class="icon pen lback" data-a="skinDrop" aria-label="Produkt löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : ''}</div>
       <div class="sup skp"><label><span class="vh">Art des Produkts</span><select id="ss">${L.SKIN.map(s => `<option ${s === f.step ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <input id="sn" maxlength="60" autocomplete="off" placeholder="Produktname (optional)" aria-label="Produktname (optional)" value="${esc(f.name)}">
       <input id="sb" maxlength="60" autocomplete="off" placeholder="Marke (optional)" aria-label="Marke (optional)" value="${esc(f.brand || '')}"></div>
       <fieldset><legend class="vh">Wann</legend><div class="pick tz">${Object.entries(SLOTS).map(([t, [n]]) => box('checkbox', 'sslot', t, slotIcon(t, t) + n, f[t])).join('')}</div></fieldset>
       <fieldset><legend class="vh">Tage</legend><div class="pick wd">${WD.map((n, i) => box('checkbox', 'sday', i, n, f.days.includes(i))).join('')}</div></fieldset>
-      <button class="quiet mid hot free" data-a="skinSave">Speichern</button>${f.id ? '<button class="quiet mid" data-a="skinDrop">Produkt entfernen</button>' : ''}</div>`;
+      <button class="quiet mid hot free" data-a="skinSave">Speichern</button></div>`;
 };
 Object.assign(actions, {
   toSkin: () => go({ tab: 'skin', d: V.d }),
