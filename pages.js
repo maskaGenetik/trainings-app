@@ -39,14 +39,14 @@ Object.assign(views, {
   },
   settings() {
     const now = THEME.get();
-    return `<div class="narrow">${headBack('Einstellungen', 'toProf')}${ready() ? '<section class="card"><h2>Profil</h2><div class="wka bkl"><button class="quiet hot" data-a="editProf">Profil bearbeiten</button></div></section>' : ''}
+    return `<div class="narrow">${headBack('Einstellungen', 'toProf')}
       <section class="card"><h2 id="dh">Design</h2><div class="pick bar sw" role="radiogroup" aria-labelledby="dh">${[['light', 'Hell'], ['dark', 'Dunkel'], ['auto', 'System']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></section>
       <section class="card"><h2 id="skh">Skincare tracken</h2><div class="pick bar sw" role="radiogroup" aria-labelledby="skh">${[['1', 'Ja', S.skinOn], ['', 'Nein', !S.skinOn]].map(([v, t, on]) => `<label><input type="radio" name="skinon" data-f="skinon" value="${v}" ${on ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></section>
       <section class="bare bk"><h2>Backup</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Backup weg.</p><p class="bkt">${S.backup ? 'Letztes Backup ' + ago(S.backup) : 'Noch kein Backup'}</p><fieldset class="remind"><legend>Erinnerung nach Tagen</legend><div class="pick bar sw">${L.REMIND.map(n => `<label><input type="radio" name="remind" data-f="remind" value="${n}" aria-label="${n} Tage" ${n === S.remind ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset><div class="wka bkl"><button class="quiet hot" data-a="export">Backup erstellen</button><button class="quiet hot" data-a="import">Backup importieren</button></div></section>
       <button class="quiet mid" data-a="sources">Quellen</button></div>`;
   },
   profEdit() {
-    return `<div class="narrow">${headBack('Profil bearbeiten', V.from === 'settings' ? 'settings' : 'toProf')}<section class="bare pf">${profileForm(false)}<button class="quiet mid hot free" data-a="saveProf">Speichern</button></section></div>`;
+    return `<div class="narrow">${headBack('Profil bearbeiten', 'toProf')}<section class="bare pf">${profileForm(false)}<button class="quiet mid hot free" data-a="saveProf">Speichern</button></section></div>`;
   },
   over() {
     const p = S.profile;
@@ -361,7 +361,7 @@ Object.assign(actions, {
   swDel: () => swOpen && swDrop(swOpen),
   async delFood() { if (await ask('Lebensmittel löschen?', 'Bisherige Einträge im Tagebuch bleiben erhalten.', [['ja', 'Löschen', 'main']]) !== 'ja') return; S.foods = S.foods.filter(x => x.id !== V.f.id); if (!foodById(V.f.id)) S.favs = S.favs.filter(x => x !== V.f.id); save(); actions.toPick(); },
   copy(d) { S.log.push(...dayLog(L.shift(V.d, -1)).filter(e => e.meal === +d.n).map(e => ({ ...e, id: uid(), d: V.d }))); save(); toast('Vom Vortag übernommen'); actions.toFood(); },
-  editProf() { draft = null; go({ tab: 'prof', view: 'profEdit', from: V.view }); },
+  editProf() { draft = null; go({ tab: 'prof', view: 'profEdit' }); },
   pickPic() { $('#pic').value = ''; $('#pic').click(); },
   rmPic() { draft.photo = ''; render(true); },
   settings() { draft = null; go({ tab: 'prof', view: 'settings' }); },

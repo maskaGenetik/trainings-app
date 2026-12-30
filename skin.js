@@ -25,7 +25,7 @@ function skinCard(d, t) {
 views.skin = () => {
   const d = V.d ||= L.day(), cards = skinCard(d, 'am') + skinCard(d, 'pm');
   if (!S.skin.length) return `<h1>Skincare</h1><section class="card"><h2>Deine Routine</h2><p class="soft">Reinigung, Feuchtigkeitspflege und morgens Sonnenschutz, danach frei anpassbar</p><button class="wide main" data-a="skinBase">Mit Grundroutine starten</button><button class="wide" data-a="skinNew">Selbst zusammenstellen</button></section>`;
-  return `<h1>Skincare</h1>${dayNav(d)}${skinWeek(d)}<button class="quiet mid hot skl" data-a="skinEdit">Routine bearbeiten</button>${cards || '<p class="soft">An diesem Tag ist nichts geplant</p>'}`;
+  return `<h1>Skincare</h1>${dayNav(d)}${skinWeek(d)}<button class="quiet skl" data-a="skinEdit">Routine bearbeiten</button>${cards || '<p class="soft">An diesem Tag ist nichts geplant</p>'}`;
 };
 views.skinEdit = () => {
   const l = S.skin.filter(x => !x.to);
