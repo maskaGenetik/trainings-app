@@ -39,11 +39,11 @@ Object.assign(views, {
   },
   settings() {
     const now = THEME.get();
-    return `<div class="narrow"><h1>Einstellungen</h1>${ready() ? '<section class="card"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
+    return `<div class="narrow">${headBack('Einstellungen', 'toProf')}${ready() ? '<section class="card"><h2>Profil</h2><button class="wide" data-a="editProf">Profil bearbeiten</button></section>' : ''}
       <section class="card"><h2 id="dh">Design</h2><div class="pick bar sw" role="radiogroup" aria-labelledby="dh">${[['light', 'Hell'], ['dark', 'Dunkel'], ['auto', 'System']].map(([v, t]) => `<label><input type="radio" name="theme" data-f="theme" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></section>
       <section class="card"><h2 id="skh">Skincare tracken</h2><div class="pick bar sw" role="radiogroup" aria-labelledby="skh">${[['1', 'Ja', S.skinOn], ['', 'Nein', !S.skinOn]].map(([v, t, on]) => `<label><input type="radio" name="skinon" data-f="skinon" value="${v}" ${on ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></section>
       <section class="card"><h2>Backup</h2><p class="soft">Deine Daten liegen nur auf diesem Gerät. Löschst du die App oder die Website-Daten, sind sie ohne Backup weg.</p><p>${S.backup ? 'Letztes Backup ' + ago(S.backup) : 'Noch kein Backup'}</p><fieldset class="remind"><legend>Erinnerung nach Tagen</legend><div class="pick bar sw">${L.REMIND.map(n => `<label><input type="radio" name="remind" data-f="remind" value="${n}" aria-label="${n} Tage" ${n === S.remind ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset><button class="wide main" data-a="export">Backup erstellen</button><button class="wide" data-a="import">Backup importieren</button></section>
-      <button class="wide" data-a="toProf">Zurück</button><button class="quiet mid" data-a="sources">Quellen</button></div>`;
+      <button class="quiet mid" data-a="sources">Quellen</button></div>`;
   },
   profEdit() {
     return `<div class="narrow"><h1>Profil bearbeiten</h1><section class="card">${profileForm(false)}<button class="main wide" data-a="saveProf">Speichern</button><button class="wide" data-a="${V.from === 'settings' ? 'settings' : 'toProf'}">Abbrechen</button></section></div>`;
