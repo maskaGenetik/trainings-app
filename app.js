@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '2.73.0';
+const KEY = 'trainings-app:v1', VERSION = '2.74.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -115,13 +115,13 @@ const views = {
   },
   workout() {
     const w = V.w;
-    return `<h1>${V.isNew ? 'Neue Routine' : 'Routine bearbeiten'}</h1>
-      <label>Name<input id="wname" data-f="wname" maxlength="60" value="${esc(w.name)}" placeholder="z. B. Oberkörper"></label><h3>Übungen</h3>
+    return `${headBack(V.isNew ? 'Neue Routine' : 'Routine bearbeiten', 'leaveW')}
+      <div class="ttl wnm"><input id="wname" data-f="wname" maxlength="60" autocomplete="off" value="${esc(w.name)}" placeholder="Name, z.B. Oberkörper" aria-label="Name der Routine"></div><div class="rout"><h3>Übungen</h3><button class="icon plusr" data-a="pick" aria-label="Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
       ${w.items.map((i, k) => `<section class="card runs"><h2>${esc(exOf(i).name)}</h2><button class="exx" data-a="rmItem" data-k="${k}" aria-label="${esc(exOf(i).name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
         <div class="grid">${[['sets', 'Sätze'], ['lo', 'von ' + exOf(i).unit], ['hi', 'bis ' + exOf(i).unit], ['weight', 'Start kg']].map(([f, t]) => `<label>${t}<input id="i${k}${f}" inputmode="${f === 'weight' ? 'decimal' : 'numeric'}" data-f="plan" data-k="${k}" data-n="${f}" value="${fmt(i[f])}"></label>`).join('')}</div>
         ${warmPick(i, k)}<div class="row mvs"><button class="icon" data-a="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach oben">↑</button><button class="icon" data-a="down" data-k="${k}" ${k < w.items.length - 1 ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach unten">↓</button></div></section>`).join('') || '<p class="soft">Noch keine Übung ausgewählt.</p>'}
-      <button class="wide" data-a="pick">Übung hinzufügen</button><button class="wide main" data-a="saveW">Routine speichern</button><button class="wide" data-a="leaveW">Abbrechen</button>
-      ${V.isNew ? '' : '<button class="text" data-a="delW">Routine löschen</button>'}`;
+      <button class="quiet mid hot free" data-a="saveW">Routine speichern</button>
+      ${V.isNew ? '' : '<button class="quiet mid" data-a="delW">Routine löschen</button>'}`;
   },
   pick() {
     return `<h1>Übung auswählen</h1><div class="find flat"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
