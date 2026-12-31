@@ -188,14 +188,22 @@ const L = (() => {
     const h = x.end ? (x.end - x.start) / 36e5 : 0, kcal = kg && h > 0 && h < 4 ? Math.round(MET * kg * h) : 0;
     return { sets: x.items.reduce((a, i) => a + work(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(done).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
   };
-  // Rekorde eines Trainings: Zahl der Übungen mit einem Satz, der alle früheren übertrifft, höchstens einer je Übung. Beim ersten Mal zählt nichts.
-  // Immer: höheres Gewicht. Mit Gewicht auch: höheres Satzvolumen (Gewicht × Wiederholungen).
-  // Ohne Gewicht mehr Wiederholungen, auf Zeit mehr Sekunden: bei gleichem Gewicht und mehr als je mit diesem oder höherem Gewicht.
-  const records = (sessions, x, timed = () => false) => [...new Set(x.items.map(i => i.ex))].filter(ex => {
-    const own = x.items.filter(i => i.ex === ex), time = own.some(timed), old = sessions.filter(s => s.id !== x.id && s.start < x.start).flatMap(s => s.items).filter(i => i.ex === ex).flatMap(work);
-    const top = (l, f) => Math.max(0, ...l.map(f)), kg = top(old, q => q.w), vol = top(old, q => q.w * q.r);
-    return old.length > 0 && own.flatMap(work).some(q => q.r > 0 && (q.w > kg + 1e-9 || (q.w > 0 && !time ? q.w * q.r > vol + 1e-9 : old.some(o => o.w === q.w) && q.r > top(old.filter(o => o.w >= q.w), o => o.r))));
-  }).length;
+  // Rekorde: je Übung und Satz, ob er alle früheren übertrifft, auch die davor im selben Training. Beim ersten Mal zählt nichts, Aufwärm- und Dropsätze nie.
+  // Mit Gewicht: höheres Gewicht (nicht bei Failure-Sätzen) oder höheres Satzvolumen (Gewicht × Wiederholungen).
+  // Ohne Gewicht mehr Wiederholungen, auf Zeit mehr Sekunden: bei gleichem Gewicht und mehr als je mit diesem oder höherem Gewicht; auf Zeit auch höheres Gewicht.
+  const cups = (sessions, x, timed = () => false) => {
+    const past = sessions.filter(s => s.id !== x.id && s.start < x.start).flatMap(s => s.items), own = {}, top = (l, f) => Math.max(0, ...l.map(f)), real = i => work(i).filter(q => q.kind !== 'drop');
+    return x.items.map(i => {
+      const base = own[i.ex] ||= past.filter(o => o.ex === i.ex).flatMap(real), time = timed(i); if (!base.length) return i.sets.map(() => false);
+      return i.sets.map(q => {
+        if (!q.done || q.kind === 'warm' || q.kind === 'drop') return false;
+        const hit = q.r > 0 && ((q.kind !== 'fail' && q.w > top(base, o => o.w) + 1e-9) || (q.w > 0 && !time ? q.w * q.r > top(base, o => o.w * o.r) + 1e-9 : base.some(o => o.w === q.w) && q.r > top(base.filter(o => o.w >= q.w), o => o.r)));
+        base.push(q); return hit;
+      });
+    });
+  };
+  // Zahl der Übungen mit Rekord
+  const records = (sessions, x, timed) => { const c = cups(sessions, x, timed); return new Set(x.items.filter((i, k) => c[k].some(Boolean)).map(i => i.ex)).size; };
   // Skincare: Ein Schritt gilt ab from und bis vor to. Ändert sich der Plan, endet der alte Schritt heute und ein neuer beginnt, damit vergangene Tage stimmen.
   const SKIN = ['Reinigung', 'Peeling', 'Toner', 'Serum', 'Wirkstoff', 'Augenpflege', 'Feuchtigkeitspflege', 'Sonnenschutz', 'Maske', 'Sonstiges'];
   const skinDue = (s, d, t) => s.skin.filter(x => x[t] && x.from <= d && (!x.to || d < x.to) && x.days.includes((new Date(d + 'T12:00').getDay() + 6) % 7));
@@ -303,5 +311,5 @@ const L = (() => {
     return { ...a, share: a.share || b.share || null, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), water: by(a.water, b.water, 'd').sort((p, q) => p.d.localeCompare(q.d)), full: [...new Set([...a.full, ...b.full])].sort(), places: [...new Set([...a.places, ...b.places])], waterGoals: by(a.waterGoals, b.waterGoals, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { rings, allFull, settle, streak, GROUPS, groupName, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, isoWeek, skinPaused, waterDay, last7, MOVE, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinDrop, moved, week, spans, trend, empty, clean, merge };
+  return { rings, allFull, settle, streak, GROUPS, groupName, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, isoWeek, skinPaused, waterDay, last7, MOVE, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, cups, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinDrop, moved, week, spans, trend, empty, clean, merge };
 })();

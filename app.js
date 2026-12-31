@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.17.0';
+const KEY = 'trainings-app:v1', VERSION = '3.18.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -107,6 +107,13 @@ const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textConten
 setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
 // Auswahl der Aufwärmsätze je Übung einer Routine
 const warmPick = (i, k) => { const n = L.warmup(S.sessions, i, V.w.id).length; return `<p class="soft wmt" id="wt${k}">Aufwärmsätze</p><div class="pick bar" role="radiogroup" aria-labelledby="wt${k}">${Array.from({ length: Math.max(3, n) + 1 }, (_, v) => `<label><input type="radio" name="warm${k}" data-f="warm" data-k="${k}" value="${v}" ${v === n ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div>`; };
+// Laufendes Training: Pokal statt Satznummer, sobald ein abgehakter Satz ein Rekord ist
+const CUP = () => ICON('<path d="M8 4h8v5.5a4 4 0 0 1-8 0zM8 5.5H4.8c0 3 1.2 4.7 3.4 4.7M16 5.5h3.2c0 3-1.2 4.7-3.4 4.7M12 13.5V17M8.5 20h7M10 17h4v3h-4z"/>');
+const cupsOf = s => L.cups(S.sessions, s, i => exOf(i).unit === 'Sek.'), snName = (t, j, rec) => `Satz ${j + 1}, ${KIND[t.kind || 'norm']}, ${rec ? 'Rekord, ' : ''}Art ändern`;
+function showCups() {
+  const s = S.active; if (V.past || !s) return; const c = cupsOf(s);
+  s.items.forEach((it, i) => { const nr = L.labels(it.sets); it.sets.forEach((t, j) => { const b = $(`[data-s="${i}-${j}"] .sn`); if (!b || b.classList.contains('rec') === c[i][j]) return; b.classList.toggle('rec', c[i][j]); b.innerHTML = c[i][j] ? CUP() : nr[j]; b.setAttribute('aria-label', snName(t, j, c[i][j])); }); });
+}
 const views = {
   train() {
     const w = S.workouts.map(o => {
@@ -156,6 +163,7 @@ const views = {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
     if (!s) { V = { tab: 'train' }; return views.train(); }
     if (live) curIx(s);
+    const cup = live ? cupsOf(s) : [];
     return `${live ? `<div class="wo"><div class="live"><div class="lfig"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>${s.items.length ? '<button class="text fin" data-a="finish" aria-label="Training beenden">Beenden</button>' : ''}</div>` : ''}${live ? `<h1 id="sh"${isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>` : `<div class="row top"><h1 class="ttl"><input id="sname" data-f="sname" maxlength="60" autocomplete="off" aria-label="Name" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></h1><button class="icon pen lback" data-a="unpast" aria-label="Bearbeitung abbrechen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>${placeBtn(s)}`}${live ? exIcons(s) : ''}
       ${live ? '' : `<label class="sdt">Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label>`}
       ${s.items.map((it, i) => {
@@ -163,7 +171,7 @@ const views = {
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), wu = L.warmup(S.sessions.filter(x => x.id !== s.id), { ex: it.ex, warm: it.sets.length }, s.wid); let w = 0; let n = -1;
         return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${ex.group && ex.group !== 'Sonstiges' ? `<p class="soft grp">${esc(L.groupName(ex.group))}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(ex.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
           <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
-          ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Satz ${j + 1}, ${KIND[t.kind || 'norm']}, Art ändern">${nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
+          ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}${cup[i]?.[j] ? ' rec' : ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="${snName(t, j, cup[i]?.[j])}">${cup[i]?.[j] ? CUP() : nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
             <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" placeholder="0" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
             <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(t.kind === 'warm' && wu[w++]?.r || a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div></div>`; }).join('')}
@@ -295,7 +303,7 @@ const actions = {
       if (w == null || !r || !Number.isInteger(r)) return toast('Bitte prüfe Gewicht und Wiederholungen.');
       Object.assign(t, { w, r, done: true }); W.value = fmt(w); R.value = fmt(r); W.removeAttribute('aria-invalid'); R.removeAttribute('aria-invalid');
     }
-    save(); const row = $(`[data-s="${d.i}-${d.j}"]`); row.classList.toggle('done', t.done); row.querySelector('.tick').setAttribute('aria-pressed', t.done); showLive(); clearTimeout(jump);
+    save(); const row = $(`[data-s="${d.i}-${d.j}"]`); row.classList.toggle('done', t.done); row.querySelector('.tick').setAttribute('aria-pressed', t.done); showLive(); showCups(); clearTimeout(jump);
     const s = S.active, i = +d.i; if (V.past || !s) return; showRing(s, i);
     // Übung fertig: Ring schließt sich, dann weiter zur nächsten offenen
     if (t.done && it.sets.every(x => x.done)) jump = setTimeout(() => { if (S.active !== s || V.view !== 'session' || V.past || $('#dlg').open || s.items[i] !== it || curK !== i || !it.sets.every(x => x.done)) return; const k = openIx(s, i); if (k >= 0) { curK = k; render(); } }, 750);
@@ -390,7 +398,7 @@ document.addEventListener('input', e => {
     bad(!ok); if (!ok) return;
     const old = t[d.n]; t[d.n] = el.value.trim() === '' ? null : v;
     if (d.n === 'w' && L.plain(t)) sets.forEach((x, j) => { if (j > d.j && L.plain(x) && !x.done && x.w === old) { x.w = t.w; $(`#w${d.i}-${j}`).value = fmt(x.w); } });
-    save();
+    save(); showCups();
   }
 });
 document.addEventListener('change', async e => {
