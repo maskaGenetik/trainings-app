@@ -149,7 +149,7 @@ Object.assign(views, {
     const f = friendOf(V.id), h = f && HC[f.id]; if (!f) { V = { tab: 'prof', view: 'friends' }; return views.friends(); }
     return `${headBack(`Workouts von ${esc(nameOf(f))}`, 'toFriend')}${!h?.list ? `<p class="soft" role="status">${h?.err || 'Wird geladen …'}</p>` : workList(h.list, x => `data-a="flook" data-id="${f.id}" data-w="${esc(x.id)}"`, x => { const on = liked(f, x.id); return `<button class="icon pen lk${on ? ' on' : ''}" data-a="like" data-id="${f.id}" data-w="${esc(x.id)}" aria-pressed="${on}" aria-label="${esc(x.name)}: Gefällt mir">${ICON(HEART)}</button>`; }) || '<p class="soft">Noch keine Workouts</p>'}`;
   },
-  flook() { const l = V.w && HC[V.id]?.list, x = l && l.find(q => q.id === V.w); if (x) return `${headBack(esc(x.name), 'toFriend')}${lookBody(x, trainVals(x, true, l))}`; const w = payOf(V.id)?.w; if (!w) { V = { tab: 'prof', view: 'friends' }; return views.friends(); } return `${headBack(esc(w.name), 'toFriend')}${lookBody(w, w.vals)}`; }
+  flook() { const l = V.fw && HC[V.id]?.list, x = l && l.find(q => q.id === V.fw); if (x) return `${headBack(esc(x.name), 'toFriend')}${lookBody(x, trainVals(x, true, l))}`; const w = payOf(V.id)?.w; if (!w) { V = { tab: 'prof', view: 'friends' }; return views.friends(); } return `${headBack(esc(w.name), 'toFriend')}${lookBody(w, w.vals)}`; }
 });
 
 const bioText = b => { if (!b) return ''; const l = [SEX[b.sex], b.age && `${fmt(b.age)} Jahre`, b.height && `${fmt(b.height)}&nbsp;cm`].filter(Boolean).join(' · '); return `${l ? `<p>${l}</p>` : ''}${b.kg ? `<p>Aktuelles Gewicht: ${fmt(b.kg)}&nbsp;kg</p>` : ''}`; };
@@ -165,8 +165,9 @@ async function connect(id) {
 Object.assign(actions, {
   friends: () => { go({ tab: 'prof', view: 'friends' }); sync(); },
   friend: d => go({ tab: 'prof', view: 'friend', id: d.id }),
-  toFriend: () => V.w ? backTo({ tab: 'prof', view: 'fwos', id: V.id }) : go(V.tab === 'over' ? { tab: 'over' } : { tab: 'prof', view: 'friend', id: V.id }),
-  flook(d) { if (d.w) listY = scrollY; go({ tab: V.tab === 'over' ? 'over' : 'prof', view: 'flook', id: d.id, w: d.w }); },
+  toFriend: () => V.fw ? backTo({ tab: 'prof', view: 'fwos', id: V.id }) : go(V.tab === 'over' ? { tab: 'over' } : { tab: 'prof', view: 'friend', id: V.id }),
+  // fw statt w: V.w ist die Routine in Bearbeitung
+  flook(d) { if (d.w) listY = scrollY; go({ tab: V.tab === 'over' ? 'over' : 'prof', view: 'flook', id: d.id, fw: d.w }); },
   fwos(d) { go({ tab: 'prof', view: 'fwos', id: d.id }); loadHist(d.id); },
   async shareOn() {
     const b = $('[data-a=shareOn]'), i = $('#fc'), id = KANAL.read(i.value), bad = t => { $('#fce').textContent = t; i.setAttribute('aria-invalid', 'true'); b.disabled = false; };

@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.19.1';
+const KEY = 'trainings-app:v1', VERSION = '3.20.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -107,6 +107,7 @@ const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textConten
 setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
 // Auswahl der Aufwärmsätze je Übung einer Routine
 const warmPick = (i, k) => { const n = L.warmup(S.sessions, i, V.w.id).length; return `<p class="soft wmt" id="wt${k}">Aufwärmsätze</p><div class="pick bar" role="radiogroup" aria-labelledby="wt${k}">${Array.from({ length: Math.max(3, n) + 1 }, (_, v) => `<label><input type="radio" name="warm${k}" data-f="warm" data-k="${k}" value="${v}" ${v === n ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div>`; };
+const itemText = i => { const n = L.warmup(S.sessions, i, V.w.id).length; return `${i.sets} ${i.sets === 1 ? 'Satz' : 'Sätze'} · ${i.lo === i.hi ? i.lo : `${i.lo}–${i.hi}`} ${exOf(i).unit}${n ? `<br>${n} ${n === 1 ? 'Aufwärmsatz' : 'Aufwärmsätze'}` : ''}`; };
 // Laufendes Training: Pokal statt Satznummer, sobald ein abgehakter Satz ein Rekord ist
 const CUP = () => ICON('<path d="M8 4h8v5.5a4 4 0 0 1-8 0zM8 5.5H4.8c0 3 1.2 4.7 3.4 4.7M16 5.5h3.2c0 3-1.2 4.7-3.4 4.7M12 13.5V17M8.5 20h7M10 17h4v3h-4z"/>');
 const cupsOf = s => L.cups(S.sessions, s, i => exOf(i).unit === 'Sek.'), snName = (t, j, rec) => `Satz ${j + 1}, ${KIND[t.kind || 'norm']}, ${rec ? 'Rekord, ' : ''}Art ändern`;
@@ -134,11 +135,16 @@ const views = {
     const w = V.w;
     return `${headBack(V.isNew ? 'Neue Routine' : 'Routine bearbeiten', 'leaveW')}
       <div class="ttl wnm"><input id="wname" data-f="wname" maxlength="60" autocomplete="off" value="${esc(w.name)}" placeholder="Name, z.B. Oberkörper" aria-label="Name der Routine"></div><div class="rout"><h3>Übungen</h3><button class="icon plusr" data-a="pick" aria-label="Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
-      ${w.items.map((i, k) => `<section class="card runs"><h2>${esc(exOf(i).name)}</h2><button class="exx" data-a="rmItem" data-k="${k}" aria-label="${esc(exOf(i).name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
-        <div class="grid">${[['sets', 'Sätze'], ['lo', 'von ' + exOf(i).unit], ['hi', 'bis ' + exOf(i).unit], ['weight', 'Start kg']].map(([f, t]) => `<label>${t}<input id="i${k}${f}" inputmode="${f === 'weight' ? 'decimal' : 'numeric'}" data-f="plan" data-k="${k}" data-n="${f}" value="${fmt(i[f])}"></label>`).join('')}</div>
-        ${warmPick(i, k)}<div class="row mvs"><button class="icon" data-a="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach oben">↑</button><button class="icon" data-a="down" data-k="${k}" ${k < w.items.length - 1 ? '' : 'disabled'} aria-label="${esc(exOf(i).name)} nach unten">↓</button></div></section>`).join('') || '<p class="soft">Noch keine Übung ausgewählt.</p>'}
+      ${w.items.length ? `<section class="bare rows">${w.items.map((i, k) => { const n = esc(exOf(i).name); return `<div class="swipe" data-k="item" data-both data-id="${k}">${delX(exOf(i).name)}<div class="skr wir front">${exPic(i.ex)}<div><b>${n}</b><span class="soft">${itemText(i)}</span></div><div class="skb">${moveBtns('moveItem', k, n, k, w.items.length)}<button class="icon pen" data-a="editItem" data-k="${k}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Übung ausgewählt.</p>'}
       <button class="quiet mid hot free" data-a="saveW">Routine speichern</button>
       ${V.isNew ? '' : '<button class="quiet mid" data-a="delW">Routine löschen</button>'}`;
+  },
+  // Eine Übung der Routine: Animation, Sätze, Wiederholungen und Aufwärmsätze
+  witem() {
+    const k = V.k, i = V.w.items[k]; if (!i) { V = { ...V, view: 'workout' }; return views.workout(); } const e = exOf(i);
+    return `<div class="narrow witem"><div class="row top"><h1>${esc(e.name)}</h1>${backBtn('itemBack')}<button class="icon pen lback" data-a="rmItem" data-k="${k}" aria-label="${esc(e.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+      ${exPic(i.ex)}<div class="ff skp wfs">${[['sets', 'Sätze'], ['lo', 'von ' + e.unit], ['hi', 'bis ' + e.unit]].map(([f, t]) => fl(`i${k}${f}`, t, fmt(i[f]), `inputmode="numeric" data-f="plan" data-k="${k}" data-n="${f}"`)).join('')}</div>
+      ${warmPick(i, k)}<button class="quiet mid hot free" data-a="itemBack">Fertig</button></div>`;
   },
   pick() {
     return `${headBack('Übung auswählen', 'back')}<div class="find flat"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
@@ -251,10 +257,14 @@ const actions = {
     b.setAttribute('aria-expanded', on); b.closest('.rcard').querySelector('ul').hidden = !on;
   },
   editW: d => go({ tab: 'train', view: 'workout', w: structuredClone(S.workouts.find(x => x.id === d.id)) }),
-  move(k, by) { const a = V.w.items;[a[k], a[k + by]] = [a[k + by], a[k]]; render(true); },
-  up: d => actions.move(+d.k, -1), down: d => actions.move(+d.k, 1),
+  moveItem(d) { const a = V.w.items, k = +d.id, j = k + +d.n; if (!a[k] || !a[j]) return; [a[k], a[j]] = [a[j], a[k]]; render(true); refocusMove('moveItem', { id: String(j), n: d.n }); },
+  editItem: d => go({ ...V, view: 'witem', k: +d.k }),
+  itemBack() {
+    const i = V.w.items[V.k]; if ($('#v [aria-invalid=true]')) return toast('Bitte prüfe die rot markierten Felder.');
+    if (i.lo > i.hi) return toast('„von“ darf nicht größer sein als „bis“.'); go({ ...V, view: 'workout' });
+  },
   rmItem(d) {
-    const w = V.w, k = +d.k, [it] = w.items.splice(k, 1); render(true);
+    const w = V.w, k = +d.k, [it] = w.items.splice(k, 1); V.view === 'witem' ? go({ ...V, view: 'workout' }) : render(true);
     toast(`${exOf(it).name} entfernt`, () => { if (V.w !== w || w.items.includes(it)) return; w.items.splice(k, 0, it); V.view === 'workout' ? render(true) : keep(); });
   },
   pick() { go({ ...V, view: 'pick', from: 'w', q: '' }); },
@@ -393,7 +403,7 @@ document.addEventListener('input', e => {
   if (d.f === 'warm') V.w.items[d.k].warm = +el.value;
   if (d.f === 'wname') V.w.name = el.value;
   if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); figs(); }
-  if (d.f === 'plan') { const v = num(el.value), empty = d.n === 'weight' && !el.value.trim(), ok = empty || (d.n === 'weight' ? v != null : Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600)); bad(!ok); if (ok) V.w.items[d.k][d.n] = empty ? null : v; }
+  if (d.f === 'plan') { const v = num(el.value), ok = Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600); bad(!ok); if (ok) V.w.items[d.k][d.n] = v; }
   if (d.f === 'set') {
     const sets = cur().items[d.i].sets, t = sets[d.j], v = num(el.value), ok = el.value.trim() === '' ? !t.done : v != null && (d.n === 'w' || (Number.isInteger(v) && v > 0));
     bad(!ok); if (!ok) return;
