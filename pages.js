@@ -240,16 +240,49 @@ const figs = () => document.querySelectorAll('#v [data-fig]').forEach((e, nr) =>
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24); return m < 1 ? 'gerade eben' : h < 1 ? `vor ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : d < 1 ? `vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}` : `vor ${d} ${d === 1 ? 'Tag' : 'Tagen'}`; };
 const placeBtn = x => `<button class="quiet place${x.place ? '' : ' hot'}" data-a="place" data-id="${esc(x.id)}"${x.place ? ` aria-label="Ort: ${esc(x.place)}, ändern"` : ''}>${ICON('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>')}${x.place ? esc(x.place) : 'Ort eintragen'}</button>`;
 // Zeit, Volumen und Rekorde eines Trainings
-function trainFigs(x, full) {
+function trainVals(x, full) {
   const timed = i => exOf(i).unit === 'Sek.', rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0;
-  return `<div class="figs tf${full ? ' f4' : ''}">${[['Zeit', !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], ...(full ? [['Sätze', L.summary(x, null, timed).sets]] : []), [rec === 1 ? 'Rekord' : 'Rekorde', rec]].map(([t, v]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>`;
+  return [['Zeit', !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], ...(full ? [['Sätze', L.summary(x, null, timed).sets]] : []), [rec === 1 ? 'Rekord' : 'Rekorde', rec]];
+}
+const trainFigs = (x, full) => `<div class="figs tf${full ? ' f4' : ''}">${trainVals(x, full).map(([t, v]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>`;
+const setsOf = i => { const n = L.work(i).length; return `${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${exOf(i).name}`; };
+// Workout als Bild im Story-Format (1080 × 1920), immer dunkel. Bewusst ohne Name, Profilbild und Ort. Oben und unten bleibt Platz für die Bedienung von Instagram.
+function storyPic(x) {
+  const c = document.createElement('canvas'), k = c.getContext('2d'), W = 1080, M = 90, TOP = 270, END = 1580, INK = '#f2f1ee', SOFT = '#a8abb0'; c.width = W; c.height = 1920;
+  const font = (px, w = 400) => { k.font = `${w} ${px}px system-ui, -apple-system, sans-serif`; };
+  const cut = (t, w) => { if (k.measureText(t).width <= w) return t; while (t && k.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+  const text = (t, X, y, color) => { k.fillStyle = color; k.fillText(t, X, y); };
+  const wrap = (t, w) => { const l = ['']; for (const q of t.split(/\s+/)) { const n = l.at(-1) ? l.at(-1) + ' ' + q : q; if (k.measureText(n).width <= w || !l.at(-1)) l[l.length - 1] = n; else l.push(q); } return l; };
+  k.fillStyle = '#131416'; k.fillRect(0, 0, W, 1920); k.textBaseline = 'alphabetic';
+  let px = 96, title; do { font(px, 750); title = wrap(x.name, W - 2 * M); } while ((title.length > 2 || title.some(t => k.measureText(t).width > W - 2 * M)) && (px -= 6) > 54);
+  title = title.length > 2 ? [title[0], title.slice(1).join(' ')] : title;
+  const many = x.items.length > 7, list = many ? x.items.slice(0, 6) : x.items, rows = list.length + many, head = 70 + title.length * px * 1.12 + 230, rh = Math.min(168, (END - TOP - head) / Math.max(1, rows)), tile = rh - 24;
+  let y = TOP + Math.max(0, (END - TOP - head - rows * rh) / 2) + 36;
+  font(38); text(new Date(x.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }), M, y, SOFT); y += 34;
+  font(px, 750); for (const t of title) { y += px * 1.12; text(cut(t, W - 2 * M), M, y - px * .16, INK); }
+  y += 62; const vals = trainVals(x).filter(([t, v]) => v !== 0 && v !== '0 kg' && v !== '–'), col = (W - 2 * M) / Math.max(1, vals.length);
+  vals.forEach(([t, v], i) => { font(34); text(t, M + i * col, y, SOFT); font(56, 700); text(String(v), M + i * col, y + 64, t.startsWith('Rekord') ? '#ff9147' : INK); });
+  y += 112; k.fillStyle = '#34373c'; k.fillRect(M, y, W - 2 * M, 2); y += 22;
+  const host = document.createElement('div'); host.className = 'shf'; document.body.append(host);
+  for (const i of list) {
+    const ty = y + (rh - tile) / 2; k.save(); k.beginPath(); k.moveTo(M + 22, ty); k.arcTo(M + tile, ty, M + tile, ty + tile, 22); k.arcTo(M + tile, ty + tile, M, ty + tile, 22); k.arcTo(M, ty + tile, M, ty, 22); k.arcTo(M, ty, M + tile, ty, 22); k.closePath(); k.fillStyle = '#26282c'; k.fill(); k.clip();
+    host.innerHTML = FIGUR.hat(i.ex) ? FIGUR.svg(i.ex, { klein: true }) : ICON(MOVES.train[1]);
+    const svg = host.firstElementChild, [vx, vy, vw] = FIGUR.hat(i.ex) ? svg.getAttribute('viewBox').split(' ').map(Number) : [-4, -4, 32], z = tile / vw; k.translate(M, ty); k.scale(z, z); k.translate(-vx, -vy); k.lineJoin = k.lineCap = 'round';
+    for (const p of svg.querySelectorAll('path')) {
+      const d = new Path2D(p.getAttribute('d')); if (!FIGUR.hat(i.ex)) { k.strokeStyle = SOFT; k.lineWidth = 1.8; k.stroke(d); continue; }
+      const g = getComputedStyle(p); if (g.fill !== 'none') { k.globalAlpha = g.opacity * g.fillOpacity; k.fillStyle = g.fill; k.fill(d); } if (g.stroke !== 'none') { k.globalAlpha = +g.opacity; k.strokeStyle = g.stroke; k.lineWidth = parseFloat(g.strokeWidth); k.stroke(d); }
+    }
+    k.restore(); font(46, 500); text(cut(setsOf(i), W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 + 15, INK); y += rh;
+  }
+  host.remove(); if (many) { font(38); text(`+ ${x.items.length - 6} weitere Übungen`, M, y + rh / 2 + 14, SOFT); }
+  return new Promise(r => c.toBlob(r, 'image/png'));
 }
 // Feed: das letzte abgeschlossene Workout; Antippen zeigt alle Sätze
 function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
-  return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
+  return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
-      <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => { const n = L.work(i).length; return `<li>${exPic(i.ex)}<span>${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${esc(exOf(i).name)}</span></li>`; }).join('')}</ul></section>`;
+      <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul></section>`;
 }
 // Pfeil zurück oben rechts neben der Überschrift
 const backBtn = a => `<button class="icon pen lback" data-a="${a}" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>`, headBack = (t, a) => `<div class="row top"><h1>${t}</h1>${backBtn(a)}</div>`;
@@ -478,6 +511,13 @@ Object.assign(actions, {
   sources: () => sheet(`<div class="wform frage">${winHead('Quellen')}<p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Grundnahrungsmittel und Gerichte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Muskeln je Übung: <a href="https://exrx.net" target="_blank" rel="noopener noreferrer">ExRx.net</a> und <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer">free-exercise-db</a>, teils eigene Einordnung.</p></div>`, () => true),
   look: d => go({ tab: 'over', view: 'look', id: d.id }),
   // Freies Workout als Routine: Sätze wie trainiert, Startgewicht ist das schwerste; das Training zählt danach zur neuen Routine
+  // Erst das Bild zeigen, dann teilen: So sieht man, was nach außen geht, und das Teilen-Menü öffnet direkt beim Antippen
+  async shareW(d) {
+    const x = S.sessions.find(s => s.id === d.id), b = x && await storyPic(x); if (!b) return toast('Das Bild konnte nicht erstellt werden.');
+    const u = URL.createObjectURL(b);
+    await sheet(`<div class="wform frage">${winHead('Workout teilen')}<img class="story" src="${u}" width="1080" height="1920" alt="Bild des Workouts ${esc(x.name)}">${winSave('Teilen')}</div>`, () => { deliver(b, `Workout-${L.day(x.start)}.png`, 'image/png'); return true; });
+    URL.revokeObjectURL(u);
+  },
   async asRoutine(d) {
     const x = S.sessions.find(s => s.id === d.id); if (!x) return;
     const p = await sheet(`<div class="wform frage">${winHead('Als Routine speichern')}<div class="ff">${fl('rn', 'Name', x.name === FREE ? '' : esc(x.name), 'maxlength="60"')}</div>${winSave()}</div>`, () => {

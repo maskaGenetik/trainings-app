@@ -1,6 +1,6 @@
 'use strict';
 // Macht die App ohne Internet nutzbar. Bei jeder Änderung an den Dateien CACHE hochzählen.
-const CACHE = 'trainings-app-3.12.0';
+const CACHE = 'trainings-app-3.13.0';
 // Produktdaten: bei neuem Stand DB hochzählen. Geladene Teile bleiben für unterwegs gespeichert.
 const DB = 'trainings-db-2026-12-28';
 const FILES = ['./', 'index.html', 'style.css', 'theme.js', 'logic.js', 'app.js', 'scan.js', 'food.js', 'skin.js', 'pages.js', 'figur.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

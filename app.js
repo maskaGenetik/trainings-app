@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.12.0';
+const KEY = 'trainings-app:v1', VERSION = '3.13.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -207,8 +207,8 @@ function checkW() {
   if ($('#v [aria-invalid=true]')) return 'Bitte prüfe die rot markierten Felder.';
   const x = w.items.find(i => i.lo > i.hi); if (x) return `${exOf(x).name}: „von“ darf nicht größer sein als „bis“.`;
 }
-async function deliver(text, name) {
-  const f = new File([text], name, { type: 'application/json' });
+async function deliver(data, name, type = 'application/json') {
+  const f = new File([data], name, { type });
   if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
   }
