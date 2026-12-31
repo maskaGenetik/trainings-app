@@ -590,10 +590,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) keep(
 new ResizeObserver(draw).observe($('#v'));
 new ResizeObserver(fitLast).observe($('#v'));
 new MutationObserver(fitLast).observe($('#v'), { childList: true, subtree: true });
-// Ladebildschirm: bleibt, bis Daten und Ansicht bereit sind, mindestens aber 2,5 Sekunden ab dem ersten Bild.
+// Ladebildschirm: bleibt, bis Daten und Ansicht bereit sind, mindestens aber 2 Sekunden ab dem ersten Bild.
 async function endSplash() {
   const t0 = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
-  await new Promise(r => setTimeout(r, Math.max(0, t0 + 2500 - performance.now())));
+  await new Promise(r => setTimeout(r, Math.max(0, t0 + 2000 - performance.now())));
   $('#splash').classList.add('off'); await new Promise(r => setTimeout(r, 250)); $('#splash').remove();
 }
 (async () => {
