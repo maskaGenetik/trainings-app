@@ -3,16 +3,24 @@
 const L = (() => {
   // Gespeicherte Namen der Körperpartien in Anzeigereihenfolge; groupName gibt die Beschriftung, damit ältere Daten gültig bleiben
   const GROUPS = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Rumpf', 'Beine und Po', 'Sonstiges'], groupName = g => ({ Schultern: 'Schulter', 'Beine und Po': 'Beine & Po' })[g] || g;
+  // Je Übung: Name, Ausführung und, wenn er anders lautete, der frühere Name. Aus dem früheren Namen entsteht die Kennung: nie ändern, daran hängen Verlauf, Routinen und Animation
+  const LH = 'Langhantel', KH = 'Kurzhantel', MA = 'Maschine', KZ = 'Kabelzug', KG = 'Körpergewicht', ARTS = [LH, KH, 'SZ-Stange', MA, 'Multipresse', KZ, 'Kettlebell', 'Widerstandsband', KG];
   const lib = {
-    'Brust': ['Bankdrücken', 'Schrägbankdrücken', 'Kurzhantel-Bankdrücken', 'Brustpresse (Maschine)', 'Butterfly (Maschine)', 'Fliegende am Kabel', 'Dips', 'Liegestütze'],
-    'Rücken': ['Langhantelrudern', 'Langhantelrudern (Untergriff)', 'T-Bar-Rudern', 'Rudern am Kabel', 'Rudern (Maschine)', 'Latzug', 'Klimmzüge', 'Kreuzheben', 'Rückenstrecker'],
-    'Schultern': ['Schulterdrücken (Maschine)', 'Schulterdrücken (Langhantel)', 'Schulterdrücken (Kurzhantel)', 'Seitheben', 'Reverse Butterfly (Maschine)', 'Face Pulls'],
-    'Arme': ['Bizepscurls (Langhantel)', 'Bizepscurls (Kurzhantel)', 'Hammercurls', 'Trizepsdrücken am Kabel', 'Trizepsdrücken über Kopf'],
-    'Beine und Po': ['Kniebeuge', 'Frontkniebeuge', 'Beinpresse', 'RDL (Langhantel)', 'Hip Thrust (Langhantel)', 'Bulgarian Split Squats', 'Ausfallschritte', 'Leg Extensions', 'Leg Curls', 'Abduktion (vorgelehnt)', 'Abduktion (zurückgelehnt)', 'Adduktion', 'Wadenheben'],
-    'Rumpf': ['Plank', 'Crunches am Kabel', 'Beinheben hängend', 'Pallof Press']
+    'Brust': [['Bankdrücken', LH], ['Bankdrücken', KH, 'Kurzhantel-Bankdrücken'], ['Schrägbankdrücken', LH], ['Brustpresse', MA, 'Brustpresse (Maschine)'], ['Butterfly', MA, 'Butterfly (Maschine)'], ['Fliegende', KZ, 'Fliegende am Kabel'], ['Dips', KG], ['Liegestütze', KG]],
+    'Rücken': [['Rudern', LH, 'Langhantelrudern'], ['Rudern', LH + ', Untergriff', 'Langhantelrudern (Untergriff)'], ['Rudern', KZ, 'Rudern am Kabel'], ['Rudern', MA, 'Rudern (Maschine)'], ['T-Bar-Rudern', LH], ['Latzug', KZ], ['Klimmzüge', KG], ['Kreuzheben', LH], ['Rückenstrecker', KG]],
+    'Schultern': [['Schulterdrücken', LH, 'Schulterdrücken (Langhantel)'], ['Schulterdrücken', KH, 'Schulterdrücken (Kurzhantel)'], ['Schulterdrücken', MA, 'Schulterdrücken (Maschine)'], ['Seitheben', KH], ['Reverse Butterfly', MA, 'Reverse Butterfly (Maschine)'], ['Face Pulls', KZ]],
+    'Arme': [['Bizepscurls', LH, 'Bizepscurls (Langhantel)'], ['Bizepscurls', KH, 'Bizepscurls (Kurzhantel)'], ['Hammercurls', KH], ['Trizepsdrücken', KZ, 'Trizepsdrücken am Kabel'], ['Trizepsdrücken über Kopf', KZ]],
+    'Beine und Po': [['Kniebeuge', LH], ['Frontkniebeuge', LH], ['Beinpresse', MA], ['RDL', LH, 'RDL (Langhantel)'], ['Hip Thrust', LH, 'Hip Thrust (Langhantel)'], ['Bulgarian Split Squats', KH], ['Ausfallschritte', KH], ['Leg Extensions', MA], ['Leg Curls', MA], ['Abduktion', MA + ', vorgelehnt', 'Abduktion (vorgelehnt)'], ['Abduktion', MA + ', zurückgelehnt', 'Abduktion (zurückgelehnt)'], ['Adduktion', MA], ['Wadenheben', MA]],
+    'Rumpf': [['Plank', KG], ['Crunches', KZ, 'Crunches am Kabel'], ['Beinheben hängend', KG], ['Pallof Press', KZ]]
   };
   const slug = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const LIB = Object.entries(lib).flatMap(([group, names]) => names.map(name => ({ id: slug(name), name, group, step: 2.5, unit: name === 'Plank' ? 'Sek.' : 'Wdh.' })));
+  const EXOLD = {}, LIB = Object.entries(lib).flatMap(([group, l]) => l.map(([name, art, old = name]) => { const id = slug(old); EXOLD[id] = old; return { id, name, group, step: 2.5, unit: name === 'Plank' ? 'Sek.' : 'Wdh.', art }; }));
+  // Name mit Ausführung in einer Zeile, und umgekehrt: ältere Daten und Freunde liefern beides in einem Text
+  const full = e => e.art ? `${e.name} (${e.art})` : e.name;
+  const exName = (id, name) => {
+    const b = LIB.find(e => e.id === id); if (b && [EXOLD[id], full(b)].includes(name)) return { name: b.name, art: b.art };
+    const m = /^(.+?) \(([^()]+)\)$/.exec(name), a = m && (/^kabel$/i.test(m[2]) ? KZ : ARTS.find(x => x.toLowerCase() === m[2].toLowerCase())); return a ? { name: m[1], art: a } : { name };
+  };
 
   // Zahl aus Eingabe, Komma oder Punkt; null bei ungültiger Eingabe.
   const num = v => {
@@ -279,7 +287,7 @@ const L = (() => {
     });
     const out = {
       app: 'trainings-app', v: 1,
-      exercises: arr(x.exercises, 'Übungen').map(e => ({ id: str(e.id, 'Übung'), name: str(e.name, 'Übung'), group: GROUPS.includes(e.group) ? e.group : 'Sonstiges', step: n(e.step, 'Schritt') || 2.5, unit: e.unit === 'Sek.' ? 'Sek.' : 'Wdh.', ...(e.gone === true ? { gone: true } : {}) })),
+      exercises: arr(x.exercises, 'Übungen').map(e => ({ id: str(e.id, 'Übung'), name: str(e.name, 'Übung'), group: GROUPS.includes(e.group) ? e.group : 'Sonstiges', step: n(e.step, 'Schritt') || 2.5, unit: e.unit === 'Sek.' ? 'Sek.' : 'Wdh.', ...(typeof e.art === 'string' && e.art.trim() ? { art: e.art.trim().slice(0, 40) } : {}), ...(e.gone === true ? { gone: true } : {}) })),
       workouts: arr(x.workouts, 'Workouts').map(w => ({ id: str(w.id, 'Workout'), name: str(w.name, 'Workout'), items: arr(w.items, 'Workout').map(i => ({ ex: str(i.ex, 'Übung'), sets: int(i.sets, 'Sätze'), lo: int(i.lo, 'Bereich'), hi: int(i.hi, 'Bereich'), weight: opt(i.weight, 'Gewicht'), ...(Number.isInteger(i.warm) && i.warm >= 0 && i.warm <= 20 ? { warm: i.warm } : {}) })) })),
       sessions: arr(x.sessions, 'Trainings').map(session),
       active: x.active ? session(x.active) : null,
@@ -313,5 +321,5 @@ const L = (() => {
     return { ...a, share: a.share || b.share || null, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), water: by(a.water, b.water, 'd').sort((p, q) => p.d.localeCompare(q.d)), full: [...new Set([...a.full, ...b.full])].sort(), places: [...new Set([...a.places, ...b.places])], waterGoals: by(a.waterGoals, b.waterGoals, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
-  return { rings, allFull, settle, streak, GROUPS, groupName, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, isoWeek, skinPaused, waterDay, last7, MOVE, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, cups, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinDrop, moved, week, spans, trend, empty, clean, merge };
+  return { rings, allFull, settle, streak, GROUPS, groupName, REMIND, LIB, ARTS, EXOLD, full, exName, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, isoWeek, skinPaused, waterDay, last7, MOVE, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, cups, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinDrop, moved, week, spans, trend, empty, clean, merge };
 })();

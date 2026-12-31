@@ -287,7 +287,7 @@ async function storyPic(x) {
       const d = new Path2D(p.getAttribute('d')); if (!FIGUR.hat(i.ex)) { k.strokeStyle = SOFT; k.lineWidth = 1.8; k.stroke(d); continue; }
       const g = getComputedStyle(p); if (g.fill !== 'none') { k.globalAlpha = g.opacity * g.fillOpacity; k.fillStyle = g.fill; k.fill(d); } if (g.stroke !== 'none') { k.globalAlpha = +g.opacity; k.strokeStyle = g.stroke; k.lineWidth = parseFloat(g.strokeWidth); k.stroke(d); }
     }
-    k.restore(); font(46, 500); text(cut(setsOf(i), W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 + 15, INK); y += rh;
+    k.restore(); font(46, 500); const art = exOf(i).art; text(cut(setsOf(i), W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 + (art ? -4 : 15), INK); if (art) { font(34); text(cut(art, W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 + 42, SOFT); } y += rh;
   }
   host.remove(); if (many) { font(38); text(`+ ${x.items.length - 6} weitere Übungen`, M, y + rh / 2 + 14, SOFT); }
   return new Promise(r => c.toBlob(r, 'image/png'));
@@ -297,13 +297,13 @@ function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
   return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
-      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul>${likeRow(x)}</section>`;
+      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}${artTag(exOf(i))}</span></li>`).join('')}</ul>${likeRow(x)}</section>`;
 }
 // Pfeil zurück oben rechts neben der Überschrift
 const backBtn = a => `<button class="icon pen lback" data-a="${a}" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>`, headBack = (t, a) => `<div class="row top"><h1>${t}</h1>${backBtn(a)}</div>`;
 // Datum, Werte und alle Sätze eines Workouts, auch für das eines Freundes
 const lookBody = (x, vals) => `<p class="soft lkd">${new Date(x.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${x.place ? `<span>${esc(x.place)}</span>` : ''}</p><section class="bare">${figRow(vals, true)}</section>
-      ${x.items.map(i => { const e = i.unit ? i : exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${e.group && e.group !== 'Sonstiges' ? `<p class="soft">${esc(L.groupName(e.group))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}`;
+      ${x.items.map(i => { const e = i.unit ? i : exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${artGroup(e) ? `<p class="soft">${esc(artGroup(e))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}`;
 // Alle Workouts nach Monaten, neueste zuerst; end liefert, was rechts in der Zeile steht. Der Platz in der Liste bleibt beim Zurückgehen erhalten
 let listY = 0; const backTo = v => { go(v); scrollTo(0, listY); };
 function workList(l, open, end) {

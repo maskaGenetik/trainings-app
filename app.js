@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.20.0';
+const KEY = 'trainings-app:v1', VERSION = '3.21.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -72,12 +72,14 @@ function askValue({ title, text, label, attr, ok, check }) {
   });
 }
 
-const allEx = () => [...new Map([...L.LIB, ...S.exercises].map(e => [e.id, e])).values()];
+// Übungen aus älteren Daten tragen die Ausführung noch im Namen
+const withArt = e => e.art ? e : { ...e, ...L.exName(e.id, e.name) }, artTag = e => e.art ? `<small class="art">${esc(e.art)}</small>` : '', artGroup = e => [e.art, e.group && e.group !== 'Sonstiges' ? L.groupName(e.group) : ''].filter(Boolean).join(' · ');
+const allEx = () => [...new Map([...L.LIB, ...S.exercises.map(withArt)].map(e => [e.id, e])).values()];
 // Gelöschte eigene Übungen, die noch in Trainings oder Routinen stecken, bleiben als „gone“ für Name und Einheit gespeichert
 // Die Zählweise gilt für die ganze Übung, auch rückwirkend; nach dem ersten Training ist sie deshalb fest
 const trained = id => [S.active, ...S.sessions].some(s => s?.items.some(i => i.ex === id));
-const isOwn = e => !L.LIB.some(x => x.id === e.id), ownEx = () => S.exercises.filter(e => !e.gone && isOwn(e));
-const exOf = i => allEx().find(e => e.id === i.ex) || { id: i.ex, name: i.name || i.ex, group: 'Sonstiges', step: 2.5, unit: 'Wdh.' };
+const isOwn = e => !L.LIB.some(x => x.id === e.id), ownEx = () => S.exercises.filter(e => !e.gone && isOwn(e)).map(withArt);
+const exOf = i => allEx().find(e => e.id === i.ex) || { id: i.ex, art: i.art || '', ...L.exName(i.ex, i.name || i.ex), group: 'Sonstiges', step: 2.5, unit: 'Wdh.' };
 const ago = t => { const n = Math.round((noon(L.day()) - noon(L.day(t))) / 864e5); return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`; };
 const backupDue = () => (S.sessions.length || S.log.length || S.skin.length) && (!S.backup || Date.now() - S.backup > S.remind * 864e5);
 
@@ -94,7 +96,7 @@ const runVol = s => L.summary(s, null, i => exOf(i).unit === 'Sek.').volume.toLo
 let curK = null, jump = 0;
 const openIx = (s, from = 0) => { const n = s.items.length; for (let q = 0; q < n; q++) { const k = (from + q) % n; if (s.items[k].sets.some(t => !t.done)) return k; } return -1; };
 const curIx = s => { const n = s.items.length; if (!n) return -1; if (curK == null) { const k = openIx(s); curK = k < 0 ? n - 1 : k; } return curK = Math.min(curK, n - 1); };
-const ringOf = it => { const n = it.sets.length, d = L.done(it).length; return { dash: `${n ? Math.round(d / n * 100) : 0} 100`, on: d > 0, label: `${exOf(it).name}, ${d} von ${n} Sätzen erledigt` }; };
+const ringOf = it => { const n = it.sets.length, d = L.done(it).length; return { dash: `${n ? Math.round(d / n * 100) : 0} 100`, on: d > 0, label: `${L.full(exOf(it))}, ${d} von ${n} Sätzen erledigt` }; };
 // Kachel des laufenden Trainings, gleich auf Übersicht und Trainingsseite
 const runCard = () => `<section class="card runs"><h2>${esc(S.active.name)} läuft</h2><button class="exx" data-a="discard" aria-label="Training verwerfen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button><p class="soft"><span id="lt" role="timer">${runTime(Date.now() - S.active.start)}</span> · ${S.active.items.length ? esc(exOf(S.active.items[curIx(S.active)]).name) : 'noch keine Übung'}</p><button class="quiet mid hot free" data-a="resume">Weiter trainieren</button></section>`;
 const exIcons = s => `<div class="exos">${s.items.map((it, i) => { const r = ringOf(it); return `<button class="exo" data-a="toEx" data-i="${i}" ${i === curIx(s) ? 'aria-current="true"' : ''} aria-label="${esc(r.label)}">${exPic(it.ex)}<svg class="exr" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28"/><circle class="fg${r.on ? ' on' : ''}" cx="30" cy="30" r="28" pathLength="100" stroke-dasharray="${r.dash}" transform="rotate(-90 30 30)"/></svg></button>`; }).join('')}<button class="exo add" data-a="pickLive" aria-label="Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>`;
@@ -119,7 +121,7 @@ const views = {
   train() {
     const w = S.workouts.map(o => {
       const l = S.sessions.filter(s => s.wid === o.id).sort((a, b) => b.start - a.start)[0];
-      return `<section class="card rcard" data-a="start" data-id="${esc(o.id)}"><div class="row top"><h2><button aria-label="${esc(o.name)} starten">${esc(o.name)}</button></h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON(PEN)}</button></div><div class="rinf"><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p>${o.items.length ? `<button class="icon fold" data-a="fold" data-id="${esc(o.id)}" aria-expanded="${unfolded.has(o.id)}" aria-label="Übungen von ${esc(o.name)}">${ICON('<path d="M6 9.5l6 6 6-6"/>')}</button>` : ''}</div>${o.items.length ? `<ul class="soft" ${unfolded.has(o.id) ? '' : 'hidden'}>${o.items.map(i => `<li>${esc(exOf(i).name)}</li>`).join('')}</ul>` : ''}</section>`;
+      return `<section class="card rcard" data-a="start" data-id="${esc(o.id)}"><div class="row top"><h2><button aria-label="${esc(o.name)} starten">${esc(o.name)}</button></h2><button class="icon pen" data-a="editW" data-id="${esc(o.id)}" aria-label="${esc(o.name)} bearbeiten">${ICON(PEN)}</button></div><div class="rinf"><p class="soft">${o.items.length} Übungen · ${l ? 'zuletzt ' + ago(l.start) : 'noch nicht trainiert'}</p>${o.items.length ? `<button class="icon fold" data-a="fold" data-id="${esc(o.id)}" aria-expanded="${unfolded.has(o.id)}" aria-label="Übungen von ${esc(o.name)}">${ICON('<path d="M6 9.5l6 6 6-6"/>')}</button>` : ''}</div>${o.items.length ? `<ul class="soft" ${unfolded.has(o.id) ? '' : 'hidden'}>${o.items.map(i => `<li>${esc(exOf(i).name)}${artTag(exOf(i))}</li>`).join('')}</ul>` : ''}</section>`;
     }).join('');
     const u = drafts.workout();
     return `<h1>Training</h1>
@@ -135,15 +137,15 @@ const views = {
     const w = V.w;
     return `${headBack(V.isNew ? 'Neue Routine' : 'Routine bearbeiten', 'leaveW')}
       <div class="ttl wnm"><input id="wname" data-f="wname" maxlength="60" autocomplete="off" value="${esc(w.name)}" placeholder="Name, z.B. Oberkörper" aria-label="Name der Routine"></div><div class="rout"><h3>Übungen</h3><button class="icon plusr" data-a="pick" aria-label="Übung hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
-      ${w.items.length ? `<section class="bare rows">${w.items.map((i, k) => { const n = esc(exOf(i).name); return `<div class="swipe" data-k="item" data-both data-id="${k}">${delX(exOf(i).name)}<div class="skr wir front">${exPic(i.ex)}<div><b>${n}</b><span class="soft">${itemText(i)}</span></div><div class="skb">${moveBtns('moveItem', k, n, k, w.items.length)}<button class="icon pen" data-a="editItem" data-k="${k}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Übung ausgewählt.</p>'}
+      ${w.items.length ? `<section class="bare rows">${w.items.map((i, k) => { const e = exOf(i), n = esc(L.full(e)); return `<div class="swipe" data-k="item" data-both data-id="${k}">${delX(L.full(e))}<div class="skr wir front">${exPic(i.ex)}<div><b>${esc(e.name)}</b><span class="soft">${e.art ? esc(e.art) + '<br>' : ''}${itemText(i)}</span></div><div class="skb">${moveBtns('moveItem', k, n, k, w.items.length)}<button class="icon pen" data-a="editItem" data-k="${k}" aria-label="${n} bearbeiten">${ICON(PEN)}</button></div></div></div>`; }).join('')}</section>` : '<p class="soft">Noch keine Übung ausgewählt.</p>'}
       <button class="quiet mid hot free" data-a="saveW">Routine speichern</button>
       ${V.isNew ? '' : '<button class="quiet mid" data-a="delW">Routine löschen</button>'}`;
   },
   // Eine Übung der Routine: Animation, Sätze, Wiederholungen und Aufwärmsätze
   witem() {
     const k = V.k, i = V.w.items[k]; if (!i) { V = { ...V, view: 'workout' }; return views.workout(); } const e = exOf(i);
-    return `<div class="narrow witem"><div class="row top"><h1>${esc(e.name)}</h1>${backBtn('itemBack')}<button class="icon pen lback" data-a="rmItem" data-k="${k}" aria-label="${esc(e.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-      ${exPic(i.ex)}<div class="ff skp wfs">${[['sets', 'Sätze'], ['lo', 'von ' + e.unit], ['hi', 'bis ' + e.unit]].map(([f, t]) => fl(`i${k}${f}`, t, fmt(i[f]), `inputmode="numeric" data-f="plan" data-k="${k}" data-n="${f}"`)).join('')}</div>
+    return `<div class="narrow witem"><div class="row top"><h1>${esc(e.name)}</h1>${backBtn('itemBack')}<button class="icon pen lback" data-a="rmItem" data-k="${k}" aria-label="${esc(L.full(e))} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+      ${e.art ? `<p class="soft wart">${esc(e.art)}</p>` : ''}${exPic(i.ex)}<div class="ff skp wfs">${[['sets', 'Sätze'], ['lo', 'von ' + e.unit], ['hi', 'bis ' + e.unit]].map(([f, t]) => fl(`i${k}${f}`, t, fmt(i[f]), `inputmode="numeric" data-f="plan" data-k="${k}" data-n="${f}"`)).join('')}</div>
       ${warmPick(i, k)}<button class="quiet mid hot free" data-a="itemBack">Fertig</button></div>`;
   },
   pick() {
@@ -155,6 +157,7 @@ const views = {
     const e = V.e;
     return `<div class="row top"><h1>${V.isNewEx ? 'Eigene Übung' : 'Übung ändern'}</h1>${backBtn('back')}${!V.isNewEx && isOwn(e) ? `<button class="icon pen lback" data-a="delEx" aria-label="Übung löschen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : ''}</div>
       <div class="sup skp ff exf">${fl('ename', 'Name', esc(e.name), 'maxlength="60"')}
+      <label>Ausführung<select id="eart"><option value="">Keine Angabe</option>${[...new Set([...L.ARTS, ...(e.art ? [e.art] : [])])].map(a => `<option value="${esc(a)}" ${a === e.art ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
       <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option value="${g}" ${g === e.group ? 'selected' : ''}>${esc(L.groupName(g))}</option>`).join('')}</select></label>
       <label>Gezählt wird in<select id="eunit" ${trained(e.id) ? 'disabled' : ''}><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label>
       ${fl('estep', 'Kleinste Gewichtsstufe in kg', fmt(e.step))}</div>
@@ -164,7 +167,7 @@ const views = {
   exs() {
     const l = ownEx().sort((a, b) => a.name.localeCompare(b.name, 'de'));
     return `${headBack('Übungen verwalten', 'back')}<div class="rout"><h2>Eigene Übungen</h2><button class="icon plusr" data-a="newEx" aria-label="Neue Übung erstellen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
-      ${l.length ? plainRows(l.map(e => `<div class="swipe" data-k="ex" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button class="frow" data-a="editEx" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${esc(L.groupName(e.group))}</span></button></div></div>`)) : '<p class="soft">Noch keine eigenen Übungen</p>'}`;
+      ${l.length ? plainRows(l.map(e => `<div class="swipe" data-k="ex" data-id="${esc(e.id)}">${delX(L.full(e))}<div class="front"><button class="frow" data-a="editEx" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${e.art ? esc(e.art) + ' · ' : ''}${esc(L.groupName(e.group))}</span></button></div></div>`)) : '<p class="soft">Noch keine eigenen Übungen</p>'}`;
   },
   session() {
     const s = V.past ? S.sessions.find(x => x.id === V.past) : S.active, live = !V.past;
@@ -176,11 +179,11 @@ const views = {
       ${s.items.map((it, i) => {
         if (live && i !== curK) return '';
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), wu = L.warmup(S.sessions.filter(x => x.id !== s.id), { ex: it.ex, warm: it.sets.length }, s.wid); let w = 0; let n = -1;
-        return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${ex.group && ex.group !== 'Sonstiges' ? `<p class="soft grp">${esc(L.groupName(ex.group))}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(ex.name)} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+        return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${artGroup(ex) ? `<p class="soft grp">${esc(artGroup(ex))}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(L.full(ex))} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
           <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
           ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}${cup[i]?.[j] ? ' rec' : ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="${snName(t, j, cup[i]?.[j])}">${cup[i]?.[j] ? CUP() : nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
-            <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" placeholder="0" aria-label="${esc(ex.name)}, Satz ${j + 1}, Gewicht in kg">
-            <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(t.kind === 'warm' && wu[w++]?.r || a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(ex.name)}, Satz ${j + 1}, ${ex.unit}">
+            <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" placeholder="0" aria-label="${esc(L.full(ex))}, Satz ${j + 1}, Gewicht in kg">
+            <input id="r${i}-${j}" inputmode="numeric" data-f="set" data-n="r" data-i="${i}" data-j="${j}" value="${fmt(t.r)}" placeholder="${fmt(t.kind === 'warm' && wu[w++]?.r || a.reps[Math.min(Math.max(n, 0), a.reps.length - 1)])}" aria-label="${esc(L.full(ex))}, Satz ${j + 1}, ${ex.unit}">
             <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Satz ${j + 1} erledigt">✓</button></div></div>`; }).join('')}
           <button class="text adds" data-a="addSet" data-i="${i}">Satz hinzufügen</button></section>`;
       }).join('')}
@@ -189,9 +192,9 @@ const views = {
   }
 };
 function hits() {
-  const q = V.q.trim().toLowerCase(), taken = V.from === 'live' ? S.active.items.map(i => i.ex) : V.from === 'more' ? [] : V.w.items.map(i => i.ex);
-  const f = allEx().filter(e => !e.gone && !taken.includes(e.id) && `${e.name} ${e.group} ${L.groupName(e.group)}`.toLowerCase().includes(q));
-  return L.GROUPS.map(g => { const x = f.filter(e => e.group === g); return x.length ? `<h3>${esc(L.groupName(g))}</h3><div class="xrows">${x.map(e => `<button data-a="take" data-id="${esc(e.id)}">${exPic(e.id)}<span>${esc(e.name)}</span></button>`).join('')}</div>` : ''; }).join('') || '<p class="soft">Nichts gefunden.</p>';
+  const q = V.q.trim().toLowerCase().split(/\s+/), taken = V.from === 'live' ? S.active.items.map(i => i.ex) : V.from === 'more' ? [] : V.w.items.map(i => i.ex);
+  const f = allEx().filter(e => !e.gone && !taken.includes(e.id) && (t => q.every(w => t.includes(w)))(`${e.name} ${e.art || ''} ${L.EXOLD[e.id] || ''} ${e.group} ${L.groupName(e.group)}`.toLowerCase()));
+  return L.GROUPS.map(g => { const x = f.filter(e => e.group === g); return x.length ? `<h3>${esc(L.groupName(g))}</h3><div class="xrows">${x.map(e => `<button data-a="take" data-id="${esc(e.id)}">${exPic(e.id)}<span>${esc(e.name)}${artTag(e)}</span></button>`).join('')}</div>` : ''; }).join('') || '<p class="soft">Nichts gefunden.</p>';
 }
 function draw() { const c = $('#chart'); if (c && V.chart) drawFine(c); }
 // Tippen oder Ziehen im Diagramm zeigt den nächstgelegenen Wert.
@@ -212,7 +215,7 @@ const go = v => { V = v; render(); };
 const newItem = (e, weight = null) => ({ ex: e.id, sets: 3, lo: e.unit === 'Sek.' ? 30 : 5, hi: e.unit === 'Sek.' ? 60 : 8, weight });
 function sessionItem(i, wid) {
   const ex = exOf(i), a = L.advice(i, ex, L.last(S.sessions, i.ex, wid));
-  return { ex: i.ex, name: ex.name, plan: { sets: i.sets, lo: i.lo, hi: i.hi, weight: i.weight }, sets: [...L.warmup(S.sessions, i, wid).map(q => ({ w: q?.w ?? null, r: null, done: false, kind: 'warm' })), ...Array.from({ length: i.sets }, () => ({ w: a.weight, r: null, done: false }))] };
+  return { ex: i.ex, name: L.full(ex), plan: { sets: i.sets, lo: i.lo, hi: i.hi, weight: i.weight }, sets: [...L.warmup(S.sessions, i, wid).map(q => ({ w: q?.w ?? null, r: null, done: false, kind: 'warm' })), ...Array.from({ length: i.sets }, () => ({ w: a.weight, r: null, done: false }))] };
 }
 const cur = () => V.past ? S.sessions.find(x => x.id === V.past) : S.active;
 function checkW() {
@@ -220,7 +223,7 @@ function checkW() {
   if (!w.name) return 'Gib der Routine einen Namen.';
   if (!w.items.length) return 'Wähle mindestens eine Übung aus.';
   if ($('#v [aria-invalid=true]')) return 'Bitte prüfe die rot markierten Felder.';
-  const x = w.items.find(i => i.lo > i.hi); if (x) return `${exOf(x).name}: „von“ darf nicht größer sein als „bis“.`;
+  const x = w.items.find(i => i.lo > i.hi); if (x) return `${L.full(exOf(x))}: „von“ darf nicht größer sein als „bis“.`;
 }
 async function deliver(data, name, type = 'application/json') {
   const f = new File([data], name, { type });
@@ -265,14 +268,14 @@ const actions = {
   },
   rmItem(d) {
     const w = V.w, k = +d.k, [it] = w.items.splice(k, 1); V.view === 'witem' ? go({ ...V, view: 'workout' }) : render(true);
-    toast(`${exOf(it).name} entfernt`, () => { if (V.w !== w || w.items.includes(it)) return; w.items.splice(k, 0, it); V.view === 'workout' ? render(true) : keep(); });
+    toast(`${L.full(exOf(it))} entfernt`, () => { if (V.w !== w || w.items.includes(it)) return; w.items.splice(k, 0, it); V.view === 'workout' ? render(true) : keep(); });
   },
   pick() { go({ ...V, view: 'pick', from: 'w', q: '' }); },
   pickLive: () => go({ tab: 'train', view: 'pick', from: 'live', q: '' }),
   // Derzeit ohne Knopf in der App: öffnet die Übungsliste zum Ändern von Name und Gewichtsstufe.
   exList: () => go({ tab: 'prof', view: 'pick', from: 'more', q: '' }),
   exs: () => go({ tab: 'train', view: 'exs', from: 'own', q: '' }),
-  editEx: d => go({ ...V, view: 'exercise', e: { ...S.exercises.find(x => x.id === d.id) }, isNewEx: false }),
+  editEx: d => go({ ...V, view: 'exercise', e: { ...withArt(S.exercises.find(x => x.id === d.id)) }, isNewEx: false }),
   back() { go(V.view === 'exercise' ? { ...V, view: V.from === 'own' ? 'exs' : 'pick' } : V.from === 'own' ? { tab: 'train' } : V.from === 'w' ? { ...V, view: 'workout' } : V.from === 'live' ? { tab: 'train', view: 'session' } : { tab: 'prof' }); },
   take(d) {
     const e = allEx().find(x => x.id === d.id);
@@ -288,17 +291,19 @@ const actions = {
     const e = ownEx().find(x => x.id === id); if (!e) return false;
     const drin = o => o?.items.some(i => i.ex === id), r = S.workouts.filter(drin).map(o => `„${o.name}“`), old = S.sessions.some(drin) || drin(S.active), used = old || r.length || drin(drafts.get('workout')?.w);
     const t = [old ? 'Deine bisherigen Trainings bleiben erhalten.' : '', r.length ? `In ${r.join(', ')} bleibt sie, bis du sie dort entfernst.` : ''].filter(Boolean).join(' ') || 'Das lässt sich nicht rückgängig machen.';
-    if (await ask(`${e.name} löschen?`, t, [['ja', 'Löschen', 'weg']]) !== 'ja') return false;
+    if (await ask(`${L.full(e)} löschen?`, t, [['ja', 'Löschen', 'weg']]) !== 'ja') return false;
     S.exercises = used ? S.exercises.map(x => x.id === id ? { ...x, gone: true } : x) : S.exercises.filter(x => x.id !== id); save(); toast('Übung gelöscht'); return true;
   },
   async delEx() { if (await actions.wipeEx(V.e.id)) go({ ...V, view: V.from === 'own' ? 'exs' : 'pick' }); },
   saveEx() {
-    const name = $('#ename').value.trim(), step = num($('#estep').value), e = { ...V.e, name, group: $('#egroup').value, unit: trained(V.e.id) ? V.e.unit : $('#eunit').value, step };
+    const name = $('#ename').value.trim(), step = num($('#estep').value), art = $('#eart').value, e = { ...V.e, name, art, group: $('#egroup').value, unit: trained(V.e.id) ? V.e.unit : $('#eunit').value, step };
     if (!name) return toast('Gib der Übung einen Namen.');
     if (!step) return toast('Die Gewichtsstufe muss größer als 0 sein.');
-    if (allEx().some(x => !x.gone && x.id !== e.id && x.name.toLowerCase() === name.toLowerCase())) return toast('Eine Übung mit diesem Namen gibt es schon.');
+    if (!art) delete e.art; const same = x => x.name.toLowerCase() === name.toLowerCase(), twin = allEx().filter(x => !x.gone && x.id !== e.id && same(x));
+    if (twin.some(x => (x.art || '') === art)) return toast(art ? 'Diese Übung gibt es mit dieser Ausführung schon.' : 'Eine Übung mit diesem Namen gibt es schon.');
+    if (twin.length && !art) return toast('Diese Übung gibt es schon. Wähle eine andere Ausführung.');
     // Gleicher Name wie eine gelöschte: Sie kommt mit ihrem Verlauf zurück
-    const alt = V.isNewEx && S.exercises.find(x => x.gone && x.unit === e.unit && x.name.toLowerCase() === name.toLowerCase()); if (alt) e.id = alt.id;
+    const alt = V.isNewEx && S.exercises.map(withArt).find(x => x.gone && x.unit === e.unit && same(x) && (x.art || '') === art); if (alt) e.id = alt.id;
     S.exercises = [...S.exercises.filter(x => x.id !== e.id), e]; save();
     if (V.isNewEx && !['more', 'own'].includes(V.from)) return actions.take({ id: e.id });
     toast('Übung gespeichert'); go({ ...V, view: V.from === 'own' ? 'exs' : 'pick', q: '' });
@@ -331,14 +336,14 @@ const actions = {
     const i = +d.i, s = cur(), live = s === S.active, it = s?.items[i]; if (!it) return;
     if (!live && s.items.length === 1) return toast('Ein Training braucht mindestens eine Übung.');
     s.items.splice(i, 1); save(); render(true);
-    toast(`${exOf(it).name} entfernt`, () => { if ((live ? S.active !== s : !S.sessions.includes(s)) || s.items.includes(it)) return; s.items.splice(i, 0, it); if (live) curK = i; save(); if (V.view === 'session') render(true); });
+    toast(`${L.full(exOf(it))} entfernt`, () => { if ((live ? S.active !== s : !S.sessions.includes(s)) || s.items.includes(it)) return; s.items.splice(i, 0, it); if (live) curK = i; save(); if (V.view === 'session') render(true); });
   },
   // Mit dem letzten Satz verschwindet auch die Übung; „Rückgängig“ holt beides zurück.
   dropSet(id) {
     const [i, j] = id.split('-').map(Number), s = cur(), live = s === S.active, it = s?.items[i], t = it?.sets[j]; if (!t) return;
     if (!live && s.items.length === 1 && it.sets.length === 1) return toast('Ein Training braucht mindestens einen Satz.');
     it.sets.splice(j, 1); const gone = !it.sets.length; if (gone) s.items.splice(i, 1); save(); render(true);
-    toast(gone ? `${exOf(it).name} entfernt` : 'Satz gelöscht', () => {
+    toast(gone ? `${L.full(exOf(it))} entfernt` : 'Satz gelöscht', () => {
       if (live ? S.active !== s : !S.sessions.includes(s)) return;
       it.sets.splice(j, 0, t); if (!s.items.includes(it)) s.items.splice(i, 0, it); if (live) curK = i; save(); if (V.view === 'session') render(true);
     });

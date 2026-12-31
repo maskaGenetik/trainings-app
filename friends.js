@@ -14,14 +14,14 @@ function tidyPay(o) {
   const s = (v, n = 60) => typeof v === 'string' ? v.trim().slice(0, n) : '', z = v => typeof v === 'number' && Number.isFinite(v) ? Math.max(-1e6, Math.min(1e6, v)) : 0, zn = v => v == null ? null : z(v), t = v => typeof v === 'number' && v > 0 && v < 4e12 ? v : 0, l = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
   const g = (v, a, b) => typeof v === 'number' && v >= a && v <= b ? v : null, bio = o.bio && typeof o.bio === 'object' ? { sex: Object.hasOwn(SEX, o.bio.sex) ? o.bio.sex : '', age: g(o.bio.age, 1, 130), height: g(o.bio.height, 50, 260), kg: g(o.bio.kg, 1, 600) } : null;
   const w = o.w && typeof o.w === 'object' && s(o.w.id) && t(o.w.start) ? { id: s(o.w.id), name: s(o.w.name) || 'Training', start: t(o.w.start), end: t(o.w.end), place: s(o.w.place), num: Math.max(1, Math.round(z(o.w.num))), vals: l(o.w.vals, 4).filter(Array.isArray).map(v => [s(v[0], 12), s(String(v[1]), 14)]),
-    items: l(o.w.items, 40).filter(i => i && typeof i === 'object').map(i => ({ ex: s(i.ex), name: s(i.name) || 'Übung', group: L.GROUPS.includes(i.group) ? i.group : 'Sonstiges', unit: i.unit === 'Sek.' ? 'Sek.' : 'Wdh.', sets: l(i.sets, 40).filter(q => q && typeof q === 'object').map(q => ({ w: Math.max(0, z(q.w)), r: Math.max(0, z(q.r)), done: true, ...(['warm', 'fail', 'drop'].includes(q.kind) ? { kind: q.kind } : {}) })) })) } : null;
+    items: l(o.w.items, 40).filter(i => i && typeof i === 'object').map(i => ({ ex: s(i.ex), ...L.exName(s(i.ex), s(i.name, 110) || 'Übung'), group: L.GROUPS.includes(i.group) ? i.group : 'Sonstiges', unit: i.unit === 'Sek.' ? 'Sek.' : 'Wdh.', sets: l(i.sets, 40).filter(q => q && typeof q === 'object').map(q => ({ w: Math.max(0, z(q.w)), r: Math.max(0, z(q.r)), done: true, ...(['warm', 'fail', 'drop'].includes(q.kind) ? { kind: q.kind } : {}) })) })) } : null;
   const k = o.day?.k, day = k && typeof k === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(o.day.d) ? { d: o.day.d, k: { goal: z(k.goal), burned: z(k.burned), eaten: z(k.eaten), left: zn(k.left), part: Math.max(0, Math.min(1, z(k.part))), fiber: z(k.fiber), ate: { p: z(k.ate?.p), c: z(k.ate?.c), f: z(k.ate?.f) }, macros: k.macros ? { p: z(k.macros.p), c: z(k.macros.c), f: z(k.macros.f) } : null, more: { uns: z(k.more?.uns), sat: z(k.more?.sat), rest: z(k.more?.rest), fib: z(k.more?.fib) } } } : null;
   return { t: ['ask', 'ok', 'bye'].includes(o.t) ? o.t : '', n: t(o.n), name: s(o.name), photo: L.isPhoto(o.photo) && o.photo.length < 6e4 ? o.photo : '', w, day, bio, all: o.all === 1, like: s(o.like), likes: l(o.likes, 500).map(v => s(v)).filter(Boolean) };
 }
 // Alle Workouts eines Freundes: kompakt übertragen, ohne Orte, hier wieder ausgepackt und geprüft
 function tidyHist(o) {
   const s = (v, n = 60) => typeof v === 'string' ? v.trim().slice(0, n) : '', z = v => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1e6, v)) : 0, t = v => typeof v === 'number' && v > 0 && v < 4e12 ? v : 0, l = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
-  const ex = l(o?.ex, 2000).map(e => ({ ex: s(e?.[0]), name: s(e?.[1]) || 'Übung', group: L.GROUPS.includes(e?.[2]) ? e[2] : 'Sonstiges', unit: e?.[3] === 'Sek.' ? 'Sek.' : 'Wdh.' }));
+  const ex = l(o?.ex, 2000).map(e => ({ ex: s(e?.[0]), ...L.exName(s(e?.[0]), s(e?.[1], 110) || 'Übung'), group: L.GROUPS.includes(e?.[2]) ? e[2] : 'Sonstiges', unit: e?.[3] === 'Sek.' ? 'Sek.' : 'Wdh.' }));
   return l(o?.s, 5000).filter(x => Array.isArray(x) && s(x[0]) && t(x[2])).map(x => ({ id: s(x[0]), name: s(x[1]) || 'Training', start: t(x[2]), end: t(x[3]), items: l(x[4], 40).filter(i => ex[i?.[0]]).map(i => ({ ...ex[i[0]], sets: l(i[1], 40).filter(Array.isArray).map(q => ({ w: z(q[0]), r: z(q[1]), done: true, ...(['warm', 'fail', 'drop'].includes(q[2]) ? { kind: q[2] } : {}) })) })) }));
 }
 
@@ -34,13 +34,13 @@ async function smallPhoto() {
 // Genau das, was Freunde sehen: Name, Bild, letztes Training, Kalorienübersicht von heute, Geschlecht, Alter, Größe, Gewicht und (getrennt, siehe myHist) alle Workouts
 async function myPay() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(), d = L.day(), k = L.kcalDay(S, d), who = { name: S.profile.name, photo: await smallPhoto() }, me = S.profile;
-  return { who, all: { ...who, all: 1, bio: { sex: me.sex, age: L.age(me.bday), height: me.height, kg: lastKg()?.kg ?? null }, w: x ? { id: x.id, name: x.name, start: x.start, end: x.end, place: x.place, num: S.sessions.length, vals: trainVals(x, true).map(([a, b]) => [a, String(b)]), items: x.items.map(i => { const e = exOf(i); return { ex: i.ex, name: e.name, group: e.group, unit: e.unit, sets: L.done(i).map(({ w, r, kind }) => ({ w, r, ...(kind ? { kind } : {}) })) }; }) } : null,
+  return { who, all: { ...who, all: 1, bio: { sex: me.sex, age: L.age(me.bday), height: me.height, kg: lastKg()?.kg ?? null }, w: x ? { id: x.id, name: x.name, start: x.start, end: x.end, place: x.place, num: S.sessions.length, vals: trainVals(x, true).map(([a, b]) => [a, String(b)]), items: x.items.map(i => { const e = exOf(i); return { ex: i.ex, name: L.full(e), group: e.group, unit: e.unit, sets: L.done(i).map(({ w, r, kind }) => ({ w, r, ...(kind ? { kind } : {}) })) }; }) } : null,
     day: { d, k: { goal: k.goal, burned: k.burned, eaten: k.eaten, left: k.left, part: k.part, fiber: k.fiber, macros: k.macros, ate: { p: k.ate.p, c: k.ate.c, f: k.ate.f }, more: { uns: k.more.uns, sat: k.more.sat, rest: k.more.rest, fib: k.more.fib } } } } };
 }
 
 // Alle Workouts, neueste zuerst; passt es nicht in ein Paket, fallen die ältesten weg (Platz für weit über tausend)
 function myHist() {
-  const ex = [], at = new Map(), s = [...S.sessions].sort((a, b) => b.start - a.start).map(x => [x.id, x.name, x.start, x.end || 0, x.items.map(i => { if (!at.has(i.ex)) { const e = exOf(i); at.set(i.ex, ex.push([i.ex, e.name, e.group, e.unit]) - 1); } return [at.get(i.ex), L.done(i).map(({ w, r, kind }) => kind ? [w, r, kind] : [w, r])]; })]);
+  const ex = [], at = new Map(), s = [...S.sessions].sort((a, b) => b.start - a.start).map(x => [x.id, x.name, x.start, x.end || 0, x.items.map(i => { if (!at.has(i.ex)) { const e = exOf(i); at.set(i.ex, ex.push([i.ex, L.full(e), e.group, e.unit]) - 1); } return [at.get(i.ex), L.done(i).map(({ w, r, kind }) => kind ? [w, r, kind] : [w, r])]; })]);
   const size = () => new TextEncoder().encode(JSON.stringify({ ex, s })).length; while (s.length && size() > 6e5) s.length = Math.floor(s.length * .9); return { ex, s };
 }
 const HART = ' workouts', mark = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -123,7 +123,7 @@ const friendRow = () => { if (!canShare() || !ready()) return ''; const n = S.sh
 function friendCard(f) {
   const p = payOf(f.id), w = p.w, on = liked(f, w.id);
   return `<section class="card ffeed" data-a="flook" data-id="${f.id}"><div class="fdh">${face({ name: nameOf(f), photo: p.photo })}<div><h2>${esc(nameOf(f))}</h2><p class="soft">${int(w.num)}. Workout · ${since(w.end || w.start)}</p>${w.place ? `<p class="soft">${esc(w.place)}</p>` : ''}</div><button class="icon pen shr lk${on ? ' on' : ''}" data-a="like" data-id="${f.id}" aria-pressed="${on}" aria-label="Gefällt mir">${ICON(HEART)}</button></div>
-      <h3><button>${esc(w.name)}</button></h3>${figRow(w.vals.filter(v => v[0] !== 'Sätze'))}<ul class="fx${w.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${w.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul></section>`;
+      <h3><button>${esc(w.name)}</button></h3>${figRow(w.vals.filter(v => v[0] !== 'Sätze'))}<ul class="fx${w.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${w.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}${artTag(exOf(i))}</span></li>`).join('')}</ul></section>`;
 }
 const friendFeed = () => !S.share || !canShare() ? '' : S.share.friends.filter(f => f.st === 'ok' && payOf(f.id)?.w).sort((a, b) => payOf(b.id).w.start - payOf(a.id).w.start).map(friendCard).join('');
 Object.assign(views, {
