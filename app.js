@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.21.1';
+const KEY = 'trainings-app:v1', VERSION = '3.21.2';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -109,7 +109,7 @@ const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textConten
 setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
 // Auswahl der Aufwärmsätze je Übung einer Routine
 const warmPick = (i, k) => { const n = L.warmup(S.sessions, i, V.w.id).length; return `<p class="soft wmt" id="wt${k}">Aufwärmsätze</p><div class="pick bar" role="radiogroup" aria-labelledby="wt${k}">${Array.from({ length: Math.max(3, n) + 1 }, (_, v) => `<label><input type="radio" name="warm${k}" data-f="warm" data-k="${k}" value="${v}" ${v === n ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div>`; };
-const itemText = i => { const n = L.warmup(S.sessions, i, V.w.id).length; return `${i.sets} ${i.sets === 1 ? 'Satz' : 'Sätze'} · ${i.lo === i.hi ? i.lo : `${i.lo}–${i.hi}`} ${exOf(i).unit}${n ? `<br>${n} ${n === 1 ? 'Aufwärmsatz' : 'Aufwärmsätze'}` : ''}`; };
+const itemText = i => `${i.sets} ${i.sets === 1 ? 'Satz' : 'Sätze'}`;
 // Laufendes Training: Pokal statt Satznummer, sobald ein abgehakter Satz ein Rekord ist
 const CUP = () => ICON('<path d="M8 4h8v5.5a4 4 0 0 1-8 0zM8 5.5H4.8c0 3 1.2 4.7 3.4 4.7M16 5.5h3.2c0 3-1.2 4.7-3.4 4.7M12 13.5V17M8.5 20h7M10 17h4v3h-4z"/>');
 const cupsOf = s => L.cups(S.sessions, s, i => exOf(i).unit === 'Sek.'), snName = (t, j, rec) => `Satz ${j + 1}, ${KIND[t.kind || 'norm']}, ${rec ? 'Rekord, ' : ''}Art ändern`;
@@ -159,8 +159,7 @@ const views = {
       <div class="sup skp ff exf">${fl('ename', 'Name', esc(e.name), 'maxlength="60"')}
       <label>Ausführung<select id="eart"><option value="">Keine Angabe</option>${[...new Set([...L.ARTS, ...(e.art ? [e.art] : [])])].map(a => `<option value="${esc(a)}" ${a === e.art ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
       <label>Bereich<select id="egroup">${L.GROUPS.map(g => `<option value="${g}" ${g === e.group ? 'selected' : ''}>${esc(L.groupName(g))}</option>`).join('')}</select></label>
-      <label>Gezählt wird in<select id="eunit" ${trained(e.id) ? 'disabled' : ''}><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label>
-      ${fl('estep', 'Kleinste Gewichtsstufe in kg', fmt(e.step))}</div>
+      <label>Gezählt wird in<select id="eunit" ${trained(e.id) ? 'disabled' : ''}><option value="Wdh." ${e.unit === 'Wdh.' ? 'selected' : ''}>Wiederholungen</option><option value="Sek." ${e.unit === 'Sek.' ? 'selected' : ''}>Sekunden</option></select></label></div>
       <button class="quiet mid hot free" data-a="saveEx">Speichern</button>`;
   },
   // Eigene Übungen: antippen zum Bearbeiten, wischen zum Löschen
@@ -296,9 +295,8 @@ const actions = {
   },
   async delEx() { if (await actions.wipeEx(V.e.id)) go({ ...V, view: V.from === 'own' ? 'exs' : 'pick' }); },
   saveEx() {
-    const name = $('#ename').value.trim(), step = num($('#estep').value), art = $('#eart').value, e = { ...V.e, name, art, group: $('#egroup').value, unit: trained(V.e.id) ? V.e.unit : $('#eunit').value, step };
+    const name = $('#ename').value.trim(), art = $('#eart').value, e = { ...V.e, name, art, group: $('#egroup').value, unit: trained(V.e.id) ? V.e.unit : $('#eunit').value }; // Gewichtsstufe: Vorgabe 2,5 kg, früher eingetragene bleiben
     if (!name) return toast('Gib der Übung einen Namen.');
-    if (!step) return toast('Die Gewichtsstufe muss größer als 0 sein.');
     if (!art) delete e.art; const same = x => x.name.toLowerCase() === name.toLowerCase(), twin = allEx().filter(x => !x.gone && x.id !== e.id && same(x));
     if (twin.some(x => (x.art || '') === art)) return toast(art ? 'Diese Übung gibt es mit dieser Ausführung schon.' : 'Eine Übung mit diesem Namen gibt es schon.');
     if (twin.length && !art) return toast('Diese Übung gibt es schon. Wähle eine andere Ausführung.');
