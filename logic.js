@@ -188,20 +188,21 @@ const L = (() => {
     const h = x.end ? (x.end - x.start) / 36e5 : 0, kcal = kg && h > 0 && h < 4 ? Math.round(MET * kg * h) : 0;
     return { sets: x.items.reduce((a, i) => a + work(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(done).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
   };
-  // Rekorde: je Übung und Satz, ob er alle früheren übertrifft, auch die davor im selben Training. Beim ersten Mal zählt nichts, Aufwärm- und Dropsätze nie.
+  // Rekorde: je Übung und Satz, ob er einen Pokal bekommt. Verglichen wird mit allen früheren Trainings; beim ersten Mal zählt nichts, Aufwärm- und Dropsätze nie.
   // Immer: höheres Gewicht. Mit Gewicht auch höheres Satzvolumen (Gewicht × Wiederholungen), ohne Gewicht mehr Wiederholungen, auf Zeit mehr Sekunden bei gleichem Gewicht.
   // Failure-Sätze mit Gewicht zusätzlich nur bei höherem Satzvolumen, auf Zeit Gewicht × Sekunden.
+  // Je Übung und Training gewinnt für jede dieser Arten nur der beste Satz; ist einer in mehreren der beste, bleibt es ein Pokal.
   const cups = (sessions, x, timed = () => false) => {
-    const past = sessions.filter(s => s.id !== x.id && s.start < x.start).flatMap(s => s.items), own = {}, top = (l, f) => Math.max(0, ...l.map(f)), real = i => work(i).filter(q => q.kind !== 'drop');
-    return x.items.map(i => {
-      const base = own[i.ex] ||= past.filter(o => o.ex === i.ex).flatMap(real), time = timed(i); if (!base.length) return i.sets.map(() => false);
-      return i.sets.map(q => {
-        if (!q.done || q.kind === 'warm' || q.kind === 'drop') return false;
-        const same = base.filter(o => o.w === q.w), vol = q.w * q.r > top(base, o => o.w * o.r) + 1e-9;
-        const hit = q.r > 0 && (q.w > top(base, o => o.w) + 1e-9 || (q.w > 0 && !time ? vol : same.length > 0 && q.r > top(same, o => o.r))) && (q.kind !== 'fail' || !q.w || vol);
-        base.push(q); return hit;
-      });
-    });
+    const past = sessions.filter(s => s.id !== x.id && s.start < x.start).flatMap(s => s.items), top = (l, f) => Math.max(0, ...l.map(f)), win = new Set(), vol = q => q.w * q.r;
+    for (const ex of new Set(x.items.map(i => i.ex))) {
+      const own = x.items.filter(i => i.ex === ex), time = own.some(timed), real = l => l.flatMap(work).filter(q => q.kind !== 'drop' && q.r > 0), base = real(past.filter(i => i.ex === ex)); if (!base.length) continue;
+      const kg = top(base, q => q.w), most = top(base, vol), more = q => vol(q) > most + 1e-9, now = real(own).filter(q => q.kind !== 'fail' || !q.w || more(q));
+      const best = (l, ...by) => { const b = l.reduce((a, q) => { if (!a) return q; const f = by.find(g => Math.abs(g(q) - g(a)) > 1e-9); return f && f(q) > f(a) ? q : a; }, null); if (b) win.add(b); };
+      const longer = q => { const same = base.filter(o => o.w === q.w); return same.length > 0 && q.r > top(same, o => o.r); };
+      best(now.filter(q => q.w > kg + 1e-9), q => q.w, q => q.r);
+      if (time) best(now.filter(longer), q => q.r, q => q.w); else { best(now.filter(q => q.w > 0 && more(q)), vol, q => q.w); best(now.filter(q => !q.w && longer(q)), q => q.r); }
+    }
+    return x.items.map(i => i.sets.map(q => win.has(q)));
   };
   // Zahl der Rekordsätze, also der Pokale
   const records = (sessions, x, timed) => cups(sessions, x, timed).flat().filter(Boolean).length;
