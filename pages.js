@@ -248,7 +248,8 @@ function trainVals(x, full, all = S.sessions) {
   return [['Zeit', lasted(x)], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], ...(full ? [['Sätze', L.summary(x, null, timed).sets]] : []), [rec === 1 ? 'Rekord' : 'Rekorde', rec]];
 }
 const figRow = (l, full) => `<div class="figs tf${full ? ' f4' : ''}">${l.map(([t, v]) => `<div class="soft">${esc(t)}<b>${esc(v)}</b></div>`).join('')}</div>`, trainFigs = (x, full) => figRow(trainVals(x, full), full);
-const setsOf = i => { const n = L.work(i).length; return `${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${exOf(i).name}`; };
+// Unter dem Übungsnamen im Feed: Ausführung und Sätze ohne Aufwärmsätze
+const setsOf = i => { const n = L.work(i).length; return [exOf(i).art, n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'nur Aufwärmen'].filter(Boolean).join(' · '); }, feedRow = i => `<li>${exPic(i.ex)}<span>${esc(exOf(i).name)}<small class="art">${esc(setsOf(i))}</small></span></li>`;
 // Workout als Bild im Story-Format (1080 × 1920), immer dunkel, mit Profilbild, Name und Ort. Oben und unten bleibt Platz für die Bedienung von Instagram.
 async function storyPic(x) {
   const p = S.profile; let pic = null; if (p.photo) try { pic = new Image(); pic.src = p.photo; await pic.decode(); } catch (e) { pic = null; }
@@ -287,7 +288,7 @@ async function storyPic(x) {
       const d = new Path2D(p.getAttribute('d')); if (!FIGUR.hat(i.ex)) { k.strokeStyle = SOFT; k.lineWidth = 1.8; k.stroke(d); continue; }
       const g = getComputedStyle(p); if (g.fill !== 'none') { k.globalAlpha = g.opacity * g.fillOpacity; k.fillStyle = g.fill; k.fill(d); } if (g.stroke !== 'none') { k.globalAlpha = +g.opacity; k.strokeStyle = g.stroke; k.lineWidth = parseFloat(g.strokeWidth); k.stroke(d); }
     }
-    k.restore(); font(46, 500); const art = exOf(i).art; text(cut(setsOf(i), W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 + (art ? -4 : 15), INK); if (art) { font(34); text(cut(art, W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 + 42, SOFT); } y += rh;
+    k.restore(); font(46, 500); text(cut(exOf(i).name, W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 - 4, INK); font(34); text(cut(setsOf(i), W - 2 * M - tile - 34), M + tile + 34, y + rh / 2 + 42, SOFT); y += rh;
   }
   host.remove(); if (many) { font(38); text(`+ ${x.items.length - 6} weitere Übungen`, M, y + rh / 2 + 14, SOFT); }
   return new Promise(r => c.toBlob(r, 'image/png'));
@@ -297,7 +298,7 @@ function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
   return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
-      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}${artTag(exOf(i))}</span></li>`).join('')}</ul>${likeRow(x)}</section>`;
+      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(feedRow).join('')}</ul>${likeRow(x)}</section>`;
 }
 // Pfeil zurück oben rechts neben der Überschrift
 const backBtn = a => `<button class="icon pen lback" data-a="${a}" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>`, headBack = (t, a) => `<div class="row top"><h1>${t}</h1>${backBtn(a)}</div>`;

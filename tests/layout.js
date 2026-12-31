@@ -31,7 +31,7 @@
       if (name === 'Profil anlegen') steps = ['[data-a=saveProf]'];
       for (const s of steps) { for (let i = 0; i < 80 && !d.querySelector(s); i++) await wait(5); d.querySelector(s).click(); await wait(5); }
       const dn = d.querySelector('.dayname'); if (dn && steps.length === 1) dn.textContent = 'Donnerstag, 24. September';
-      await wait(25); n++;
+      await wait(25); n++; if (d.querySelector('.fx.many')) for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); // Höhe wird erst im nächsten Bild nachgezogen
       const bad = new Set(), at = `${w}×${h} Schrift ${px} ${name}: `, cw = d.documentElement.clientWidth;
       if (d.documentElement.scrollWidth > cw) bad.add('Seite zu breit');
       if (dn && dn.getClientRects().length && (() => { const g = d.createRange(); g.selectNodeContents(dn); return new Set([...g.getClientRects()].map(q => Math.round(q.top))).size > 1 || dn.scrollWidth > dn.clientWidth + 1; })()) bad.add('Datum bricht um');
@@ -44,7 +44,7 @@
         if (e.tagName === 'INPUT' && !['date', 'text'].includes(e.type === 'text' && !e.inputMode ? 'text' : e.type === 'date' ? 'date' : '') && e.scrollWidth > e.clientWidth + 1) bad.add('Zahl passt nicht: ' + e.id);
         if (e.matches('button,input,select') && (r.height < 43.5 || r.width < (e.closest('.days7,.wd') ? 40 : 43.5))) bad.add(`zu klein (${Math.round(r.width)}×${Math.round(r.height)}): ` + t);
       });
-      d.querySelectorAll('.fx.many').forEach(l => { const r = l.getBoundingClientRect(), c = [...l.children].map(q => q.getBoundingClientRect()); if (c[2].bottom > r.bottom + 1 || c[3].top < r.bottom - 1) bad.add('Feed zeigt nicht genau drei Übungen'); });
+      d.querySelectorAll('.fx.many').forEach(l => { const r = l.getBoundingClientRect(), c = [...l.children].map(q => q.getBoundingClientRect()); if (c[2].bottom > r.bottom + 1 || c[3].top < r.bottom - 1) bad.add(`Feed zeigt nicht genau drei Übungen (unten ${r.bottom.toFixed(1)}, dritte bis ${c[2].bottom.toFixed(1)}, vierte ab ${c[3].top.toFixed(1)})`); });
       bad.forEach(b => log.push(at + b));
     }
     f.remove();

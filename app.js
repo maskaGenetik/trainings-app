@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.21.2';
+const KEY = 'trainings-app:v1', VERSION = '3.22.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -107,8 +107,24 @@ const runSets = s => s.items.reduce((a, i) => a + L.done(i).length, 0);
 const prevText = (t, unit) => !t ? '–' : t.w ? `${fmt(t.w)}\u00a0kg ×\u00a0${fmt(t.r)}` : `${fmt(t.r)}\u00a0${unit}`;
 const showLive = () => { if (!$('#lt') || !S.active) return; $('#lt').textContent = runTime(Date.now() - S.active.start); if (!$('#lv')) return; $('#lv').textContent = runVol(S.active); $('#ls').textContent = runSets(S.active); };
 setInterval(showLive, 1e3); document.addEventListener('visibilitychange', showLive);
-// Auswahl der Aufwärmsätze je Übung einer Routine
-const warmPick = (i, k) => { const n = L.warmup(S.sessions, i, V.w.id).length; return `<p class="soft wmt" id="wt${k}">Aufwärmsätze</p><div class="pick bar" role="radiogroup" aria-labelledby="wt${k}">${Array.from({ length: Math.max(3, n) + 1 }, (_, v) => `<label><input type="radio" name="warm${k}" data-f="warm" data-k="${k}" value="${v}" ${v === n ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div>`; };
+// Felder einer Übung der Routine: Ausführung (gleicher Name, andere Übung mit eigenem Verlauf) und Aufwärmsätze
+const sameName = e => allEx().filter(x => x.name.toLowerCase() === e.name.toLowerCase());
+const artPick = (i, e) => {
+  const mine = e.art || '', twins = sameName(e).filter(x => !x.gone), taken = V.w.items.filter(o => o !== i).map(o => { const x = exOf(o); return x.name.toLowerCase() === e.name.toLowerCase() ? x.art || '' : null; });
+  const l = [...new Set([...(!mine || twins.some(x => !x.art) ? [''] : []), ...L.ARTS, ...twins.map(x => x.art || ''), mine])];
+  return `<label>Ausführung<select id="iart" data-f="iart">${l.map(a => `<option value="${esc(a)}" ${a === mine ? 'selected' : taken.includes(a) ? 'disabled' : ''}>${esc(a) || 'Keine Angabe'}</option>`).join('')}</select></label>`;
+};
+const warmPick = (i, k) => { const n = L.warmup(S.sessions, i, V.w.id).length; return `<label class="fl"><span>Aufwärmsätze</span><select id="i${k}warm" data-f="warm" data-k="${k}">${Array.from({ length: Math.max(5, n) + 1 }, (_, v) => `<option ${v === n ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; };
+// Beim Wechsel der Ausführung neu angelegte Übungen, die am Ende niemand braucht, wieder entfernen
+const made = new Set(), tidyMade = w => { const used = id => [w, ...S.workouts, S.active, ...S.sessions].some(o => o?.items.some(i => i.ex === id)); for (const id of made) if (!used(id)) { made.delete(id); S.exercises = S.exercises.filter(e => e.id !== id); save(); } };
+function setArt(art) {
+  const i = V.w.items[V.k], e = exOf(i); let t = sameName(e).find(x => (x.art || '') === art); if (t?.id === i.ex) return;
+  if (!t) { t = { id: 'eigen-' + uid(), name: e.name, group: e.group, step: e.step, unit: e.unit, ...(art ? { art } : {}) }; S.exercises.push(t); made.add(t.id); save(); }
+  else if (t.gone) { S.exercises = S.exercises.map(x => { if (x.id !== t.id) return x; const { gone, ...r } = x; return r; }); save(); }
+  // Das früher eingetragene Startgewicht gehört zur bisherigen Ausführung
+  V.wts = { ...V.wts, [i.ex]: i.weight }; i.ex = t.id; i.weight = V.wts[t.id] ?? null;
+  tidyMade(V.w); keep(); render(true); $('#iart').focus({ preventScroll: true });
+}
 const itemText = i => `${i.sets} ${i.sets === 1 ? 'Satz' : 'Sätze'}`;
 // Laufendes Training: Pokal statt Satznummer, sobald ein abgehakter Satz ein Rekord ist
 const CUP = () => ICON('<path d="M8 4h8v5.5a4 4 0 0 1-8 0zM8 5.5H4.8c0 3 1.2 4.7 3.4 4.7M16 5.5h3.2c0 3-1.2 4.7-3.4 4.7M12 13.5V17M8.5 20h7M10 17h4v3h-4z"/>');
@@ -141,12 +157,13 @@ const views = {
       <button class="quiet mid hot free" data-a="saveW">Routine speichern</button>
       ${V.isNew ? '' : '<button class="quiet mid" data-a="delW">Routine löschen</button>'}`;
   },
-  // Eine Übung der Routine: Animation, Sätze, Wiederholungen und Aufwärmsätze
+  // Eine Übung der Routine: Animation, Ausführung, Sätze, Wiederholungen und Aufwärmsätze
   witem() {
     const k = V.k, i = V.w.items[k]; if (!i) { V = { ...V, view: 'workout' }; return views.workout(); } const e = exOf(i);
     return `<div class="narrow witem"><div class="row top"><h1>${esc(e.name)}</h1>${backBtn('itemBack')}<button class="icon pen lback" data-a="rmItem" data-k="${k}" aria-label="${esc(L.full(e))} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-      ${e.art ? `<p class="soft wart">${esc(e.art)}</p>` : ''}${exPic(i.ex)}<div class="ff skp wfs">${[['sets', 'Sätze'], ['lo', 'von ' + e.unit], ['hi', 'bis ' + e.unit]].map(([f, t]) => fl(`i${k}${f}`, t, fmt(i[f]), `inputmode="numeric" data-f="plan" data-k="${k}" data-n="${f}"`)).join('')}</div>
-      ${warmPick(i, k)}<button class="quiet mid hot free" data-a="itemBack">Fertig</button></div>`;
+      ${exPic(i.ex)}<div class="sup skp wart">${artPick(i, e)}</div>
+      <div class="sup ff skp wfs">${[['sets', 'Sätze', i.sets], ['reps', e.unit === 'Sek.' ? 'Sekunden' : 'Wiederholungen', i.hi]].map(([f, t, v]) => fl(`i${k}${f}`, t, fmt(v), `inputmode="numeric" data-f="plan" data-k="${k}" data-n="${f}"`)).join('')}${warmPick(i, k)}</div>
+      <button class="quiet mid hot free" data-a="itemBack">Fertig</button></div>`;
   },
   pick() {
     return `${headBack('Übung auswählen', 'back')}<div class="find flat"><input id="q" type="search" data-f="q" value="${esc(V.q)}" placeholder="Übung suchen, z.B. Bankdrücken" aria-label="Übung suchen" autocomplete="off" enterkeyhint="search"><button class="icon" data-a="findEx" aria-label="Suchen">${ICON('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button></div>
@@ -211,9 +228,10 @@ function render(stay) {
 }
 const ready = () => { const p = S.profile; return !!(p.name && p.bday && p.height && p.sex); };
 const go = v => { V = v; render(); };
-const newItem = (e, weight = null) => ({ ex: e.id, sets: 3, lo: e.unit === 'Sek.' ? 30 : 5, hi: e.unit === 'Sek.' ? 60 : 8, weight });
+const newItem = (e, weight = null) => ({ ex: e.id, sets: 3, lo: e.unit === 'Sek.' ? 60 : 8, hi: e.unit === 'Sek.' ? 60 : 8, weight });
+// Eine Zahl statt „von bis“: In älteren Routinen gilt die obere, denn ab ihr steigt das Gewicht
 function sessionItem(i, wid) {
-  const ex = exOf(i), a = L.advice(i, ex, L.last(S.sessions, i.ex, wid));
+  i = { ...i, lo: i.hi }; const ex = exOf(i), a = L.advice(i, ex, L.last(S.sessions, i.ex, wid));
   return { ex: i.ex, name: L.full(ex), plan: { sets: i.sets, lo: i.lo, hi: i.hi, weight: i.weight }, sets: [...L.warmup(S.sessions, i, wid).map(q => ({ w: q?.w ?? null, r: null, done: false, kind: 'warm' })), ...Array.from({ length: i.sets }, () => ({ w: a.weight, r: null, done: false }))] };
 }
 const cur = () => V.past ? S.sessions.find(x => x.id === V.past) : S.active;
@@ -222,7 +240,6 @@ function checkW() {
   if (!w.name) return 'Gib der Routine einen Namen.';
   if (!w.items.length) return 'Wähle mindestens eine Übung aus.';
   if ($('#v [aria-invalid=true]')) return 'Bitte prüfe die rot markierten Felder.';
-  const x = w.items.find(i => i.lo > i.hi); if (x) return `${L.full(exOf(x))}: „von“ darf nicht größer sein als „bis“.`;
 }
 async function deliver(data, name, type = 'application/json') {
   const f = new File([data], name, { type });
@@ -238,7 +255,7 @@ function begin(wid, name, items) {
   S.active = { id: uid(), wid, name, start: Date.now(), end: null, place: [[...S.sessions].sort((a, b) => b.start - a.start)[0]?.place].find(o => S.places.includes(o)) || '', items: items.map(i => sessionItem(i, wid)) };
   save(); go({ tab: 'train', view: 'session' }); navigator.storage?.persist?.();
 }
-const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an dieser Routine gehen verloren.', [['ja', 'Verwerfen', 'weg']]) === 'ja' && (drafts.set('workout', null), true);
+const confirmLeave = async () => await ask('Änderungen verwerfen?', 'Deine Änderungen an dieser Routine gehen verloren.', [['ja', 'Verwerfen', 'weg']]) === 'ja' && (drafts.set('workout', null), tidyMade(), true);
 
 const actions = {
   async tab(d) { if (V.view === 'workout' && dirty() && !await confirmLeave()) return; go({ tab: d.id }); },
@@ -262,8 +279,8 @@ const actions = {
   moveItem(d) { const a = V.w.items, k = +d.id, j = k + +d.n; if (!a[k] || !a[j]) return; [a[k], a[j]] = [a[j], a[k]]; render(true); refocusMove('moveItem', { id: String(j), n: d.n }); },
   editItem: d => go({ ...V, view: 'witem', k: +d.k }),
   itemBack() {
-    const i = V.w.items[V.k]; if ($('#v [aria-invalid=true]')) return toast('Bitte prüfe die rot markierten Felder.');
-    if (i.lo > i.hi) return toast('„von“ darf nicht größer sein als „bis“.'); go({ ...V, view: 'workout' });
+    if ($('#v [aria-invalid=true]')) return toast('Bitte prüfe die rot markierten Felder.');
+    go({ ...V, view: 'workout' });
   },
   rmItem(d) {
     const w = V.w, k = +d.k, [it] = w.items.splice(k, 1); V.view === 'witem' ? go({ ...V, view: 'workout' }) : render(true);
@@ -306,7 +323,7 @@ const actions = {
     if (V.isNewEx && !['more', 'own'].includes(V.from)) return actions.take({ id: e.id });
     toast('Übung gespeichert'); go({ ...V, view: V.from === 'own' ? 'exs' : 'pick', q: '' });
   },
-  saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); save(); toast('Routine gespeichert'); go({ tab: 'train' }); },
+  saveW() { const m = checkW(); if (m) return toast(m); const k = S.workouts.findIndex(x => x.id === V.w.id); if (k < 0) S.workouts.push(V.w); else S.workouts[k] = V.w; drafts.set('workout', null); tidyMade(); save(); toast('Routine gespeichert'); go({ tab: 'train' }); },
   async leaveW() { if (dirty() && !await confirmLeave()) return; go({ tab: 'train' }); },
   async delW() { if (await ask('Routine löschen?', 'Deine bisherigen Trainings und der Verlauf bleiben erhalten.', [['ja', 'Routine löschen', 'weg']]) !== 'ja') return; S.workouts = S.workouts.filter(x => x.id !== V.w.id); drafts.set('workout', null); save(); go({ tab: 'train' }); },
   tick(d) {
@@ -406,7 +423,7 @@ document.addEventListener('input', e => {
   if (d.f === 'warm') V.w.items[d.k].warm = +el.value;
   if (d.f === 'wname') V.w.name = el.value;
   if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); figs(); }
-  if (d.f === 'plan') { const v = num(el.value), ok = Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600); bad(!ok); if (ok) V.w.items[d.k][d.n] = v; }
+  if (d.f === 'plan') { const v = num(el.value), ok = Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600); bad(!ok); if (ok) Object.assign(V.w.items[d.k], d.n === 'reps' ? { lo: v, hi: v } : { [d.n]: v }); }
   if (d.f === 'set') {
     const sets = cur().items[d.i].sets, t = sets[d.j], v = num(el.value), ok = el.value.trim() === '' ? !t.done : v != null && (d.n === 'w' || (Number.isInteger(v) && v > 0));
     bad(!ok); if (!ok) return;
@@ -417,6 +434,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.dataset.f === 'iart') setArt(el.value);
   if (el.dataset.f === 'skinon') { S.skinOn = !!el.value; save(); showTabs(); }
   if (el.dataset.f === 'remind') { S.remind = +el.value; save(); }
   if (el.dataset.f === 'sdate' && el.value && el.value <= L.day()) { const s = cur(), diff = noon(el.value) - noon(L.day(s.start)); s.start += diff; if (s.end) s.end += diff; save(); }

@@ -123,7 +123,7 @@ const friendRow = () => { if (!canShare() || !ready()) return ''; const n = S.sh
 function friendCard(f) {
   const p = payOf(f.id), w = p.w, on = liked(f, w.id);
   return `<section class="card ffeed" data-a="flook" data-id="${f.id}"><div class="fdh">${face({ name: nameOf(f), photo: p.photo })}<div><h2>${esc(nameOf(f))}</h2><p class="soft">${int(w.num)}. Workout · ${since(w.end || w.start)}</p>${w.place ? `<p class="soft">${esc(w.place)}</p>` : ''}</div><button class="icon pen shr lk${on ? ' on' : ''}" data-a="like" data-id="${f.id}" aria-pressed="${on}" aria-label="Gefällt mir">${ICON(HEART)}</button></div>
-      <h3><button>${esc(w.name)}</button></h3>${figRow(w.vals.filter(v => v[0] !== 'Sätze'))}<ul class="fx${w.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${w.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}${artTag(exOf(i))}</span></li>`).join('')}</ul></section>`;
+      <h3><button>${esc(w.name)}</button></h3>${figRow(w.vals.filter(v => v[0] !== 'Sätze'))}<ul class="fx${w.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${w.items.map(feedRow).join('')}</ul></section>`;
 }
 const friendFeed = () => !S.share || !canShare() ? '' : S.share.friends.filter(f => f.st === 'ok' && payOf(f.id)?.w).sort((a, b) => payOf(b.id).w.start - payOf(a.id).w.start).map(friendCard).join('');
 Object.assign(views, {
