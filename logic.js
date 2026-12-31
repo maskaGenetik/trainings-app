@@ -203,8 +203,8 @@ const L = (() => {
       });
     });
   };
-  // Zahl der Übungen mit Rekord
-  const records = (sessions, x, timed) => { const c = cups(sessions, x, timed); return new Set(x.items.filter((i, k) => c[k].some(Boolean)).map(i => i.ex)).size; };
+  // Zahl der Rekordsätze, also der Pokale
+  const records = (sessions, x, timed) => cups(sessions, x, timed).flat().filter(Boolean).length;
   // Skincare: Ein Schritt gilt ab from und bis vor to. Ändert sich der Plan, endet der alte Schritt heute und ein neuer beginnt, damit vergangene Tage stimmen.
   const SKIN = ['Reinigung', 'Peeling', 'Toner', 'Serum', 'Wirkstoff', 'Augenpflege', 'Feuchtigkeitspflege', 'Sonnenschutz', 'Maske', 'Sonstiges'];
   const skinDue = (s, d, t) => s.skin.filter(x => x[t] && x.from <= d && (!x.to || d < x.to) && x.days.includes((new Date(d + 'T12:00').getDay() + 6) % 7));
