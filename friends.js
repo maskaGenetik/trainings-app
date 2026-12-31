@@ -104,7 +104,7 @@ Object.assign(views, {
       <div class="find flat">${codeField()}<button class="icon" data-a="addFriend" aria-label="Freund hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div><p class="err" id="fce" role="status"></p>
       ${me.asks.length ? `<section class="bare"><h2>Anfragen</h2>${me.asks.map(f => one(f, '', `<button class="icon pen yes" data-a="acceptFriend" data-id="${f.id}" aria-label="${esc(nameOf(f))} annehmen">${ICON('<path d="M5 12.5l4.500 4.500L19 7.500"/>'.replace(/(\.\d)00/g, '$1'))}</button>${x('denyFriend', f, 'ablehnen')}`)).join('')}</section>` : ''}
       ${ok.map(f => { const w = payOf(f.id)?.w; return `<button class="fr" data-a="friend" data-id="${f.id}">${face({ name: nameOf(f), photo: payOf(f.id)?.photo })}<div><b>${esc(nameOf(f))}</b><span class="soft">${w ? `${esc(w.name)} · ${since(w.end || w.start)}` : 'Noch kein Training'}</span></div>${ICON('<path d="M9 6l6 6-6 6"/>')}</button>`; }).join('')}${wait.map(f => one(f, 'Angefragt', x('denyFriend', f, 'Anfrage zurückziehen'))).join('')}
-      <button class="quiet mid foff" data-a="shareOff">Freunde ausschalten</button></div>`;
+      <button class="quiet mid foff" data-a="shareOff">Freunde-Funktion ausschalten</button></div>`;
   },
   friend() {
     const f = friendOf(V.id), p = f && payOf(f.id); if (!f) { V = { tab: 'prof', view: 'friends' }; return views.friends(); }
