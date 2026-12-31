@@ -44,6 +44,7 @@
         if (e.tagName === 'INPUT' && !['date', 'text'].includes(e.type === 'text' && !e.inputMode ? 'text' : e.type === 'date' ? 'date' : '') && e.scrollWidth > e.clientWidth + 1) bad.add('Zahl passt nicht: ' + e.id);
         if (e.matches('button,input,select') && (r.height < 43.5 || r.width < (e.closest('.days7,.wd') ? 40 : 43.5))) bad.add(`zu klein (${Math.round(r.width)}×${Math.round(r.height)}): ` + t);
       });
+      d.querySelectorAll('.fx.many').forEach(l => { const r = l.getBoundingClientRect(), c = [...l.children].map(q => q.getBoundingClientRect()); if (c[2].bottom > r.bottom + 1 || c[3].top < r.bottom - 1) bad.add('Feed zeigt nicht genau drei Übungen'); });
       bad.forEach(b => log.push(at + b));
     }
     f.remove();

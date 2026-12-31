@@ -296,7 +296,7 @@ function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
   return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
-      <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul>${likeRow(x)}</section>`;
+      <ul class="fx${x.items.length > 3 ? ' many" data-n="3" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul>${likeRow(x)}</section>`;
 }
 // Pfeil zurück oben rechts neben der Überschrift
 const backBtn = a => `<button class="icon pen lback" data-a="${a}" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>`, headBack = (t, a) => `<div class="row top"><h1>${t}</h1>${backBtn(a)}</div>`;
