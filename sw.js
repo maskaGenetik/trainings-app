@@ -1,9 +1,9 @@
 'use strict';
 // Macht die App ohne Internet nutzbar. Bei jeder Änderung an den Dateien CACHE hochzählen.
-const CACHE = 'trainings-app-3.14.2';
+const CACHE = 'trainings-app-3.15.0';
 // Produktdaten: bei neuem Stand DB hochzählen. Geladene Teile bleiben für unterwegs gespeichert.
 const DB = 'trainings-db-2026-12-28';
-const FILES = ['./', 'index.html', 'style.css', 'theme.js', 'logic.js', 'app.js', 'scan.js', 'food.js', 'skin.js', 'pages.js', 'figur.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'theme.js', 'logic.js', 'app.js', 'scan.js', 'food.js', 'skin.js', 'kanal.js', 'friends.js', 'pages.js', 'figur.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(async f => {
   // Versionsangabe in der Adresse, damit nie alte und neue Dateien gemischt werden
   const r = await fetch(`${f}?v=${CACHE}`, { cache: 'reload' }); if (!r.ok) throw new Error(f); await c.put(f, r);

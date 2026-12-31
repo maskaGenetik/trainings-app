@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.14.2';
+const KEY = 'trainings-app:v1', VERSION = '3.15.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -33,9 +33,9 @@ const installHint = () => installed() || !matchMedia('(pointer: coarse)').matche
 let draft = null; // Eingaben im Profilformular, bis sie gespeichert sind
 let V = { tab: 'over' }; // aktuelle Ansicht: Bereich und darin geöffnete Seite
 
-function save() {
+function save(quiet) { // quiet: vom Abgleich mit Freunden selbst ausgelöst
   if (broken) return toast('Nicht gespeichert: Der vorhandene Speicher ist nicht lesbar. Siehe „Profil“.');
-  const raw = JSON.stringify(S); copy.write(raw);
+  const raw = JSON.stringify(S); copy.write(raw); if (!quiet) shareSoon();
   try { localStorage.setItem(KEY, raw); }
   catch (e) { toast('Speichern hat nicht geklappt. Bitte in den Einstellungen (Profil, dann Zahnrad) ein Backup erstellen.'); }
 }
@@ -356,14 +356,14 @@ const actions = {
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Skincare, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'weg']]) !== 'ja') return; broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Skincare, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'weg']]) !== 'ja') return; if (S.share && !await leave()) return toast('Du bist noch mit Freunden verbunden. Dafür braucht es kurz Internet.'); broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }
   const has = S.workouts.length || S.sessions.length || S.body.length || S.log.length || S.foods.length || S.skin.length || S.active;
   const how = has ? await ask('Backup importieren', `Die Datei enthält ${d.workouts.length} Routinen, ${d.sessions.length} Trainings, ${d.log.length} Mahlzeiten-Einträge und ${d.body.length} Gewichtseinträge. „Ersetzen“ löscht deinen jetzigen Stand.`, [['merge', 'Zu meinen Daten hinzufügen', 'main'], ['replace', 'Meine Daten ersetzen']]) : 'replace';
   if (!how) return;
-  S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile }; if (ready()) { draft = null; drafts.set('profil', null); } save(); toast('Backup importiert'); go({ tab: 'over' });
+  S = how === 'merge' ? L.merge(S, d) : { ...d, profile: d.profile.name ? d.profile : S.profile, share: d.share || S.share }; if (ready()) { draft = null; drafts.set('profil', null); } save(); toast('Backup importiert'); go({ tab: 'over' });
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) actions[b.dataset.a](b.dataset); });

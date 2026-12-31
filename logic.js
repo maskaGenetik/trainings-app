@@ -149,7 +149,7 @@ const L = (() => {
   // Nachträge zählen noch. Geprüft wird ab gestern rückwärts bis zum ersten Tag mit Lücke; d ist heute und zählt erst morgen.
   const settle = (s, d) => { const f = new Set(s.full); for (let q = shift(d, -1); f.has(q) || allFull(s, q); q = shift(q, -1)) f.add(q); return f.size === s.full.length ? s.full : [...f].sort(); };
   const streak = (s, d) => { let n = 0; while (s.full.includes(shift(d, -1 - n))) n++; return n; };
-  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], cardio: [], rest: [], skin: [], skinDone: [], water: [], waterGoals: [], full: [], places: [], foods: [], favs: [], recipes: [], log: [], profile: { ...PROFILE }, backup: null, remind: 14, skinOn: true });
+  const empty = () => ({ app: 'trainings-app', v: 1, exercises: [], workouts: [], sessions: [], active: null, body: [], phases: [], targets: [], burn: [], fiber: [], supps: null, taken: [], cardio: [], rest: [], skin: [], skinDone: [], water: [], waterGoals: [], full: [], places: [], foods: [], favs: [], recipes: [], log: [], profile: { ...PROFILE }, backup: null, remind: 14, skinOn: true, share: null });
 
   // Ernährungsphasen: Jeder Eintrag gilt ab seinem Datum bis zum nächsten. 'none' beendet eine Phase ohne neues Ziel.
   const AIMS = ['cut', 'maintain', 'bulk', 'none'];
@@ -235,6 +235,14 @@ const L = (() => {
   // Gemerkte Orte sind eine eigene Liste; nur Stände ohne diese Liste (vor 3.9.0) übernehmen die Orte ihrer Trainings
   const placesOf = s => [...new Set([...s.sessions, s.active].map(x => x?.place).filter(Boolean))];
 
+  // Freunde: eigene Schlüssel und Verbindungen. Beschädigtes schaltet nur diese Funktion ab, der übrige Stand bleibt lesbar.
+  const share = o => {
+    const id = v => typeof v === 'string' && /^[0-9A-HJKMNP-TV-Z]{12}$/.test(v), b = (v, k) => typeof v === 'string' && v.length === k && /^[\w-]+$/.test(v), t = (v, k = 60) => typeof v === 'string' ? v.slice(0, k) : '', z = v => Number.isFinite(v) && v > 0 ? v : 0, l = v => Array.isArray(v) ? v : [];
+    if (!o || !id(o.id) || !b(o.pub, 87) || !b(o.tok, 43) || !['d', 'x', 'y'].every(k => b(o.key?.[k], 43))) return null;
+    const ok = q => q && id(q.id) && b(q.pub, 87);
+    return { id: o.id, pub: o.pub, key: { d: o.key.d, x: o.key.x, y: o.key.y }, tok: o.tok, by: id(o.by) ? o.by : '', n: z(o.n), friends: l(o.friends).filter(ok).map(q => ({ id: q.id, pub: q.pub, name: t(q.name), st: q.st === 'ok' ? 'ok' : 'asked', like: t(q.like), seen: z(q.seen) })), asks: l(o.asks).filter(ok).map(q => ({ id: q.id, pub: q.pub, name: t(q.name), n: z(q.n) })), out: l(o.out).filter(ok).map(q => ({ id: q.id, pub: q.pub, t: q.t === 'bye' ? 'bye' : 'ask' })), del: l(o.del).filter(id) };
+  };
+
   // Prüft fremde oder gespeicherte Daten und übernimmt nur bekannte Felder.
   const clean = x => {
     if (!x || x.app !== 'trainings-app' || x.v !== 1) throw new Error('Das ist keine Datei dieser App.');
@@ -282,7 +290,7 @@ const L = (() => {
       waterGoals: arr(x.waterGoals, 'Wasser').map(o => ({ d: date(o.d), ml: n(o.ml, 'Wasser') })).sort((p, q) => p.d.localeCompare(q.d)),
       skin: arr(x.skin, 'Skincare').map(o => ({ id: str(o.id, 'Skincare'), step: SKIN.includes(o.step) ? o.step : 'Sonstiges', name: typeof o.name === 'string' ? o.name.trim().slice(0, 60) : '', ...(typeof o.brand === 'string' && o.brand.trim() ? { brand: o.brand.trim().slice(0, 60) } : {}), am: o.am === true, pm: o.pm === true, days: [0, 1, 2, 3, 4, 5, 6].filter(n => arr(o.days, 'Skincare').includes(n)), from: date(o.from), to: o.to == null ? null : date(o.to) })),
       skinDone: arr(x.skinDone, 'Skincare').map(o => ({ d: date(o.d), id: str(o.id, 'Skincare'), t: o.t === 'pm' ? 'pm' : 'am', ...(o.p === true ? { p: true } : {}) })),
-      backup: opt(x.backup, 'Backup'), remind: REMIND.includes(x.remind) ? x.remind : 14, skinOn: x.skinOn !== false
+      backup: opt(x.backup, 'Backup'), remind: REMIND.includes(x.remind) ? x.remind : 14, skinOn: x.skinOn !== false, share: share(x.share)
     };
     out.places = x.places === undefined ? placesOf(out) : [...new Set(out.places.filter(Boolean))]; return out;
   };
@@ -290,7 +298,7 @@ const L = (() => {
   // Führt zwei Stände zusammen; bei gleicher Kennung gewinnt die geladene Datei.
   const merge = (a, b) => {
     const by = (x, y, k) => [...new Map([...x, ...y].map(o => [o[k], o])).values()];
-    return { ...a, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), water: by(a.water, b.water, 'd').sort((p, q) => p.d.localeCompare(q.d)), full: [...new Set([...a.full, ...b.full])].sort(), places: [...new Set([...a.places, ...b.places])], waterGoals: by(a.waterGoals, b.waterGoals, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
+    return { ...a, share: a.share || b.share || null, exercises: by(a.exercises, b.exercises, 'id'), workouts: by(a.workouts, b.workouts, 'id'), sessions: by(a.sessions, b.sessions, 'id'), body: by(a.body, b.body, 'd'), phases: tidy(by(a.phases, b.phases, 'd')), targets: by(a.targets, b.targets, 'd').sort((p, q) => p.d.localeCompare(q.d)), burn: by(a.burn, b.burn, 'd'), fiber: by(a.fiber, b.fiber, 'd').sort((p, q) => p.d.localeCompare(q.d)), supps: a.supps && b.supps ? by(a.supps, b.supps, 'id') : b.supps || a.supps, taken: [...new Map([...a.taken, ...b.taken].map(o => [o.d + ' ' + o.id, o])).values()], cardio: by(a.cardio, b.cardio, 'd').sort((p, q) => p.d.localeCompare(q.d)), rest: by(a.rest, b.rest, 'd').sort((p, q) => p.d.localeCompare(q.d)), water: by(a.water, b.water, 'd').sort((p, q) => p.d.localeCompare(q.d)), full: [...new Set([...a.full, ...b.full])].sort(), places: [...new Set([...a.places, ...b.places])], waterGoals: by(a.waterGoals, b.waterGoals, 'd').sort((p, q) => p.d.localeCompare(q.d)), skin: by(a.skin, b.skin, 'id'), skinDone: [...new Map([...a.skinDone, ...b.skinDone].map(o => [[o.d, o.id, o.t].join(' '), o])).values()], foods: by(a.foods, b.foods, 'id'), favs: [...new Set([...a.favs, ...b.favs])], recipes: by(a.recipes, b.recipes, 'id'), log: by(a.log, b.log, 'id'), profile: Object.fromEntries(Object.entries(a.profile).map(([k, v]) => [k, v === null || v === '' ? b.profile[k] : v])), active: a.active || b.active };
   };
 
   return { rings, allFull, settle, streak, GROUPS, groupName, REMIND, LIB, BASE, MACROS, EXTRA, SUPPS, DOSES, recipeFood, VIA, unitsOf, sizeOf, inBase, dose, monday, isTaken, toggle, suppList, fill, extras, FIBER, portion, total, shift, age, isPhoto, check, next, num, fmt, day, e1rm, done, work, main, plain, isoWeek, skinPaused, waterDay, last7, MOVE, labels, before, warmup, warmSets, last, advice, series, tidy, setPhase, split, startSplit, setMacro, kcalDay, setDay, summary, records, SKIN, skinDue, skinHas, skinToggle, skinDay, skinSave, skinDrop, moved, week, spans, trend, empty, clean, merge };

@@ -10,6 +10,8 @@ Trainings- und Ernährungstagebuch für das Handy mit fünf Bereichen: Übersich
 
 **Übungsfiguren:** `figur.js` zeichnet für jede mitgelieferte Übung eine kleine Bewegung aus Gelenkpunkten. Kräftiges Orange sind die Hauptmuskeln, der helle Ton die Hilfsmuskeln. Zuordnung nach [ExRx.net](https://exrx.net) und [free-exercise-db](https://github.com/yuhonas/free-exercise-db), teils eigene Einordnung. Bei „Bewegung reduzieren“ steht das Bild still.
 
+**Freunde:** `server/worker.js` ist der Vermittlungsdienst (Cloudflare Worker mit D1-Datenbank). Er speichert nur verschlüsselte Pakete, die Verschlüsselung steht in `kanal.js`. Anmelden kann sich nur, wer den Code von jemandem hat, der schon dabei ist.
+
 **Tests:** `python3 -m http.server` im Ordner starten und `http://localhost:8000/tests/test.html` (Funktionen) und `layout.html` (Bildschirmgrößen) öffnen. Achtung: Die Tests leeren den Speicher der App unter dieser Adresse.
 
 **Bestehende Daten:** Jede neue Version muss alle früheren Speicherstände vollständig lesen. Dafür steht je Version ein Beispiel in `tests/staende.js`. Ändert sich das Speicherformat, kommt dort ein neuer Stand dazu; alte Stände werden nie geändert.

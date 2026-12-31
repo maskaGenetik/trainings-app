@@ -60,7 +60,7 @@ Object.assign(views, {
     const d = V.d ||= L.day(), log = dayLog(d);
     return `<h1>Ernährung</h1>${dayNav(d)}
       ${aimPick(d)}
-      ${kcalCard(d, log)}
+      ${kcalCard(d)}
       <section class="card meals" aria-label="Mahlzeiten">${MEALS.map((m, k) => { const x = log.filter(e => e.meal === k), t = L.total(x), on = openMeal === k && x.length;
         const head = `<b>${m}</b><span class="soft">${int(t.kcal)} kcal</span>`;
         return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -109,7 +109,7 @@ Object.assign(views, {
     const p = S.profile;
     return `<div class="row top"><h1>Profil</h1><button class="icon gear" data-a="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 4.9L10.3 2.1L13.7 2.1L13.9 4.9L15.7 5.7L17.8 3.9L20.1 6.2L18.3 8.4L19.1 10.1L21.9 10.3L21.9 13.7L19.1 13.9L18.3 15.6L20.1 17.8L17.8 20.1L15.7 18.3L13.9 19.1L13.7 21.9L10.3 21.9L10.1 19.1L8.4 18.3L6.2 20.1L3.9 17.8L5.7 15.6L4.9 13.9L2.1 13.7L2.1 10.3L4.9 10.1L5.7 8.3L3.9 6.2L6.2 3.9L8.3 5.7z"/><circle cx="12" cy="12" r="3"/></svg></button></div>${broken ? '<section class="card"><h2>Speicher nicht lesbar</h2><p>Die gespeicherten Daten sind beschädigt. Sichere sie zuerst als Rohdatei, bevor du neu beginnst.</p><button class="wide" data-a="raw">Rohdatei sichern</button><button class="wide" data-a="wipe">Neu beginnen</button></section>' : ''}
       ${!broken && backupDue() ? `<section class="card" id="due"><h2>Backup fällig</h2><p class="soft">${S.backup ? 'Letztes Backup ' + ago(S.backup) : 'Noch kein Backup'}</p><button class="wide main" data-a="export">Jetzt sichern</button></section>` : ''}
-      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre · ${fmt(p.height)}&nbsp;cm</p>${lastKg() ? `<p>Aktuelles Gewicht: <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button></p>` : ''}</div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>` : ''}
+      ${ready() ? `<section class="card id">${face(p)}<div><h2>${esc(p.name)}</h2><p>${SEX[p.sex] ? SEX[p.sex] + ' · ' : ''}${L.age(p.bday)} Jahre · ${fmt(p.height)}&nbsp;cm</p>${lastKg() ? `<p>Aktuelles Gewicht: <button class="link" data-a="weight" aria-label="${fmt(lastKg().kg)} kg, zum Gewichtsverlauf">${fmt(lastKg().kg)} kg</button></p>` : ''}</div><p class="count"><span>Abgeschlossene Workouts</span><b>${S.sessions.length}</b></p></section><button class="quiet" data-a="editProf">Profil bearbeiten</button>${friendRow()}` : ''}
       <div class="foot"><button class="text" data-a="wipe">Alle Daten löschen</button><p class="soft">Version ${VERSION}</p></div>`;
   }
 });
@@ -146,12 +146,14 @@ function suppCard(d) {
   const l = L.suppList(S).filter(x => x.on);
   return `${l.length ? `<section class="stiles" aria-label="Supplements">${l.map(x => suppRow('takeSupp', x, L.isTaken(S, x, d), [doseText(x), x.week ? 'wöchentlich' : ''].filter(Boolean).join('<br>'))).join('')}</section>` : ''}<button class="quiet" data-a="supps">Supplements anpassen</button>`;
 }
-function kcalCard(d, log) {
-  const k = L.kcalDay(S, d), over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
+const kcalCard = d => `${kcalBox(L.kcalDay(S, d), true)}<button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
+// Kalorien und Makros eines Tages; own: eigener Tag, „Verbrannt“ lässt sich antippen
+function kcalBox(k, own) {
+  const over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
   return `<section class="card kcal ${over ? 'over' : ''}"><div class="balance"><div class="ring"><svg viewBox="2.5 2.5 115 115" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
       <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
-    <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div><div><span>Gegessen</span><b>${int(k.eaten)}</b></div><button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button></div></div>
-    ${['p', 'c', 'f'].map(m => prog(m, NAMES[m], k.ate[m], k.macros?.[m], m === 'f' ? fatParts(k) : null)).join('')}${prog('b', NAMES.fib, k.more.fib, k.fiber)}</section><button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
+    <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div><div><span>Gegessen</span><b>${int(k.eaten)}</b></div>${own ? `<button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button>` : `<div><span>Verbrannt</span><b>${int(k.burned)}</b></div>`}</div></div>
+    ${['p', 'c', 'f'].map(m => prog(m, NAMES[m], k.ate[m], k.macros?.[m], m === 'f' ? fatParts(k) : null)).join('')}${prog('b', NAMES.fib, k.more.fib, k.fiber)}</section>`;
 }
 
 // Ringstück von Anteil a bis b, beginnend oben. Die runden Enden ragen je 1,95 % über den Strich hinaus, dazwischen bleibt eine kleine Lücke.
@@ -244,7 +246,7 @@ function trainVals(x, full) {
   const timed = i => exOf(i).unit === 'Sek.', rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0;
   return [['Zeit', !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], ...(full ? [['Sätze', L.summary(x, null, timed).sets]] : []), [rec === 1 ? 'Rekord' : 'Rekorde', rec]];
 }
-const trainFigs = (x, full) => `<div class="figs tf${full ? ' f4' : ''}">${trainVals(x, full).map(([t, v]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>`;
+const figRow = (l, full) => `<div class="figs tf${full ? ' f4' : ''}">${l.map(([t, v]) => `<div class="soft">${esc(t)}<b>${esc(v)}</b></div>`).join('')}</div>`, trainFigs = (x, full) => figRow(trainVals(x, full), full);
 const setsOf = i => { const n = L.work(i).length; return `${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${exOf(i).name}`; };
 // Workout als Bild im Story-Format (1080 × 1920), immer dunkel, mit Profilbild, Name und Ort. Oben und unten bleibt Platz für die Bedienung von Instagram.
 async function storyPic(x) {
@@ -294,15 +296,17 @@ function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
   return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>
       <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
-      <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul></section>`;
+      <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul>${likeRow(x)}</section>`;
 }
 // Pfeil zurück oben rechts neben der Überschrift
 const backBtn = a => `<button class="icon pen lback" data-a="${a}" aria-label="Zurück">${ICON('<path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/>')}</button>`, headBack = (t, a) => `<div class="row top"><h1>${t}</h1>${backBtn(a)}</div>`;
+// Datum, Werte und alle Sätze eines Workouts, auch für das eines Freundes
+const lookBody = (x, vals) => `<p class="soft lkd">${new Date(x.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${x.place ? `<span>${esc(x.place)}</span>` : ''}</p><section class="bare">${figRow(vals, true)}</section>
+      ${x.items.map(i => { const e = i.unit ? i : exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${e.group && e.group !== 'Sonstiges' ? `<p class="soft">${esc(L.groupName(e.group))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}`;
 // Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
-  return `<div class="row top"><h1>${esc(x.name)}</h1>${backBtn('unlook')}<button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div><p class="soft lkd">${new Date(x.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${x.place ? `<span>${esc(x.place)}</span>` : ''}</p><section class="bare">${trainFigs(x, true)}</section>
-      ${x.items.map(i => { const e = exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${e.group && e.group !== 'Sonstiges' ? `<p class="soft">${esc(L.groupName(e.group))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}
+  return `<div class="row top"><h1>${esc(x.name)}</h1>${backBtn('unlook')}<button class="icon pen lpen" data-a="past" data-id="${esc(x.id)}" aria-label="Workout bearbeiten">${ICON(PEN)}</button></div>${lookBody(x, trainVals(x, true))}
       ${isFree(x) ? `<button class="quiet mid hot free" data-a="asRoutine" data-id="${esc(x.id)}">Als Routine speichern</button>` : ''}`;
 };
 // Streak oben rechts: Zahl der Tage in Folge mit vollen Kreisen; die Flamme brennt, sobald die Kreise heute voll sind
@@ -661,7 +665,8 @@ async function endSplash() {
     const old = await Promise.race([copy.read(), new Promise(r => setTimeout(r, 1500))]);
     if (old) try { S = L.clean(JSON.parse(old)); save(); note = 'Daten aus der zweiten Kopie wiederhergestellt'; } catch (e) { /* Kopie unbrauchbar */ }
   } else if (!broken && raw !== 1) copy.write(raw);
-  render(); loadBasics(); await endSplash(); // Grundnahrungsmittel schon laden, darauf aber nicht warten
+  render(); loadBasics(); sync(); await endSplash(); // Grundnahrungsmittel schon laden, darauf aber nicht warten
   if (note) toast(note);
+  showInvite();
 })();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
