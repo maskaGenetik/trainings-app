@@ -50,7 +50,7 @@ Object.assign(views, {
   },
   over() {
     const p = S.profile;
-    return `<div class="row top hey"><div><h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>${flame()}</div>${installHint()}<div class="cols">
+    return `<div class="row top hey"><div><h1>${p.name ? 'Hallo ' + esc(p.name) : 'Übersicht'}</h1><p class="soft">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>${flame()}</div>${installHint()}<div class="cols">
       ${todayCard()}
       ${S.active ? runCard() : ''}
       ${feed()}
@@ -246,8 +246,9 @@ function trainVals(x, full) {
 }
 const trainFigs = (x, full) => `<div class="figs tf${full ? ' f4' : ''}">${trainVals(x, full).map(([t, v]) => `<div class="soft">${t}<b>${v}</b></div>`).join('')}</div>`;
 const setsOf = i => { const n = L.work(i).length; return `${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${exOf(i).name}`; };
-// Workout als Bild im Story-Format (1080 × 1920), immer dunkel. Bewusst ohne Name, Profilbild und Ort. Oben und unten bleibt Platz für die Bedienung von Instagram.
-function storyPic(x) {
+// Workout als Bild im Story-Format (1080 × 1920), immer dunkel, mit Profilbild, Name und Ort. Oben und unten bleibt Platz für die Bedienung von Instagram.
+async function storyPic(x) {
+  const p = S.profile; let pic = null; if (p.photo) try { pic = new Image(); pic.src = p.photo; await pic.decode(); } catch (e) { pic = null; }
   const c = document.createElement('canvas'), k = c.getContext('2d'), W = 1080, M = 90, TOP = 270, END = 1580, INK = '#f2f1ee', SOFT = '#a8abb0'; c.width = W; c.height = 1920;
   const font = (px, w = 400) => { k.font = `${w} ${px}px system-ui, -apple-system, sans-serif`; };
   const cut = (t, w) => { if (k.measureText(t).width <= w) return t; while (t && k.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; };
@@ -256,11 +257,22 @@ function storyPic(x) {
   k.fillStyle = '#131416'; k.fillRect(0, 0, W, 1920); k.textBaseline = 'alphabetic';
   let px = 96, title; do { font(px, 750); title = wrap(x.name, W - 2 * M); } while ((title.length > 2 || title.some(t => k.measureText(t).width > W - 2 * M)) && (px -= 6) > 54);
   title = title.length > 2 ? [title[0], title.slice(1).join(' ')] : title;
-  const many = x.items.length > 7, list = many ? x.items.slice(0, 6) : x.items, rows = list.length + many, head = 70 + title.length * px * 1.12 + 230, rh = Math.min(168, (END - TOP - head) / Math.max(1, rows)), tile = rh - 24;
-  let y = TOP + Math.max(0, (END - TOP - head - rows * rh) / 2) + 36;
-  font(38); text(new Date(x.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }), M, y, SOFT); y += 34;
+  const many = x.items.length > 7, list = many ? x.items.slice(0, 6) : x.items, rows = list.length + many, head = 188 + title.length * px * 1.12 + 226, rh = Math.min(168, (END - TOP - head) / Math.max(1, rows)), tile = rh - 24;
+  let y = TOP + Math.max(0, (END - TOP - head - rows * rh) / 2);
+  // Kopf wie im Feed: Profilbild oder Anfangsbuchstabe, daneben Name, Datum und Ort
+  const R = 74, hx = M + 2 * R + 34, hw = W - M - hx, l3 = x.place ? 0 : 24;
+  k.save(); k.beginPath(); k.arc(M + R, y + R, R, 0, 7); k.fillStyle = '#ff9147'; k.fill(); k.clip();
+  if (pic) { const q = Math.min(pic.naturalWidth, pic.naturalHeight); k.drawImage(pic, (pic.naturalWidth - q) / 2, (pic.naturalHeight - q) / 2, q, q, M, y, 2 * R, 2 * R); }
+  else { font(66, 700); k.textAlign = 'center'; text([...(p.name || '').trim()][0]?.toUpperCase() || '?', M + R, y + R + 23, '#1c0c02'); }
+  k.restore(); font(50, 700); text(cut(p.name || 'Du', hw), hx, y + 40 + l3, INK);
+  font(36); text(cut(new Date(x.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), hw), hx, y + 91 + l3, SOFT);
+  if (x.place) {
+    k.save(); k.translate(hx - 6, y + 108); k.scale(1.6, 1.6); k.strokeStyle = SOFT; k.lineWidth = 2; k.lineJoin = 'round'; k.stroke(new Path2D('M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11zM14.3 10a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 1 1 4.6 0')); k.restore();
+    text(cut(x.place, hw - 40), hx + 38, y + 139, SOFT);
+  }
+  y += 2 * R + 30;
   font(px, 750); for (const t of title) { y += px * 1.12; text(cut(t, W - 2 * M), M, y - px * .16, INK); }
-  y += 62; const vals = trainVals(x).filter(([t, v]) => v !== 0 && v !== '0 kg' && v !== '–'), col = (W - 2 * M) / Math.max(1, vals.length);
+  y += 62; const vals = trainVals(x).filter(([, v]) => v !== '0 kg' && v !== '–'), col = (W - 2 * M) / Math.max(1, vals.length);
   vals.forEach(([t, v], i) => { font(34); text(t, M + i * col, y, SOFT); font(56, 700); text(String(v), M + i * col, y + 64, t.startsWith('Rekord') ? '#ff9147' : INK); });
   y += 112; k.fillStyle = '#34373c'; k.fillRect(M, y, W - 2 * M, 2); y += 22;
   const host = document.createElement('div'); host.className = 'shf'; document.body.append(host);
@@ -280,8 +292,8 @@ function storyPic(x) {
 // Feed: das letzte abgeschlossene Workout; Antippen zeigt alle Sätze
 function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
-  return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>
-      <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
+  return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
+      <div class="fdn"><h3><button>${esc(x.name)}</button></h3><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>${trainFigs(x)}
       <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul></section>`;
 }
 // Pfeil zurück oben rechts neben der Überschrift
