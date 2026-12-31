@@ -189,15 +189,16 @@ const L = (() => {
     return { sets: x.items.reduce((a, i) => a + work(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(done).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
   };
   // Rekorde: je Übung und Satz, ob er alle früheren übertrifft, auch die davor im selben Training. Beim ersten Mal zählt nichts, Aufwärm- und Dropsätze nie.
-  // Mit Gewicht: höheres Gewicht (nicht bei Failure-Sätzen) oder höheres Satzvolumen (Gewicht × Wiederholungen).
-  // Ohne Gewicht mehr Wiederholungen, auf Zeit mehr Sekunden: bei gleichem Gewicht und mehr als je mit diesem oder höherem Gewicht; auf Zeit auch höheres Gewicht.
+  // Immer: höheres Gewicht. Mit Gewicht auch höheres Satzvolumen (Gewicht × Wiederholungen), ohne Gewicht mehr Wiederholungen, auf Zeit mehr Sekunden bei gleichem Gewicht.
+  // Failure-Sätze mit Gewicht zusätzlich nur bei höherem Satzvolumen, auf Zeit Gewicht × Sekunden.
   const cups = (sessions, x, timed = () => false) => {
     const past = sessions.filter(s => s.id !== x.id && s.start < x.start).flatMap(s => s.items), own = {}, top = (l, f) => Math.max(0, ...l.map(f)), real = i => work(i).filter(q => q.kind !== 'drop');
     return x.items.map(i => {
       const base = own[i.ex] ||= past.filter(o => o.ex === i.ex).flatMap(real), time = timed(i); if (!base.length) return i.sets.map(() => false);
       return i.sets.map(q => {
         if (!q.done || q.kind === 'warm' || q.kind === 'drop') return false;
-        const hit = q.r > 0 && ((q.kind !== 'fail' && q.w > top(base, o => o.w) + 1e-9) || (q.w > 0 && !time ? q.w * q.r > top(base, o => o.w * o.r) + 1e-9 : base.some(o => o.w === q.w) && q.r > top(base.filter(o => o.w >= q.w), o => o.r)));
+        const same = base.filter(o => o.w === q.w), vol = q.w * q.r > top(base, o => o.w * o.r) + 1e-9;
+        const hit = q.r > 0 && (q.w > top(base, o => o.w) + 1e-9 || (q.w > 0 && !time ? vol : same.length > 0 && q.r > top(same, o => o.r))) && (q.kind !== 'fail' || !q.w || vol);
         base.push(q); return hit;
       });
     });

@@ -332,13 +332,13 @@
     { const R = (alt, neu, t) => recs(alt.map((q, n) => rs('a' + n, n + 1, 'x', q1(...q))), rs('z', 99, 'x', q1(...neu)), t && (() => true));
       is('Rekord durch mehr Gewicht, auch 1,25 kg und mit weniger Wiederholungen', [R([[80, 8]], [81.25, 8]), R([[80, 8]], [81.25, 1]), R([[80, 8], [100, 1]], [90, 7])], [1, 1, 0]);
       is('Rekord durch höheres Satzvolumen, nicht allein durch mehr Wiederholungen', [R([[80, 8]], [80, 9]), R([[80, 8]], [60, 10]), R([[80, 8]], [60, 11]), R([[80, 8]], [64, 10]), R([[80, 8]], [80, 8])], [1, 0, 1, 0, 0]);
-      is('Rekord ohne Gewicht', [R([[0, 10]], [0, 11]), R([[0, 10]], [0, 10]), R([[0, 10]], [5, 3]), R([[0, 10], [10, 12]], [0, 11]), R([[20, 5]], [0, 30])], [1, 0, 1, 0, 0]);
-      is('Rekord auf Zeit', [R([[10, 60]], [10, 61], 1), R([[10, 60]], [11.25, 20], 1), R([[10, 60]], [5, 90], 1), R([[0, 90], [10, 60]], [0, 95], 1), R([[5, 30], [10, 60]], [5, 40], 1), R([[10, 60]], [10, 60], 1)], [1, 1, 0, 1, 0, 0]);
+      is('Rekord ohne Gewicht', [R([[0, 10]], [0, 11]), R([[0, 10]], [0, 10]), R([[0, 10]], [5, 3]), R([[0, 10], [10, 12]], [0, 11]), R([[20, 5]], [0, 30])], [1, 0, 1, 1, 0]);
+      is('Rekord auf Zeit', [R([[10, 60]], [10, 61], 1), R([[10, 60]], [11.25, 20], 1), R([[10, 60]], [5, 90], 1), R([[0, 90], [10, 60]], [0, 95], 1), R([[5, 30], [10, 60]], [5, 40], 1), R([[10, 60]], [10, 60], 1)], [1, 1, 0, 1, 1, 0]);
       is('Kein Rekord beim ersten Mal', R([], [100, 5]), 0); }
     { const st = (w, r, kind) => ({ w, r, done: true, ...(kind && { kind }) }), C = (alt, neu, t) => L.cups([rs('a', 1, 'x', ...alt)], rs('z', 9, 'x', ...neu), () => !!t)[0];
       is('Dropsätze nie Rekord und kein Maßstab', [C([st(80, 8)], [st(100, 10, 'drop')]), C([st(80, 8), st(60, 20, 'drop')], [st(80, 9)])], [[false], [true]]);
       is('Failure-Sätze nur bei höherem Satzvolumen', C([st(80, 8)], [st(90, 5, 'fail'), st(80, 8, 'fail'), st(80, 9, 'fail')]), [false, false, true]);
-      is('Failure-Sätze ohne Gewicht und auf Zeit', [C([st(0, 10)], [st(0, 11, 'fail')]), C([st(10, 60)], [st(12, 60, 'fail'), st(10, 61)], 1), C([st(10, 60)], [st(10, 61, 'fail')], 1)], [[true], [false, true], [true]]);
+      is('Failure-Sätze ohne Gewicht und auf Zeit', [C([st(0, 10)], [st(0, 11, 'fail')]), C([st(10, 60)], [st(12, 40, 'fail'), st(12, 60, 'fail'), st(10, 61)], 1), C([st(10, 60)], [st(10, 61, 'fail')], 1), C([st(5, 30), st(10, 60)], [st(5, 40, 'fail')], 1)], [[true], [false, true, true], [true], [false]]);
       is('Pokal nur, wenn der Satz auch die davor übertrifft', C([st(80, 8)], [st(100, 10, 'warm'), st(82.5, 8), st(82.5, 8), st(82.5, 9), { w: 200, r: 9, done: false }]), [false, true, false, true, false]); }
     const keepF = localStorage.getItem('trainings-app:v1'), f0 = Date.now(), fs = (id, ago, w, exs) => ({ id, wid: 'w', name: 'Ober A', start: f0 - ago - 42e5, end: f0 - ago, items: exs.map(ex => ({ ex, name: ex, plan: { sets: 3, lo: 5, hi: 8, weight: 100 }, sets: [q1(w, 8)] })) });
     localStorage.setItem('trainings-app:v1', JSON.stringify({ ...store(), backup: f0 - 15 * 864e5, sessions: [fs('f1', 9e7, 100, ['bankdruecken']), fs('f2', 3 * 36e5 + 6e4, 110, ['bankdruecken', 'latzug', 'plank', 'dips'])] })); await open();
