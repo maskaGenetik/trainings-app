@@ -87,6 +87,13 @@ const likers = x => (S.share?.friends || []).filter(f => f.st === 'ok' && payOf(
 const likeRow = x => { const l = likers(x); return l.length ? `<p class="soft lks">${ICON(HEART)}<span>${esc(l.length > 2 ? `${l[0]} und ${l.length - 1} weiteren` : l.join(' und '))} gefällt das</span></p>` : ''; };
 const friendRow = () => { if (!canShare() || !ready()) return ''; const n = S.share?.asks.length || 0; return `<button class="frow" data-a="friends"><b>Freunde</b><span class="soft">${n ? `<span class="hot2">${n} ${n === 1 ? 'Anfrage' : 'Anfragen'}</span>` : S.share?.friends.filter(f => f.st === 'ok').length || ''}</span>${ICON('<path d="M9 6l6 6-6 6"/>')}</button>`; };
 
+// Karte mit dem letzten Workout eines Freundes, auf seiner Seite und auf der Übersicht
+function friendCard(f) {
+  const p = payOf(f.id), w = p.w, on = f.like === w.id;
+  return `<section class="card ffeed" data-a="flook" data-id="${f.id}"><div class="fdh">${face({ name: nameOf(f), photo: p.photo })}<div><h2>${esc(nameOf(f))}</h2><p class="soft">${int(w.num)}. Workout · ${since(w.end || w.start)}</p>${w.place ? `<p class="soft">${esc(w.place)}</p>` : ''}</div><button class="icon pen shr lk${on ? ' on' : ''}" data-a="like" data-id="${f.id}" aria-pressed="${on}" aria-label="Gefällt mir">${ICON(HEART)}</button></div>
+      <h3><button>${esc(w.name)}</button></h3>${figRow(w.vals.filter(v => v[0] !== 'Sätze'))}<ul class="fx${w.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${w.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul></section>`;
+}
+const friendFeed = () => !S.share || !canShare() ? '' : S.share.friends.filter(f => f.st === 'ok' && payOf(f.id)?.w).sort((a, b) => payOf(b.id).w.start - payOf(a.id).w.start).map(friendCard).join('');
 Object.assign(views, {
   friends() {
     const me = S.share, head = headBack('Freunde', 'toProf');
@@ -101,9 +108,7 @@ Object.assign(views, {
   },
   friend() {
     const f = friendOf(V.id), p = f && payOf(f.id); if (!f) { V = { tab: 'prof', view: 'friends' }; return views.friends(); }
-    const w = p?.w, on = w && f.like === w.id;
-    return `${headBack(esc(nameOf(f)), 'friends')}${w ? `<section class="card" id="ffeed" data-a="flook" data-id="${f.id}"><div class="fdh">${face({ name: nameOf(f), photo: p.photo })}<div><h2>${esc(nameOf(f))}</h2><p class="soft">${int(w.num)}. Workout · ${since(w.end || w.start)}</p>${w.place ? `<p class="soft">${esc(w.place)}</p>` : ''}</div><button class="icon pen shr lk${on ? ' on' : ''}" data-a="like" data-id="${f.id}" aria-pressed="${on}" aria-label="Gefällt mir">${ICON(HEART)}</button></div>
-      <h3><button>${esc(w.name)}</button></h3>${figRow(w.vals.filter(v => v[0] !== 'Sätze'))}<ul class="fx${w.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${w.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul></section>` : '<p class="soft">Noch kein Training</p>'}
+    return `${headBack(esc(nameOf(f)), 'friends')}${p?.w ? friendCard(f) : '<p class="soft">Noch kein Training</p>'}
       ${p?.day ? `<h2 class="fday">${longDay(p.day.d)}</h2>${kcalBox(p.day.k)}` : ''}<button class="quiet mid foff" data-a="dropFriend" data-id="${f.id}">Freund entfernen</button>`;
   },
   flook() { const w = payOf(V.id)?.w; if (!w) { V = { tab: 'prof', view: 'friends' }; return views.friends(); } return `${headBack(esc(w.name), 'toFriend')}${lookBody(w, w.vals)}`; }
@@ -121,8 +126,8 @@ async function connect(id) {
 Object.assign(actions, {
   friends: () => { go({ tab: 'prof', view: 'friends' }); sync(); },
   friend: d => go({ tab: 'prof', view: 'friend', id: d.id }),
-  toFriend: () => go({ tab: 'prof', view: 'friend', id: V.id }),
-  flook: d => go({ tab: 'prof', view: 'flook', id: d.id }),
+  toFriend: () => go(V.tab === 'over' ? { tab: 'over' } : { tab: 'prof', view: 'friend', id: V.id }),
+  flook: d => go({ tab: V.tab === 'over' ? 'over' : 'prof', view: 'flook', id: d.id }),
   async shareOn() {
     const b = $('[data-a=shareOn]'), i = $('#fc'), id = KANAL.read(i.value), bad = t => { $('#fce').textContent = t; i.setAttribute('aria-invalid', 'true'); b.disabled = false; };
     $('#fce').textContent = ''; if (!id) return bad(i.value.trim() ? 'Der Code hat zwölf Zeichen.' : 'Gib den Code eines Freundes ein.');
@@ -150,7 +155,7 @@ Object.assign(actions, {
   acceptFriend(d) { const me = S.share, a = me.asks.find(x => x.id === d.id); if (!a) return; me.asks = me.asks.filter(x => x !== a); me.friends.push({ id: a.id, pub: a.pub, name: a.name, st: 'ok', like: '', seen: a.n }); me.out = me.out.filter(m => m.id !== a.id); me.del = me.del.filter(x => x !== a.id); delete FC.sent[a.id]; V.code = ''; save(); render(true); sync(); },
   denyFriend(d) { const f = friendOf(d.id) || S.share.asks.find(x => x.id === d.id); if (!f) return; bye(f); keepFC(); save(); render(true); sync(); },
   async dropFriend(d) { const f = friendOf(d.id); if (!f || await ask(`${nameOf(f)} entfernen?`, 'Ihr seht dann nichts mehr voneinander.', [['ja', 'Entfernen', 'weg']]) !== 'ja') return; bye(f); keepFC(); save(); go({ tab: 'prof', view: 'friends' }); sync(); },
-  like(d) { const f = friendOf(d.id), w = payOf(d.id)?.w; if (!w) return; f.like = f.like === w.id ? '' : w.id; save(); render(true); $('[data-a=like]')?.focus({ preventScroll: true }); }
+  like(d) { const f = friendOf(d.id), w = payOf(d.id)?.w; if (!w) return; f.like = f.like === w.id ? '' : w.id; save(); render(true); refocus('like', d.id); }
 });
 // Abmelden: allen Bescheid geben, dann das Konto beim Dienst löschen
 async function leave() {
