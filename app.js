@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.22.4';
+const KEY = 'trainings-app:v1', VERSION = '3.23.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -190,8 +190,8 @@ const views = {
     if (!s) { V = { tab: 'train' }; return views.train(); }
     if (live) curIx(s);
     const cup = live ? cupsOf(s) : [];
-    return `${live ? `<div class="wo"><div class="live"><div class="lfig"><div class="soft">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>${s.items.length ? '<button class="text fin" data-a="finish" aria-label="Training beenden">Beenden</button>' : ''}</div>` : ''}${live ? `<h1 id="sh"${isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>` : `<div class="row top"><h1 class="ttl"><input id="sname" data-f="sname" maxlength="60" autocomplete="off" aria-label="Name" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></h1><button class="icon pen lback" data-a="unpast" aria-label="Bearbeitung abbrechen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>${placeBtn(s)}`}${live ? exIcons(s) : ''}
-      ${live ? '' : `<label class="sdt">Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label>`}
+    return `${live ? `<div class="wo"><div class="live"><div class="lfig"><div class="soft"><button data-a="dur" aria-label="Dauer ändern">Dauer<b id="lt" role="timer">${runTime(Date.now() - s.start)}</b></button></div><div class="soft">Volumen<b id="lv">${runVol(s)}</b></div><div class="soft">Sätze<b id="ls">${runSets(s)}</b></div></div>${s.items.length ? '<button class="text fin" data-a="finish" aria-label="Training beenden">Beenden</button>' : ''}</div>` : ''}${live ? `<h1 id="sh"${isFree(s) ? ' class="vh"' : ''}>${esc(s.name)}</h1>` : `<div class="row top"><h1 class="ttl"><input id="sname" data-f="sname" maxlength="60" autocomplete="off" aria-label="Name" value="${s.name === FREE ? '' : esc(s.name)}" placeholder="${esc(baseName(s))}"></h1><button class="icon pen lback" data-a="unpast" aria-label="Bearbeitung abbrechen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>${placeBtn(s)}`}${live ? exIcons(s) : ''}
+      ${live ? '' : `<div class="sdts"><label class="sdt">Datum<input type="date" id="sdate" data-f="sdate" value="${L.day(s.start)}" max="${L.day()}"></label><label class="sdt">Dauer<button id="sdur" data-a="dur" aria-label="Dauer ${lasted(s)}, ändern">${lasted(s)}</button></label></div>`}
       ${s.items.map((it, i) => {
         if (live && i !== curK) return '';
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), wu = L.warmup(S.sessions.filter(x => x.id !== s.id), { ex: it.ex, warm: it.sets.length }, s.wid); let w = 0; let n = -1;
@@ -270,6 +270,15 @@ const actions = {
   openDraft() { const u = drafts.workout(); if (u) go({ tab: 'train', view: 'workout', ...u }); },
   async dropDraft() { if (await ask('Entwurf verwerfen?', 'Die nicht gespeicherte Routine wird gelöscht.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return; drafts.set('workout', null); render(); },
   resume: () => go({ tab: 'train', view: 'session' }),
+  // Dauer ändern: Im laufenden Training rückt der Beginn, die Zeit läuft von dort weiter; sonst rückt das Ende
+  async dur() {
+    const s = cur(), live = !V.past, old = Math.max(0, live ? Math.floor((Date.now() - s.start) / 6e4) : s.end ? Math.round((s.end - s.start) / 6e4) : 0);
+    if (await sheet(`<div class="wform frage">${winHead('Dauer')}<div class="ff zwei">${fl('dh', 'Stunden', Math.floor(old / 60), 'inputmode="numeric" maxlength="2" aria-describedby="de"')}${fl('dm', 'Minuten', old % 60, 'inputmode="numeric" maxlength="4" aria-describedby="de"')}</div><p class="err" id="de" role="status"></p>${winSave()}</div>`, () => {
+      const [h, m] = ['#dh', '#dm'].map(q => $(q).value.trim() ? num($(q).value) : 0), t = h * 60 + m, bad = !Number.isInteger(h) || !Number.isInteger(m) || t > 1440 || !live && !t;
+      if (bad) { $('#de').textContent = t > 1440 ? 'Höchstens 24 Stunden.' : 'Bitte prüfe die Dauer.'; $('#dm').focus(); return false; }
+      if (t !== old) { if (live) s.start = Date.now() - t * 6e4; else s.end = s.start + t * 6e4; save(); } return true;
+    }) === 'ja') { render(true); $('[data-a=dur]')?.focus({ preventScroll: true }); }
+  },
   newW: () => go({ tab: 'train', view: 'workout', isNew: true, w: { id: uid(), name: '', items: [] } }),
   fold(d) {
     const on = !unfolded.delete(d.id), b = [...document.querySelectorAll('[data-a=fold]')].find(x => x.dataset.id === d.id); if (on) unfolded.add(d.id);

@@ -3,7 +3,7 @@
 const SLOTS = { am: ['Morgens', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'], pm: ['Abends', '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>'] };
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const PEN = '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/>';
-const dayNav = d => `<div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= L.day() ? 'disabled' : ''}>›</button></div>`;
+const dayNav = d => `<div class="row top days"><button class="icon" data-a="day" data-n="-1" aria-label="Vorheriger Tag">‹</button><button class="dayname" data-a="pickDay" aria-label="${longDay(d)}, anderen Tag wählen">${longDay(d)}</button><button class="icon" data-a="day" data-n="1" aria-label="Nächster Tag" ${d >= lastDay() ? 'disabled' : ''}>›</button></div>`;
 const skinName = x => x.name || x.step;
 const skinSub = x => [esc(x.brand || ''), x.name ? x.step : ''].filter(Boolean).join(' · ');
 const skinWhen = x => [x.am && x.pm ? 'Morgens und abends' : x.am ? 'Morgens' : 'Abends', x.days.length === 7 ? 'täglich' : x.days.map(i => WD[i]).join(', ')].join(' · ');

@@ -4,7 +4,9 @@ const MEALS = ['Frühstück', 'Mittagessen', 'Abendessen', 'Snacks'];
 const NAMES = { kcal: 'Kalorien', p: 'Protein', c: 'Kohlenhydrate', f: 'Fett', sat: 'davon gesättigt', fib: 'Ballaststoffe', sug: 'davon Zucker' };
 const ORDER = ['kcal', 'p', 'c', 'sug', 'f', 'sat', 'fib'];
 const int = n => fmt(Math.round(n));
-const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), -1) ? 'Gestern' : new Date(noon(d)).toLocaleDateString('de-DE', d.slice(0, 4) === L.day().slice(0, 4) ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+// Ernährung lässt sich ein Jahr im Voraus planen, Skincare nur bis heute
+const lastDay = () => V.tab === 'food' ? L.shift(L.day(), 365) : L.day();
+const longDay = d => d === L.day() ? 'Heute' : d === L.shift(L.day(), 1) ? 'Morgen' : d === L.shift(L.day(), -1) ? 'Gestern' : new Date(noon(d)).toLocaleDateString('de-DE', d.slice(0, 4) === L.day().slice(0, 4) ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const dayLog = d => S.log.filter(x => x.d === d);
 const allFood = () => [...S.foods, ...L.BASE.filter(b => !S.foods.some(f => f.id === b.id))];
 // Menge so, wie sie eingetippt wurde; bei kg und L zählt die dritte Stelle
@@ -65,6 +67,13 @@ Object.assign(views, {
         const head = `<b>${m}</b><span class="soft">${int(t.kcal)} kcal</span>`;
         return `<div class="meal"><div class="mrow">${x.length ? `<button class="mhead" data-a="meal" data-n="${k}" aria-expanded="${!!on}">${head}</button>` : `<div class="mhead">${head}</div>`}<button class="icon plus" data-a="addFood" data-n="${k}" aria-label="Zu ${m} hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
         ${on ? `<div class="list">${x.map(e => `<div class="swipe" data-k="entry" data-id="${esc(e.id)}">${delX(e.name)}<div class="front"><button data-a="entry" data-id="${esc(e.id)}"><span>${esc(e.name)}</span><span class="soft">${[amountText(e), int(e.kcal) + ' kcal', int(e.p) + ' g Protein', int(e.c) + ' g KH', int(e.f) + ' g Fett'].filter(Boolean).map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span></button></div></div>`).join('')}</div>` : ''}</div>`; }).join('')}${waterRow(d)}</section>${suppCard(d)}${weightCard()}`;
+  },
+  // Durchschnitt der gegessenen Kalorien, ohne den heutigen Tag
+  eaten() {
+    const wk = avgTab === 'week', { list, n, avg } = L.eatenAvg(S, L.day(), wk);
+    return `<div class="narrow">${headBack('Gegessene Kalorien', 'toFood')}<div class="aims sw" role="group" aria-label="Zeitraum">${[['last', 'Letzte 7 Tage'], ['week', 'Aktuelle Woche']].map(([k, t]) => `<button data-a="avgTab" data-id="${k}" aria-pressed="${k === avgTab}">${t}</button>`).join('')}</div>
+      ${avg == null ? `<p class="soft avg">${list.length ? 'Keine Einträge in diesem Zeitraum' : 'Diese Woche ist noch kein Tag abgeschlossen'}</p>` : `<div class="avg"><p class="big">${int(avg)} kcal</p><p class="soft">Durchschnitt aus ${n === list.length ? n : `${n} von ${list.length}`} ${list.length === 1 ? 'Tag' : 'Tagen'}</p></div>`}
+      ${list.length ? `<div class="bare rows">${list.map(x => `<div class="avr"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span><b>${x.kcal == null ? '–' : int(x.kcal)}</b></div>`).join('')}</div>` : ''}</div>`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
@@ -147,12 +156,12 @@ function suppCard(d) {
   return `${l.length ? `<section class="stiles" aria-label="Supplements">${l.map(x => suppRow('takeSupp', x, L.isTaken(S, x, d), [doseText(x), x.week ? 'wöchentlich' : ''].filter(Boolean).join('<br>'))).join('')}</section>` : ''}<button class="quiet" data-a="supps">Supplements anpassen</button>`;
 }
 const kcalCard = d => `${kcalBox(L.kcalDay(S, d), true)}<button class="quiet" data-a="goals">Ziele bearbeiten</button>`;
-// Kalorien und Makros eines Tages; own: eigener Tag, „Verbrannt“ lässt sich antippen
+// Kalorien und Makros eines Tages; own: eigener Tag, „Gegessen“ und „Verbrannt“ lassen sich antippen
 function kcalBox(k, own) {
   const over = k.left != null && Math.round(k.left) < 0, U = 2 * Math.PI * 52;
   return `<section class="card kcal ${over ? 'over' : ''}"><div class="balance"><div class="ring"><svg viewBox="2.5 2.5 115 115" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/>${k.part > 0 ? `<circle class="fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${(U * k.part).toFixed(1)} ${U.toFixed(1)}"/>` : ''}</svg>
       <p><b>${int(Math.abs(k.left ?? k.eaten))}</b><span>${k.left == null ? 'kcal gegessen' : over ? 'kcal über Ziel' : 'kcal übrig'}</span></p></div>
-    <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div><div><span>Gegessen</span><b>${int(k.eaten)}</b></div>${own ? `<button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button>` : `<div><span>Verbrannt</span><b>${int(k.burned)}</b></div>`}</div></div>
+    <div class="trio"><div><span>Ziel</span><b>${k.goal ? int(k.goal) : '–'}</b></div>${own ? `<button data-a="eaten" aria-label="Gegessen ${int(k.eaten)} kcal, Durchschnitt ansehen"><span>Gegessen</span><b>${int(k.eaten)}</b></button>` : `<div><span>Gegessen</span><b>${int(k.eaten)}</b></div>`}${own ? `<button data-a="setBurn" aria-label="Verbrannt ${int(k.burned)} kcal, ändern"><span>Verbrannt</span><b>${int(k.burned)}</b></button>` : `<div><span>Verbrannt</span><b>${int(k.burned)}</b></div>`}</div></div>
     ${['p', 'c', 'f'].map(m => prog(m, NAMES[m], k.ate[m], k.macros?.[m], m === 'f' ? fatParts(k) : null)).join('')}${prog('b', NAMES.fib, k.more.fib, k.fiber)}</section>`;
 }
 
@@ -179,12 +188,12 @@ function showGoal(typing) {
 // Eigener Kalender: ein Fenster, ein Tipp auf den Tag genügt. Punkte zeigen Tage mit Essenseinträgen.
 function askDay(cur) {
   return new Promise(res => {
-    const d = $('#dlg'), today = L.day(), has = new Set((V.tab === 'skin' ? S.skinDone : S.log).map(e => e.d)); let m = cur.slice(0, 7), out = null;
+    const d = $('#dlg'), today = L.day(), end = lastDay(), has = new Set((V.tab === 'skin' ? S.skinDone : S.log).map(e => e.d)); let m = cur.slice(0, 7), out = null;
     const show = () => {
       const first = m + '-01', name = new Date(noon(first)).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), gap = (new Date(noon(first)).getDay() + 6) % 7, days = [];
       for (let x = first; x.slice(0, 7) === m; x = L.shift(x, 1)) days.push(x);
-      d.innerHTML = `<div class="row top mid"><button class="icon" data-m="-1" aria-label="Vorheriger Monat" ${m <= '2000-01' ? 'disabled' : ''}>‹</button><h2 aria-live="polite">${name}</h2><button class="icon" data-m="1" aria-label="Nächster Monat" ${m >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
-        <div class="days7">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span aria-hidden="true">${t}</span>`).join('')}${'<span></span>'.repeat(gap)}${days.map(x => `<button value="${x}" class="${has.has(x) ? 'has' : ''}" ${x > today ? 'disabled' : ''} ${x === today ? 'aria-current="date"' : ''} aria-pressed="${x === cur}" aria-label="${new Date(noon(x)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${has.has(x) ? ', mit Einträgen' : ''}">${+x.slice(8)}</button>`).join('')}</div>
+      d.innerHTML = `<div class="row top mid"><button class="icon" data-m="-1" aria-label="Vorheriger Monat" ${m <= '2000-01' ? 'disabled' : ''}>‹</button><h2 aria-live="polite">${name}</h2><button class="icon" data-m="1" aria-label="Nächster Monat" ${m >= end.slice(0, 7) ? 'disabled' : ''}>›</button></div>
+        <div class="days7">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span aria-hidden="true">${t}</span>`).join('')}${'<span></span>'.repeat(gap)}${days.map(x => `<button value="${x}" class="${has.has(x) ? 'has' : ''}" ${x > end ? 'disabled' : ''} ${x === today ? 'aria-current="date"' : ''} aria-pressed="${x === cur}" aria-label="${new Date(noon(x)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${has.has(x) ? ', mit Einträgen' : ''}">${+x.slice(8)}</button>`).join('')}</div>
         <div class="row"><button class="quiet hot grow" value="${today}">Heute</button><button class="quiet grow" value="">Abbrechen</button></div>`;
     };
     d.onclick = e => {
@@ -418,8 +427,11 @@ function placeSel(x, must) {
 const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
 const field = id => num($('#' + id).value.trim() || '0');
 
+let avgTab = 'last'; // gewählter Zeitraum beim Durchschnitt
 Object.assign(actions, {
-  day(d) { const n = L.shift(V.d, +d.n); if (n <= L.day()) { V.d = n; render(); } },
+  eaten: () => go({ tab: 'food', view: 'eaten', d: V.d }),
+  avgTab(d) { avgTab = d.id; render(true); refocus('avgTab', d.id); },
+  day(d) { const n = L.shift(V.d, +d.n); if (n <= lastDay()) { V.d = n; render(); } },
   toFood: () => go({ tab: 'food', d: V.d }),
 
   meal(d) { openMeal = openMeal === +d.n ? null : +d.n; render(true); },
