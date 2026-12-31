@@ -103,7 +103,8 @@ const L = (() => {
   const VIA = ['g', 'kg', 'ml', 'L', 'Portion'], unitsOf = f => single(f.unit) ? [f.unit] : VIA, sizeOf = (f, u) => single(f.unit) ? 1 : u === 'Portion' ? f.portion : (u === 'kg' || u === 'L' ? 1000 : 1) / (f.dens && (u === 'g' || u === 'kg') ? f.dens : 1);
   const inBase = (f, cnt, u) => Math.round(cnt * sizeOf(f, u) * 1000) / 1000;
   // Rezept als Lebensmittel mit Nährwerten je Portion; fehlt eine freiwillige Angabe bei einer Zutat, bleibt sie unbekannt.
-  const recipeFood = r => ({ id: r.id, name: r.name, ...Object.fromEntries([...MACROS, ...EXTRA].map(k => [k, r.items.some(i => i[k] == null) ? null : Math.round(r.items.reduce((a, i) => a + i[k], 0) / r.portions * 10) / 10])), unit: 'Portion', portion: 1 });
+  // Fehlt einer Zutat eine Angabe, zählt sie als 0; nur wenn keine Zutat eine hat, bleibt der Wert unbekannt
+  const recipeFood = r => { const l = r.items.map(i => ({ ...i, ...fill(i) })); return { id: r.id, name: r.name, ...Object.fromEntries([...MACROS, ...EXTRA].map(k => [k, l.every(i => i[k] == null) ? null : Math.round(l.reduce((a, i) => a + (i[k] ?? 0), 0) / r.portions * 10) / 10])), unit: 'Portion', portion: 1 }; };
   // Summen über die Einträge: gesättigt, ungesättigt (übriges Fett), Fett ohne Angabe, Ballaststoffe und Zahl der Einträge ohne Ballaststoffangabe
   const extras = list => list.reduce((a, e) => { const x = fill(e); if (x.sat == null) a.rest += e.f; else { a.sat += x.sat; a.uns += Math.max(0, e.f - x.sat); } if (x.fib == null) a.miss += e.kcal > 0 ? 1 : 0; else a.fib += x.fib; return a; }, { sat: 0, uns: 0, rest: 0, fib: 0, miss: 0 });
   const FIBER = 30; // g am Tag, Richtwert der DGE für Erwachsene: mindestens 30 g

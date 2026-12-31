@@ -117,7 +117,7 @@ const likers = x => (S.share?.friends || []).filter(f => { const p = f.st === 'o
 const liked = (f, id) => f.like === id || !!f.likes?.includes(id);
 // Unter dem eigenen Workout: wem es gefällt
 const likeRow = x => { const l = likers(x); return l.length ? `<p class="soft lks">${ICON(HEART)}<span>${esc(l.length > 2 ? `${l[0]} und ${l.length - 1} weiteren` : l.join(' und '))} gefällt das</span></p>` : ''; };
-const friendRow = () => { if (!canShare() || !ready()) return ''; const n = S.share?.asks.length || 0; return `<button class="frow" data-a="friends"><b>Freunde</b><span class="soft">${n ? `<span class="hot2">${n} ${n === 1 ? 'Anfrage' : 'Anfragen'}</span>` : S.share?.friends.filter(f => f.st === 'ok').length || ''}</span>${ICON('<path d="M9 6l6 6-6 6"/>')}</button>`; };
+const friendRow = () => { if (!canShare() || !ready()) return ''; const n = S.share?.asks.length || 0; return `<button class="frlink" data-a="friends"><b>Freunde</b><span class="soft">${n ? `<span class="hot2">${n} ${n === 1 ? 'Anfrage' : 'Anfragen'}</span>` : S.share?.friends.filter(f => f.st === 'ok').length || ''}</span>${ICON('<path d="M9 6l6 6-6 6"/>')}</button>`; };
 
 // Karte mit dem letzten Workout eines Freundes, auf seiner Seite und auf der Übersicht
 function friendCard(f) {

@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.22.3';
+const KEY = 'trainings-app:v1', VERSION = '3.22.4';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -145,7 +145,7 @@ const views = {
       <div class="rout"><h2>Routinen</h2><button class="icon plusr" data-a="newW" aria-label="Neue Routine anlegen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
       ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neue Routine')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
       ${w || '<p class="soft">Noch keine Routinen</p>'}
-      ${S.sessions.length ? '<button class="frow wall" data-a="wos"><b>Vergangene Workouts</b>' + ICON('<path d="M9 6l6 6-6 6"/>') + '</button>' : ''}
+      ${S.sessions.length ? '<button class="frlink wall" data-a="wos"><b>Vergangene Workouts</b>' + ICON('<path d="M9 6l6 6-6 6"/>') + '</button>' : ''}
       <button class="quiet" data-a="exs">Übungen verwalten</button>
       ${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg im Profil wieder ein Backup an.</p>' : ''}`;
   },

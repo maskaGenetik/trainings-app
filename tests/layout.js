@@ -45,6 +45,7 @@
         if (e.matches('button,input,select') && (r.height < 43.5 || r.width < (e.closest('.days7,.wd') ? 40 : 43.5))) bad.add(`zu klein (${Math.round(r.width)}×${Math.round(r.height)}): ` + t);
       });
       d.querySelectorAll('.fx.many').forEach(l => { const r = l.getBoundingClientRect(), c = [...l.children].map(q => q.getBoundingClientRect()); if (c[2].bottom > r.bottom + 1 || c[3].top < r.bottom - 1) bad.add(`Feed zeigt nicht genau drei Übungen (unten ${r.bottom.toFixed(1)}, dritte bis ${c[2].bottom.toFixed(1)}, vierte ab ${c[3].top.toFixed(1)})`); });
+      if ([...d.querySelectorAll('.rows > *')].some(e => W.getComputedStyle(e).borderBottomWidth !== '0px' || !e.previousElementSibling && W.getComputedStyle(e).borderTopWidth !== '0px') || [...d.querySelectorAll('.rows > * .front, .rows > * .frow')].some(e => ['borderTopWidth', 'borderBottomWidth'].some(k => W.getComputedStyle(e)[k] !== '0px'))) bad.add('doppelte Trennlinie');
       bad.forEach(b => log.push(at + b));
     }
     f.remove();
