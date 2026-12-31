@@ -4,10 +4,10 @@ const L = (() => {
   // Gespeicherte Namen der Körperpartien in Anzeigereihenfolge; groupName gibt die Beschriftung, damit ältere Daten gültig bleiben
   const GROUPS = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Rumpf', 'Beine und Po', 'Sonstiges'], groupName = g => ({ Schultern: 'Schulter', 'Beine und Po': 'Beine & Po' })[g] || g;
   // Je Übung: Name, Ausführung und, wenn er anders lautete, der frühere Name. Aus dem früheren Namen entsteht die Kennung: nie ändern, daran hängen Verlauf, Routinen und Animation
-  const LH = 'Langhantel', KH = 'Kurzhantel', MA = 'Maschine', KZ = 'Kabelzug', KG = 'Körpergewicht', ARTS = [LH, KH, 'SZ-Stange', MA, 'Multipresse', KZ, 'Kettlebell', 'Widerstandsband', KG];
+  const LH = 'Langhantel', KH = 'Kurzhantel', MA = 'Maschine', KZ = 'Kabelzug', KG = 'Körpergewicht', UG = LH + ' im Untergriff', ARTS = [LH, UG, LH + ' im Obergriff', LH + ' im Kreuzgriff', KH, 'SZ-Stange', MA, 'Multipresse', KZ, 'Kettlebell', 'Widerstandsband', KG];
   const lib = {
     'Brust': [['Bankdrücken', LH], ['Bankdrücken', KH, 'Kurzhantel-Bankdrücken'], ['Schrägbankdrücken', LH], ['Brustpresse', MA, 'Brustpresse (Maschine)'], ['Butterfly', MA, 'Butterfly (Maschine)'], ['Fliegende', KZ, 'Fliegende am Kabel'], ['Dips', KG], ['Liegestütze', KG]],
-    'Rücken': [['Rudern', LH, 'Langhantelrudern'], ['Rudern', LH + ', Untergriff', 'Langhantelrudern (Untergriff)'], ['Rudern', KZ, 'Rudern am Kabel'], ['Rudern', MA, 'Rudern (Maschine)'], ['T-Bar-Rudern', LH], ['Latzug', KZ], ['Klimmzüge', KG], ['Kreuzheben', LH], ['Rückenstrecker', KG]],
+    'Rücken': [['Rudern', LH, 'Langhantelrudern'], ['Rudern', UG, 'Langhantelrudern (Untergriff)'], ['Rudern', KZ, 'Rudern am Kabel'], ['Rudern', MA, 'Rudern (Maschine)'], ['T-Bar-Rudern', LH], ['Latzug', KZ], ['Klimmzüge', KG], ['Kreuzheben', LH], ['Rückenstrecker', KG]],
     'Schultern': [['Schulterdrücken', LH, 'Schulterdrücken (Langhantel)'], ['Schulterdrücken', KH, 'Schulterdrücken (Kurzhantel)'], ['Schulterdrücken', MA, 'Schulterdrücken (Maschine)'], ['Seitheben', KH], ['Reverse Butterfly', MA, 'Reverse Butterfly (Maschine)'], ['Face Pulls', KZ]],
     'Arme': [['Bizepscurls', LH, 'Bizepscurls (Langhantel)'], ['Bizepscurls', KH, 'Bizepscurls (Kurzhantel)'], ['Hammercurls', KH], ['Trizepsdrücken', KZ, 'Trizepsdrücken am Kabel'], ['Trizepsdrücken über Kopf', KZ]],
     'Beine und Po': [['Kniebeuge', LH], ['Frontkniebeuge', LH], ['Beinpresse', MA], ['RDL', LH, 'RDL (Langhantel)'], ['Hip Thrust', LH, 'Hip Thrust (Langhantel)'], ['Bulgarian Split Squats', KH], ['Ausfallschritte', KH], ['Leg Extensions', MA], ['Leg Curls', MA], ['Abduktion', MA + ', vorgelehnt', 'Abduktion (vorgelehnt)'], ['Abduktion', MA + ', zurückgelehnt', 'Abduktion (zurückgelehnt)'], ['Adduktion', MA], ['Wadenheben', MA]],
@@ -19,7 +19,7 @@ const L = (() => {
   const full = e => e.art ? `${e.name} (${e.art})` : e.name;
   const exName = (id, name) => {
     const b = LIB.find(e => e.id === id); if (b && [EXOLD[id], full(b)].includes(name)) return { name: b.name, art: b.art };
-    const m = /^(.+?) \(([^()]+)\)$/.exec(name), a = m && (/^kabel$/i.test(m[2]) ? KZ : ARTS.find(x => x.toLowerCase() === m[2].toLowerCase())); return a ? { name: m[1], art: a } : { name };
+    const m = /^(.+?) \(([^()]+)\)$/.exec(name), a = m && (/^kabel$/i.test(m[2]) ? KZ : m[2] === 'Langhantel, Untergriff' ? UG : ARTS.find(x => x.toLowerCase() === m[2].toLowerCase())); return a ? { name: m[1], art: a } : { name };
   };
 
   // Zahl aus Eingabe, Komma oder Punkt; null bei ungültiger Eingabe.
