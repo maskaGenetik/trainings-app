@@ -108,8 +108,10 @@ Object.assign(views, {
   },
   friend() {
     const f = friendOf(V.id), p = f && payOf(f.id); if (!f) { V = { tab: 'prof', view: 'friends' }; return views.friends(); }
-    return `${headBack(esc(nameOf(f)), 'friends')}${p?.w ? friendCard(f) : '<p class="soft">Noch kein Training</p>'}
-      ${p?.day ? `<h2 class="fday">${longDay(p.day.d)}</h2>${kcalBox(p.day.k)}` : ''}<button class="quiet mid foff" data-a="dropFriend" data-id="${f.id}">Freund entfernen</button>`;
+    // Steckbrief, Kalorien und Makros, zuletzt das Workout
+    return `${headBack('Profil', 'friends')}<section class="card id fid">${face({ name: nameOf(f), photo: p?.photo })}<div><h2>${esc(nameOf(f))}</h2></div>${p?.w ? `<p class="count"><span>Abgeschlossene Workouts</span><b>${int(p.w.num)}</b></p>` : ''}</section>
+      ${p?.day ? `<h2 class="fday">${longDay(p.day.d)}</h2>${kcalBox(p.day.k)}` : ''}
+      ${p?.w ? `<h2 class="fday">Letztes Workout</h2>${friendCard(f)}` : '<p class="soft">Noch kein Training</p>'}<button class="quiet mid foff" data-a="dropFriend" data-id="${f.id}">Freund entfernen</button>`;
   },
   flook() { const w = payOf(V.id)?.w; if (!w) { V = { tab: 'prof', view: 'friends' }; return views.friends(); } return `${headBack(esc(w.name), 'toFriend')}${lookBody(w, w.vals)}`; }
 });
