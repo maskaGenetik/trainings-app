@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.22.1';
+const KEY = 'trainings-app:v1', VERSION = '3.22.2';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -73,7 +73,7 @@ function askValue({ title, text, label, attr, ok, check }) {
 }
 
 // Übungen aus älteren Daten tragen die Ausführung noch im Namen
-const withArt = e => e.art ? e : { ...e, ...L.exName(e.id, e.name) }, artTag = e => e.art ? `<small class="art">${esc(e.art)}</small>` : '', artGroup = e => [e.art, e.group && e.group !== 'Sonstiges' ? L.groupName(e.group) : ''].filter(Boolean);
+const withArt = e => e.art ? e : { ...e, ...L.exName(e.id, e.name) }, artTag = e => e.art ? `<small class="art">${esc(e.art)}</small>` : '', artGroup = e => [e.group && e.group !== 'Sonstiges' ? L.groupName(e.group) : '', e.art].filter(Boolean).join(' · ');
 const allEx = () => [...new Map([...L.LIB, ...S.exercises.map(withArt)].map(e => [e.id, e])).values()];
 // Gelöschte eigene Übungen, die noch in Trainings oder Routinen stecken, bleiben als „gone“ für Name und Einheit gespeichert
 // Die Zählweise gilt für die ganze Übung, auch rückwirkend; nach dem ersten Training ist sie deshalb fest
@@ -195,7 +195,7 @@ const views = {
       ${s.items.map((it, i) => {
         if (live && i !== curK) return '';
         const ex = exOf(it), p = L.last(S.sessions.filter(x => x.id !== s.id), it.ex, s.wid, s.start), a = L.advice(it.plan, ex, p), nr = L.labels(it.sets), vor = L.before(it.sets, p?.item), wu = L.warmup(S.sessions.filter(x => x.id !== s.id), { ex: it.ex, warm: it.sets.length }, s.wid); let w = 0; let n = -1;
-        return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${artGroup(ex).length ? `<p class="soft grp">${esc(artGroup(ex).join(' · '))}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(L.full(ex))} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+        return `<section class="exs"><div class="exh"><div><h2>${esc(ex.name)}</h2>${artGroup(ex) ? `<p class="soft grp">${esc(artGroup(ex))}</p>` : ''}</div><button class="exx" data-a="dropEx" data-i="${i}" aria-label="${esc(L.full(ex))} entfernen">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
           <div class="set head"><span class="n">Satz</span><span class="n">Vorherige</span><span class="n">kg</span><span class="n">${ex.unit}</span><span></span></div>
           ${it.sets.map((t, j) => { if (L.plain(t)) n++; return `<div class="swipe" data-k="set" data-id="${i}-${j}">${delX('Satz ' + (j + 1))}<div class="front set ${t.done ? 'done' : ''}" data-s="${i}-${j}"><button class="sn ${t.kind || ''}${cup[i]?.[j] ? ' rec' : ''}" data-a="kind" data-i="${i}" data-j="${j}" aria-label="${snName(t, j, cup[i]?.[j])}">${cup[i]?.[j] ? CUP() : nr[j]}</button><span class="prev">${prevText(vor[j], ex.unit)}</span>
             <input id="w${i}-${j}" inputmode="decimal" data-f="set" data-n="w" data-i="${i}" data-j="${j}" value="${fmt(t.w)}" placeholder="0" aria-label="${esc(L.full(ex))}, Satz ${j + 1}, Gewicht in kg">
