@@ -21,8 +21,8 @@ const KANAL = (() => {
     const h = await C.importKey('raw', await C.deriveBits({ name: 'ECDH', public: other }, priv, 256), 'HKDF', false, ['deriveKey']);
     return C.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: T.encode('trainings-app freunde 1') }, h, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
-  // Absender und Empfänger sind mitgesichert, damit ein Paket nicht umgeleitet werden kann
-  async function seal(me, to, pub, o) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = await C.encrypt({ name: 'AES-GCM', iv, additionalData: T.encode(`${me.id}>${to}`) }, await pair(me, pub), T.encode(JSON.stringify(o))); return b64(iv) + '.' + b64(c); }
-  async function unseal(me, from, pub, data) { const [iv, c] = data.split('.'); return JSON.parse(new TextDecoder().decode(await C.decrypt({ name: 'AES-GCM', iv: raw(iv), additionalData: T.encode(`${from}>${me.id}`) }, await pair(me, pub), raw(c)))); }
+  // Absender, Empfänger und Art sind mitgesichert, damit ein Paket nicht umgeleitet oder vertauscht werden kann
+  async function seal(me, to, pub, o, art = '') { const iv = crypto.getRandomValues(new Uint8Array(12)), c = await C.encrypt({ name: 'AES-GCM', iv, additionalData: T.encode(`${me.id}>${to}${art}`) }, await pair(me, pub), T.encode(JSON.stringify(o))); return b64(iv) + '.' + b64(c); }
+  async function unseal(me, from, pub, data, art = '') { const [iv, c] = data.split('.'); return JSON.parse(new TextDecoder().decode(await C.decrypt({ name: 'AES-GCM', iv: raw(iv), additionalData: T.encode(`${from}>${me.id}${art}`) }, await pair(me, pub), raw(c)))); }
   return { create, codeOf, read, show, seal, unseal, isId, isPub };
 })();

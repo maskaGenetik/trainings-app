@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.18.4';
+const KEY = 'trainings-app:v1', VERSION = '3.19.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -126,6 +126,7 @@ const views = {
       <div class="rout"><h2>Routinen</h2><button class="icon plusr" data-a="newW" aria-label="Neue Routine anlegen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div>
       ${u ? `<section class="card"><h2>Nicht gespeichert: ${esc(u.w.name || 'Neue Routine')}</h2><p class="soft">${u.w.items.length} Übungen im Entwurf</p><button class="main wide" data-a="openDraft">Weiter bearbeiten</button><button class="text" data-a="dropDraft">Entwurf verwerfen</button></section>` : ''}
       ${w || '<p class="soft">Noch keine Routinen</p>'}
+      ${S.sessions.length ? '<button class="frow wall" data-a="wos"><b>Vergangene Workouts</b>' + ICON('<path d="M9 6l6 6-6 6"/>') + '</button>' : ''}
       <button class="quiet" data-a="exs">Übungen verwalten</button>
       ${backupDue() ? '<p class="soft">Deine Daten liegen nur auf diesem Gerät. Leg im Profil wieder ein Backup an.</p>' : ''}`;
   },
@@ -351,16 +352,16 @@ const actions = {
   },
   async discard() { if (await ask('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return; S.active = null; save(); go({ tab: V.tab === 'over' ? 'over' : 'train' }); },
   // Änderungen werden sofort gespeichert; „alt“ ist der Stand vor dem Bearbeiten, den das X wiederherstellt
-  past: d => go({ tab: 'train', view: 'session', past: d.id, alt: JSON.stringify(S.sessions.find(x => x.id === d.id)) }),
+  past: d => go({ tab: 'train', view: 'session', past: d.id, wos: V.wos, alt: JSON.stringify(S.sessions.find(x => x.id === d.id)) }),
   async unpast() {
     const id = V.past, alt = V.alt, k = S.sessions.findIndex(x => x.id === id), neu = k >= 0 && alt && JSON.stringify(S.sessions[k]) !== alt;
     if (neu) {
       if (await ask('Änderungen verwerfen?', 'Das Training bleibt, wie es vor dem Bearbeiten war.', [['ja', 'Verwerfen', 'weg']]) !== 'ja') return;
       S.sessions[k] = JSON.parse(alt); save(); toast('Änderungen verworfen');
     }
-    go({ tab: 'over', view: 'look', id });
+    go({ tab: V.wos ? 'train' : 'over', view: 'look', id, wos: V.wos });
   },
-  async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'weg']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); go({ tab: 'over' }); },
+  async delS() { if (await ask('Training löschen?', 'Das lässt sich nicht rückgängig machen.', [['ja', 'Training löschen', 'weg']]) !== 'ja') return; S.sessions = S.sessions.filter(x => x.id !== V.past); save(); V.wos ? backTo({ tab: 'train', view: 'wos' }) : go({ tab: 'over' }); },
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },

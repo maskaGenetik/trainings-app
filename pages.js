@@ -242,9 +242,10 @@ const figs = () => document.querySelectorAll('#v [data-fig]').forEach((e, nr) =>
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24); return m < 1 ? 'gerade eben' : h < 1 ? `vor ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : d < 1 ? `vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}` : `vor ${d} ${d === 1 ? 'Tag' : 'Tagen'}`; };
 const placeBtn = x => `<button class="quiet place${x.place ? '' : ' hot'}" data-a="place" data-id="${esc(x.id)}"${x.place ? ` aria-label="Ort: ${esc(x.place)}, ändern"` : ''}>${ICON('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>')}${x.place ? esc(x.place) : 'Ort eintragen'}</button>`;
 // Zeit, Volumen und Rekorde eines Trainings
-function trainVals(x, full) {
-  const timed = i => exOf(i).unit === 'Sek.', rec = L.records(S.sessions, x, timed), min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0;
-  return [['Zeit', !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], ...(full ? [['Sätze', L.summary(x, null, timed).sets]] : []), [rec === 1 ? 'Rekord' : 'Rekorde', rec]];
+const lasted = x => { const min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0; return !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`; };
+function trainVals(x, full, all = S.sessions) {
+  const timed = i => (i.unit || exOf(i).unit) === 'Sek.', rec = L.records(all, x, timed);
+  return [['Zeit', lasted(x)], ['Volumen', L.summary(x, null, timed).volume.toLocaleString('de-DE') + ' kg'], ...(full ? [['Sätze', L.summary(x, null, timed).sets]] : []), [rec === 1 ? 'Rekord' : 'Rekorde', rec]];
 }
 const figRow = (l, full) => `<div class="figs tf${full ? ' f4' : ''}">${l.map(([t, v]) => `<div class="soft">${esc(t)}<b>${esc(v)}</b></div>`).join('')}</div>`, trainFigs = (x, full) => figRow(trainVals(x, full), full);
 const setsOf = i => { const n = L.work(i).length; return `${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : 'Aufwärmen:'} ${exOf(i).name}`; };
@@ -303,6 +304,15 @@ const backBtn = a => `<button class="icon pen lback" data-a="${a}" aria-label="Z
 // Datum, Werte und alle Sätze eines Workouts, auch für das eines Freundes
 const lookBody = (x, vals) => `<p class="soft lkd">${new Date(x.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${x.place ? `<span>${esc(x.place)}</span>` : ''}</p><section class="bare">${figRow(vals, true)}</section>
       ${x.items.map(i => { const e = i.unit ? i : exOf(i), nr = L.labels(L.done(i)); return `<section class="lex"><div class="lookh"><h2>${esc(e.name)}</h2>${e.group && e.group !== 'Sonstiges' ? `<p class="soft">${esc(L.groupName(e.group))}</p>` : ''}${exPic(i.ex)}</div><table class="wsets"><thead><tr><th scope="col">Satz</th><th scope="col">kg</th><th scope="col">${e.unit}</th></tr></thead><tbody>${L.done(i).map((q, n) => `<tr><td${q.kind ? ` class="${q.kind}" aria-label="${KIND[q.kind]}"` : ''}>${nr[n]}</td><td>${q.w ? fmt(q.w) : '–'}</td><td>${fmt(q.r)}</td></tr>`).join('')}</tbody></table></section>`; }).join('')}`;
+// Alle Workouts nach Monaten, neueste zuerst; end liefert, was rechts in der Zeile steht. Der Platz in der Liste bleibt beim Zurückgehen erhalten
+let listY = 0; const backTo = v => { go(v); scrollTo(0, listY); };
+function workList(l, open, end) {
+  let m = ''; return [...l].sort((a, b) => b.start - a.start).map(x => {
+    const d = new Date(x.start), k = d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), h = k === m ? '' : `<h2 class="wmon">${k}</h2>`; m = k;
+    return `${h}<div class="wrow"><button ${open(x)}><b>${esc(x.name)}</b><span class="soft">${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${lasted(x)}</span></button>${end(x)}</div>`;
+  }).join('');
+}
+views.wos = () => `${headBack('Vergangene Workouts', 'unwos')}${workList(S.sessions, x => `data-a="look" data-id="${esc(x.id)}"`, x => { const l = likers(x); return l.length ? `<span class="wlk" role="img" aria-label="${esc(l.join(', '))} gefällt das">${ICON(HEART)}<b>${l.length}</b></span>` : ''; }) || '<p class="soft">Noch keine Workouts</p>'}`;
 // Ein abgeschlossenes Workout ansehen: jede Übung mit Gewicht und Wiederholungen je Satz
 views.look = () => {
   const x = S.sessions.find(s => s.id === V.id); if (!x) { V = { tab: 'over' }; return views.over(); }
@@ -538,7 +548,9 @@ Object.assign(actions, {
   // Ein Eintrag je Tag: Ein anderes Datum zeigt, was dort schon steht
   // Die Lizenzen der Daten und Bilder verlangen, dass Quelle und Lizenz in der App auffindbar bleiben.
   sources: () => sheet(`<div class="wform frage">${winHead('Quellen')}<p class="soft src">Produktdaten: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>, ausgewählt und gerundet. Grundnahrungsmittel und Gerichte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, <a href="https://blsdb.de" target="_blank" rel="noopener noreferrer">blsdb.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, gerundet und angepasst. Muskeln je Übung: <a href="https://exrx.net" target="_blank" rel="noopener noreferrer">ExRx.net</a> und <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer">free-exercise-db</a>, teils eigene Einordnung.</p></div>`, () => true),
-  look: d => go({ tab: 'over', view: 'look', id: d.id }),
+  look(d) { const wos = V.view === 'wos' || V.wos; if (V.view === 'wos') listY = scrollY; go({ tab: wos ? 'train' : 'over', view: 'look', id: d.id, wos }); },
+  wos: () => go({ tab: 'train', view: 'wos' }),
+  unwos: () => go({ tab: 'train' }),
   // Freies Workout als Routine: Sätze wie trainiert, Startgewicht ist das schwerste; das Training zählt danach zur neuen Routine
   // Erst das Bild zeigen, dann teilen: So sieht man, was nach außen geht, und das Teilen-Menü öffnet direkt beim Antippen
   async shareW(d) {
@@ -556,7 +568,7 @@ Object.assign(actions, {
     });
     if (p === 'ja') { toast('Routine gespeichert'); render(true); }
   },
-  unlook: () => go({ tab: 'over' }),
+  unlook: () => V.wos ? backTo({ tab: 'train', view: 'wos' }) : go({ tab: 'over' }),
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
     const o = placeSel(x, true); let edit = false;
