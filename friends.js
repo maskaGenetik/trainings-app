@@ -31,10 +31,10 @@ async function smallPhoto() {
   if (src) try { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 160; c.getContext('2d').drawImage(i, 0, 0, 160, 160); out = c.toDataURL('image/jpeg', .8); } catch (e) { /* ohne Bild */ }
   thumb = { src, out }; return out;
 }
-// Genau das, was Freunde sehen: Name, Bild, letztes Training, Kalorienübersicht von heute; nach der Freigabe (full) auch Geschlecht, Alter, Größe, Gewicht und alle Workouts
+// Genau das, was Freunde sehen: Name, Bild, letztes Training, Kalorienübersicht von heute, Geschlecht, Alter, Größe, Gewicht und (getrennt, siehe myHist) alle Workouts
 async function myPay() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(), d = L.day(), k = L.kcalDay(S, d), who = { name: S.profile.name, photo: await smallPhoto() }, me = S.profile;
-  return { who, all: { ...who, ...(S.share?.full ? { all: 1, bio: { sex: me.sex, age: L.age(me.bday), height: me.height, kg: lastKg()?.kg ?? null } } : {}), w: x ? { id: x.id, name: x.name, start: x.start, end: x.end, place: x.place, num: S.sessions.length, vals: trainVals(x, true).map(([a, b]) => [a, String(b)]), items: x.items.map(i => { const e = exOf(i); return { ex: i.ex, name: e.name, group: e.group, unit: e.unit, sets: L.done(i).map(({ w, r, kind }) => ({ w, r, ...(kind ? { kind } : {}) })) }; }) } : null,
+  return { who, all: { ...who, all: 1, bio: { sex: me.sex, age: L.age(me.bday), height: me.height, kg: lastKg()?.kg ?? null }, w: x ? { id: x.id, name: x.name, start: x.start, end: x.end, place: x.place, num: S.sessions.length, vals: trainVals(x, true).map(([a, b]) => [a, String(b)]), items: x.items.map(i => { const e = exOf(i); return { ex: i.ex, name: e.name, group: e.group, unit: e.unit, sets: L.done(i).map(({ w, r, kind }) => ({ w, r, ...(kind ? { kind } : {}) })) }; }) } : null,
     day: { d, k: { goal: k.goal, burned: k.burned, eaten: k.eaten, left: k.left, part: k.part, fiber: k.fiber, macros: k.macros, ate: { p: k.ate.p, c: k.ate.c, f: k.ate.f }, more: { uns: k.more.uns, sat: k.more.sat, rest: k.more.rest, fib: k.more.fib } } } } };
 }
 
@@ -46,7 +46,7 @@ function myHist() {
 const HART = ' workouts', mark = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
 // Nur senden, wenn sich an den Workouts etwas geändert hat
 async function sendHist() {
-  const me = S.share; if (!me?.full) return; const to = me.friends.filter(f => f.st === 'ok' && !me.out.some(m => m.id === f.id)); if (!to.length) return;
+  const me = S.share; if (!me) return; const to = me.friends.filter(f => f.st === 'ok' && !me.out.some(m => m.id === f.id)); if (!to.length) return;
   const o = myHist(), h = await mark(JSON.stringify(o)); FC.hist ||= {};
   for (const f of to) if (FC.hist[f.id] !== h) {
     try { await call({ op: 'hput', to: f.id, data: await KANAL.seal(me, f.id, f.pub, o, HART) }); } catch (e) { if (e.code === 'code') continue; throw e; }
@@ -133,7 +133,6 @@ Object.assign(views, {
     const one = (f, sub, end) => `<div class="fr">${face({ name: nameOf(f), photo: payOf(f.id)?.photo })}<div><b>${esc(nameOf(f))}</b>${sub ? `<span class="soft">${sub}</span>` : ''}</div>${end}</div>`, x = (a, f, t) => `<button class="icon pen" data-a="${a}" data-id="${f.id}" aria-label="${esc(nameOf(f))}: ${t}">${ICON(CROSS)}</button>`;
     const ok = me.friends.filter(f => f.st === 'ok'), wait = me.friends.filter(f => f.st !== 'ok');
     return `<div class="narrow">${head}<section class="bare fcode"><p class="soft">Dein Code</p><p class="big">${KANAL.show(me.id)}</p><div class="wka"><button class="quiet hot" data-a="shareLink">Link teilen</button><button class="quiet hot" data-a="copyCode">Code kopieren</button></div></section>
-      ${me.full ? '' : '<section class="card fneu"><h2>Mehr mit Freunden teilen</h2><ul class="fsee"><li>Geschlecht, Alter, Größe und aktuelles Gewicht</li><li>alle bisherigen Workouts</li></ul><button class="quiet mid hot" data-a="shareFull">Freigeben</button></section>'}
       <div class="find flat">${codeField()}<button class="icon" data-a="addFriend" aria-label="Freund hinzufügen">${ICON('<path d="M12 5v14M5 12h14"/>')}</button></div><p class="err" id="fce" role="status"></p>
       ${me.asks.length ? `<section class="bare"><h2>Anfragen</h2>${me.asks.map(f => one(f, '', `<button class="icon pen yes" data-a="acceptFriend" data-id="${f.id}" aria-label="${esc(nameOf(f))} annehmen">${ICON('<path d="M5 12.5l4.500 4.500L19 7.500"/>'.replace(/(\.\d)00/g, '$1'))}</button>${x('denyFriend', f, 'ablehnen')}`)).join('')}</section>` : ''}
       ${ok.map(f => { const w = payOf(f.id)?.w; return `<button class="fr" data-a="friend" data-id="${f.id}">${face({ name: nameOf(f), photo: payOf(f.id)?.photo })}<div><b>${esc(nameOf(f))}</b><span class="soft">${w ? `${esc(w.name)} · ${since(w.end || w.start)}` : 'Noch kein Training'}</span></div>${ICON('<path d="M9 6l6 6-6 6"/>')}</button>`; }).join('')}${wait.map(f => one(f, 'Angefragt', x('denyFriend', f, 'Anfrage zurückziehen'))).join('')}
@@ -142,9 +141,9 @@ Object.assign(views, {
   friend() {
     const f = friendOf(V.id), p = f && payOf(f.id); if (!f) { V = { tab: 'prof', view: 'friends' }; return views.friends(); }
     // Steckbrief, Kalorien und Makros, zuletzt das Workout
-    return `${headBack('Profil', 'friends')}<section class="card id fid">${face({ name: nameOf(f), photo: p?.photo })}<div><h2>${esc(nameOf(f))}</h2>${bioText(p?.bio)}</div>${p?.w ? `<p class="count"><span>Abgeschlossene Workouts</span><b>${int(p.w.num)}</b></p>` : ''}</section>${p?.all && p.w ? `<button class="quiet mid hot fall" data-a="fwos" data-id="${f.id}">Alle Workouts</button>` : ''}
+    return `${headBack('Profil', 'friends')}<section class="card id fid">${face({ name: nameOf(f), photo: p?.photo })}<div><h2>${esc(nameOf(f))}</h2>${bioText(p?.bio)}</div>${p?.w ? `<p class="count"><span>Abgeschlossene Workouts</span><b>${int(p.w.num)}</b></p>` : ''}</section>
       ${p?.day ? `<h2 class="fday">${longDay(p.day.d)}</h2>${kcalBox(p.day.k)}` : ''}
-      ${p?.w ? `<h2 class="fday">Letztes Workout</h2>${friendCard(f)}` : '<p class="soft">Noch kein Training</p>'}<button class="quiet mid foff" data-a="dropFriend" data-id="${f.id}">Freund entfernen</button>`;
+      ${p?.w ? `<h2 class="fday">Letztes Workout</h2>${friendCard(f)}${p.all ? `<button class="quiet mid hot fall" data-a="fwos" data-id="${f.id}">Alle Workouts</button>` : ''}` : '<p class="soft">Noch kein Training</p>'}<button class="quiet mid foff" data-a="dropFriend" data-id="${f.id}">Freund entfernen</button>`;
   },
   fwos() {
     const f = friendOf(V.id), h = f && HC[f.id]; if (!f) { V = { tab: 'prof', view: 'friends' }; return views.friends(); }
@@ -169,12 +168,11 @@ Object.assign(actions, {
   toFriend: () => V.w ? backTo({ tab: 'prof', view: 'fwos', id: V.id }) : go(V.tab === 'over' ? { tab: 'over' } : { tab: 'prof', view: 'friend', id: V.id }),
   flook(d) { if (d.w) listY = scrollY; go({ tab: V.tab === 'over' ? 'over' : 'prof', view: 'flook', id: d.id, w: d.w }); },
   fwos(d) { go({ tab: 'prof', view: 'fwos', id: d.id }); loadHist(d.id); },
-  shareFull() { S.share.full = true; save(); render(true); toast('Freigegeben'); sync(); },
   async shareOn() {
     const b = $('[data-a=shareOn]'), i = $('#fc'), id = KANAL.read(i.value), bad = t => { $('#fce').textContent = t; i.setAttribute('aria-invalid', 'true'); b.disabled = false; };
     $('#fce').textContent = ''; if (!id) return bad(i.value.trim() ? 'Der Code hat zwölf Zeichen.' : 'Gib den Code eines Freundes ein.');
     b.disabled = true;
-    try { S.share = { ...await KANAL.create(), by: id, full: true, friends: [], asks: [], out: [], del: [] }; await register(); } catch (e) { S.share = null; return bad(failText(e)); }
+    try { S.share = { ...await KANAL.create(), by: id, friends: [], asks: [], out: [], del: [] }; await register(); } catch (e) { S.share = null; return bad(failText(e)); }
     FC = { box: {}, sent: {} }; keepFC(); save(); const e = await connect(id).catch(x => x.code === 'code' ? '' : failText(x)); go({ tab: 'prof', view: 'friends' }); // Der Startcode gehört zu niemandem
     if (e) toast(e); else if (S.share.friends.length) toast('Anfrage gesendet');
   },
