@@ -188,11 +188,13 @@ const L = (() => {
     const h = x.end ? (x.end - x.start) / 36e5 : 0, kcal = kg && h > 0 && h < 4 ? Math.round(MET * kg * h) : 0;
     return { sets: x.items.reduce((a, i) => a + work(i).length, 0), volume: Math.round(x.items.filter(i => !timed(i)).flatMap(done).reduce((a, q) => a + q.w * q.r, 0)), kcal: kcal || null };
   };
-  // Rekorde eines Trainings: Zahl der Übungen, deren bester Satz alle früheren übertrifft (mit Gewicht: geschätztes Maximum nach Epley, sonst Wiederholungen; auf Zeit: Gewicht, dann Sekunden). Beim ersten Mal zählt nichts.
+  // Rekorde eines Trainings: Zahl der Übungen mit einem Satz, der alle früheren übertrifft, höchstens einer je Übung. Beim ersten Mal zählt nichts.
+  // Immer: höheres Gewicht. Mit Gewicht auch: höheres Satzvolumen (Gewicht × Wiederholungen).
+  // Ohne Gewicht mehr Wiederholungen, auf Zeit mehr Sekunden: bei gleichem Gewicht und mehr als je mit diesem oder höherem Gewicht.
   const records = (sessions, x, timed = () => false) => [...new Set(x.items.map(i => i.ex))].filter(ex => {
-    const score = i => q => timed(i) ? q.w * 1e4 + q.r : e1rm(q.w, q.r) ?? q.r / 1e6;
-    const best = l => Math.max(0, ...l.flatMap(s => s.items).filter(i => i.ex === ex).flatMap(i => work(i).map(score(i)))), old = best(sessions.filter(s => s.id !== x.id && s.start < x.start));
-    return old > 0 && best([x]) > old + 1e-9;
+    const own = x.items.filter(i => i.ex === ex), time = own.some(timed), old = sessions.filter(s => s.id !== x.id && s.start < x.start).flatMap(s => s.items).filter(i => i.ex === ex).flatMap(work);
+    const top = (l, f) => Math.max(0, ...l.map(f)), kg = top(old, q => q.w), vol = top(old, q => q.w * q.r);
+    return old.length > 0 && own.flatMap(work).some(q => q.r > 0 && (q.w > kg + 1e-9 || (q.w > 0 && !time ? q.w * q.r > vol + 1e-9 : old.some(o => o.w === q.w) && q.r > top(old.filter(o => o.w >= q.w), o => o.r))));
   }).length;
   // Skincare: Ein Schritt gilt ab from und bis vor to. Ändert sich der Plan, endet der alte Schritt heute und ein neuer beginnt, damit vergangene Tage stimmen.
   const SKIN = ['Reinigung', 'Peeling', 'Toner', 'Serum', 'Wirkstoff', 'Augenpflege', 'Feuchtigkeitspflege', 'Sonnenschutz', 'Maske', 'Sonstiges'];
