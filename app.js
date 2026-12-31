@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.14.0';
+const KEY = 'trainings-app:v1', VERSION = '3.14.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -327,9 +327,15 @@ const actions = {
   async finish() {
     const s = S.active, n = s.items.reduce((a, i) => a + L.done(i).length, 0), open = s.items.reduce((a, i) => a + i.sets.length, 0) - n;
     if (!n) return toast('Hake zuerst mindestens einen Satz ab.');
-    const end = Date.now(), known = places();
-    if (await sheet(`<div class="wform frage">${winHead('Training speichern')}${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}<div class="ff tsp">${nameField(s, 'fn')}<label>Ort<input id="op" data-f="op" maxlength="60" autocomplete="off" value="${esc(s.place || '')}"></label>${known.length ? `<div class="pick orte" role="radiogroup" aria-label="Bisherige Orte">${known.map(o => `<label><input type="radio" name="fp" data-f="pickOrt" value="${esc(o)}" ${o === s.place ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>` : ''}</div>${winSave()}</div>`,
-      () => { s.name = $('#fn').value.trim() || baseName(s); const o = $('#op').value.trim(); if (o !== s.place) keepPlace(o); s.place = o; return true; }) !== 'ja') return;
+    const end = Date.now(); let name = s.name, edit, out;
+    do { // „Orte bearbeiten“ führt danach hierher zurück, der getippte Name bleibt
+      edit = false; const o = placeSel(s);
+      const offen = sheet(`<div class="wform frage">${winHead('Training speichern')}${open ? `<p>${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.</p>` : ''}<div class="ff tsp">${nameField({ ...s, name }, 'fn')}${o.html}</div>${winSave()}</div>`,
+        () => { const v = o.read(); if (v === null) return false; s.name = $('#fn').value.trim() || baseName(s); s.place = v; return true; });
+      o.bind(() => { edit = true; name = $('#fn').value.trim() || baseName(s); });
+      out = await offen; if (edit) await editPlaces();
+    } while (edit);
+    if (out !== 'ja') return;
     // Die Routine merkt sich, wie viele Aufwärmsätze zuletzt dabei waren
     const ro = S.workouts.find(w => w.id === s.wid);
     s.items.forEach(i => { const x = ro?.items.find(q => q.ex === i.ex), z = L.warmSets(i).length; if (x && (x.warm ?? 0) !== z) x.warm = z; });
@@ -376,8 +382,6 @@ document.addEventListener('input', e => {
   setTimeout(keep);
   if (d.f === 'sname') { const s = cur(); s.name = el.value.trim() || baseName(s); save(); }
   if (d.f === 'warm') V.w.items[d.k].warm = +el.value;
-  if (d.f === 'pickOrt') $('#op').value = el.value;
-  if (d.f === 'op') document.querySelectorAll('[data-f=pickOrt]').forEach(r => { r.checked = r.value === el.value.trim(); });
   if (d.f === 'wname') V.w.name = el.value;
   if (d.f === 'q') { V.q = el.value; $('#hits').innerHTML = hits(); figs(); }
   if (d.f === 'plan') { const v = num(el.value), empty = d.n === 'weight' && !el.value.trim(), ok = empty || (d.n === 'weight' ? v != null : Number.isInteger(v) && v > 0 && v <= (d.n === 'sets' ? 20 : 600)); bad(!ok); if (ok) V.w.items[d.k][d.n] = empty ? null : v; }

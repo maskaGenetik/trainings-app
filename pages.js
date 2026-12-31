@@ -292,8 +292,8 @@ async function storyPic(x) {
 // Feed: das letzte abgeschlossene Workout; Antippen zeigt alle Sätze
 function feed() {
   const x = [...S.sessions].sort((a, b) => a.start - b.start).pop(); if (!x) return '';
-  return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div></div>
-      <div class="fdn"><h3><button>${esc(x.name)}</button></h3><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>${trainFigs(x)}
+  return `<section class="card" id="feed" data-a="look" data-id="${esc(x.id)}"><div class="fdh">${face(S.profile)}<div><h2>${esc(S.profile.name || 'Du')}</h2><p class="soft">${int(S.sessions.length)}. Workout · ${since(x.end || x.start)}</p>${placeBtn(x)}</div><button class="icon pen shr" data-a="shareW" data-id="${esc(x.id)}" aria-label="Workout teilen">${ICON('<path d="M12 15V3.5M7.8 7.5L12 3.3l4.2 4.2M8 10.5H5.5v10h13v-10H16"/>')}</button></div>
+      <h3><button>${esc(x.name)}</button></h3>${trainFigs(x)}
       <ul class="fx${x.items.length > 4 ? ' many" data-n="4" tabindex="0" role="region" aria-label="Übungen' : ''}">${x.items.map(i => `<li>${exPic(i.ex)}<span>${esc(setsOf(i))}</span></li>`).join('')}</ul></section>`;
 }
 // Pfeil zurück oben rechts neben der Überschrift
@@ -386,6 +386,19 @@ function editPlaces() {
     S.places = S.places.includes(o) ? S.places.filter(q => q !== o) : [...S.places, o]; save(); $('#ol').innerHTML = rows(); $(`#ol [data-i="${i}"]`).focus();
   };
   return p;
+}
+// Ort wählen: bisherige Orte im Auswahlfeld, das Textfeld erscheint nur für einen neuen Ort. read() liefert den Ort oder null, wenn etwas fehlt
+function placeSel(x, must) {
+  const known = [...new Set([...places(), x.place].filter(Boolean))];
+  return {
+    html: `<label><span${must ? ' class="vh"' : ''}>Ort</span><select id="os">${x.place ? '' : '<option value="" disabled selected hidden>Ort auswählen</option>'}${known.map((n, i) => `<option value="o${i}" ${n === x.place ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="neu">Neuer Ort</option>${x.place ? '<option value="weg">Kein Ort</option>' : ''}${S.places.length ? '<option value="edit">Orte bearbeiten</option>' : ''}</select></label><div id="on" hidden>${fl('op', 'Name des Ortes', '', 'maxlength="60"')}</div>`,
+    read() {
+      const v = $('#os').value, t = $('#op').value.trim(), q = v === 'neu' ? '#op' : '#os';
+      if ((must && !v) || (v === 'neu' && !t)) { $(q).setAttribute('aria-invalid', 'true'); $(q).focus(); return null; }
+      if (v === 'neu') keepPlace(t); return v === 'neu' ? t : !v || v === 'weg' ? '' : known[+v.slice(1)];
+    },
+    bind(onEdit) { $('#os').onchange = e => { if (e.target.value === 'edit') { onEdit(); $('#dlg').close(); return; } e.target.removeAttribute('aria-invalid'); $('#on').hidden = e.target.value !== 'neu'; }; },
+  };
 }
 const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
 const field = id => num($('#' + id).value.trim() || '0');
@@ -542,15 +555,9 @@ Object.assign(actions, {
   unlook: () => go({ tab: 'over' }),
   async place(d) {
     const x = [S.active, ...S.sessions].find(s => s?.id === d.id); if (!x) return;
-    const known = [...new Set([...places(), x.place].filter(Boolean))]; let edit = false;
-    // Bisherige Orte im Auswahlfeld; das Textfeld erscheint nur für einen neuen Ort
-    const wahl = `<label><span class="vh">Ort</span><select id="os">${x.place ? '' : '<option value="" disabled selected hidden>Ort auswählen</option>'}${known.map((n, i) => `<option value="o${i}" ${n === x.place ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="neu">Neuer Ort</option>${x.place ? '<option value="weg">Kein Ort</option>' : ''}${S.places.length ? '<option value="edit">Orte bearbeiten</option>' : ''}</select></label>`;
-    const offen = sheet(`<div class="wform frage">${winHead('Ort')}<div class="ff">${wahl}<div id="on" hidden>${fl('op', 'Name des Ortes', '', 'maxlength="60"')}</div></div>${winSave()}</div>`, () => {
-      const v = $('#os').value, t = $('#op').value.trim(), q = v === 'neu' ? '#op' : '#os';
-      if (!v || (v === 'neu' && !t)) { $(q).setAttribute('aria-invalid', 'true'); $(q).focus(); return false; }
-      x.place = v === 'neu' ? t : v === 'weg' ? '' : known[+v.slice(1)]; if (v === 'neu') keepPlace(t); return true;
-    });
-    $('#os').onchange = e => { if (e.target.value === 'edit') { edit = true; $('#dlg').close(); return; } e.target.removeAttribute('aria-invalid'); $('#on').hidden = e.target.value !== 'neu'; };
+    const o = placeSel(x, true); let edit = false;
+    const offen = sheet(`<div class="wform frage">${winHead('Ort')}<div class="ff">${o.html}</div>${winSave()}</div>`, () => { const v = o.read(); if (v === null) return false; x.place = v; return true; });
+    o.bind(() => { edit = true; });
     const out = await offen; if (edit) { await editPlaces(); return actions.place(d); }
     if (out !== 'ja') return;
     save(); render(true); refocus('place', x.id);
