@@ -37,6 +37,8 @@ const per = f => each(f.unit) ? f.unit : '100 ' + f.unit;
 const foodRow = (f, a = 'takeFood', id = f.id) => `<button class="frow" data-a="${a}" data-id="${esc(id)}"><span>${esc(f.name)}</span><span class="soft">${[esc(f.brand || ''), `${int(f.kcal)} kcal je ${per(f)}`].filter(Boolean).join(' · ')}</span></button>`;
 const plainRows = (l, more = '') => `<div class="bare rows${more}">${l.join('')}</div>`;
 const recRow = f => `<div class="swipe" data-k="rec" data-id="${esc(f.id)}">${delX(f.name)}<div class="front">${foodRow(f)}</div></div>`;
+// Zutaten eines Rezepts, nur zum Ansehen; Mengen wie im Rezept, also für alle Portionen
+const ingList = id => { const r = S.recipes.find(x => x.id === id); return `<section class="ings"><h2>Zutaten für ${fmt(r.portions)} ${r.portions === 1 ? 'Portion' : 'Portionen'}</h2>${plainRows(r.items.map(i => `<div class="frow"><span>${esc(i.name)}</span><span class="soft">${amountText(i)} · ${int(i.kcal)} kcal</span></div>`))}</section>`; };
 let pickTab = 'last', rec = null; // gewählte Schnellauswahl; Rezept in Bearbeitung
 
 const favList = () => S.favs.map(foodById).filter(f => f && !(V.rec && isRec(f))); // zuletzt vorgemerkte zuerst
@@ -52,7 +54,7 @@ function foodHits() {
       const day = g.length ? plainRows([`<button class="frow" data-a="copy" data-n="${V.meal}"><span>Wie am Vortag</span><span class="soft">${g.length} Lebensmittel · ${int(L.total(g).kcal)} kcal</span></button>`]) : '';
       body = day + (recent.length ? short(recent) : day ? '' : '<p class="soft">Noch nichts eingetragen</p>') + quick;
     } else if (on === 'fav') { const l = favList(); body = l.length ? short(l) + all('fav', 'Favoriten') : '<p class="soft">Noch keine Favoriten. Der Stern bei einem Lebensmittel merkt es hier vor.</p>'; }
-    else body = (S.recipes.length ? short(S.recipes.map(L.recipeFood).reverse(), recRow) : '') + '<button class="wide" data-a="newRecipe">Neues Rezept anlegen</button>' + (S.recipes.length ? all('rez', 'Rezepte') : '');
+    else body = (S.recipes.length ? short(S.recipes.map(L.recipeFood).reverse(), recRow) : '') + `<div class="pair"><button data-a="newRecipe">${ICON('<path d="M12 5v14M5 12h14"/>')}Neues Rezept anlegen</button></div>` + (S.recipes.length ? all('rez', 'Rezepte') : '');
     return `<div class="aims sw" role="group" aria-label="Schnellauswahl">${tabs.map(([k, t]) => `<button data-a="pickTab" data-id="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>${body}`;
   }
   const m = FOOD.matches(q), hit = f => m(f.name + ' ' + (f.brand || '')), all = [...recent, ...(V.rec ? [] : S.recipes.map(L.recipeFood)), ...S.foods, ...allFood()];
@@ -108,7 +110,7 @@ Object.assign(views, {
     return `<div class="row top"><h1>${esc(f.name)}</h1>${V.rec ? '' : `<button class="icon star" data-a="fav" aria-pressed="${fav}" aria-label="Favorit">${ICON('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>')}</button>`}${backBtn('toPick')}</div>
       ${f.brand ? `<p class="soft">${esc(f.brand)}</p>` : ''}
       <div class="qty skp"><label>Menge<input id="amt" data-f="amt" inputmode="decimal" autocomplete="off" value="${fmt3(V.amount)}"></label><label>Einheit<select id="amu">${us.map(u => `<option value="${u}" ${u === V.u ? 'selected' : ''}>${u !== 'Portion' ? u : f.unit === u ? 'Portionen' : `Portionen (${fmt(f.portion)} ${f.pu || f.unit})`}</option>`).join('')}</select></label></div><p class="soft" id="amNote" role="status">${mlNote()}</p>
-      <section class="card" id="calc"><div class="cedit"><h2>Nährwerte je ${per(f)}</h2><button class="icon pen" data-a="${r ? 'editRecipe' : 'editFood'}" aria-label="${r ? 'Rezept bearbeiten' : 'Nährwerte anpassen'}">${ICON(PEN)}</button></div>${calc()}</section>
+      ${r ? ingList(f.id) : ''}<section class="card" id="calc"><div class="cedit"><h2>Nährwerte je ${per(f)}</h2><button class="icon pen" data-a="${r ? 'editRecipe' : 'editFood'}" aria-label="${r ? 'Rezept bearbeiten' : 'Nährwerte anpassen'}">${ICON(PEN)}</button></div>${calc()}</section>
       <button class="quiet mid hot free" data-a="saveAmt">${saveText()}</button>`;
   },
   recipe() {
