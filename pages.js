@@ -215,7 +215,8 @@ function aimPick(d) {
 function drawKcal(c) {
   const { list, avg } = L.eatenAvg(S, L.day(), avgTab === 'week'), line = chartKind() === 'line', p = [...list].reverse(), vs = p.filter(x => x.kcal != null).map(x => x.kcal), mn = line ? Math.min(...vs) : 0, mx = Math.max(...vs, 100);
   // Balken beginnen immer bei 0, die Linie zeigt den Ausschnitt rund um die Werte
-  const st = [50, 100, 200, 500, 1000, 2000, 5000, 10000].find(q => Math.ceil(mx / q) - Math.floor(mn / q) <= 4) || 50000, lo = Math.floor(mn / st) * st, hi = Math.ceil(mx / st) * st;
+  const st = [50, 100, 200, 500, 1000, 2000, 5000, 10000].find(q => Math.ceil(mx / q) - Math.floor(mn / q) <= 4) || 50000; let lo = Math.floor(mn / st) * st, hi = Math.ceil(mx / st) * st;
+  if (lo === hi) { lo = Math.max(0, lo - st); hi += st; } // alle Werte gleich: Achse braucht trotzdem eine Spanne
   const W = c.clientWidth || 351, H = 230, l = 44, T = 10, B = H - 42, sw = (W - l) / p.length, X = i => l + sw * (i + .5), Y = v => B - (v - lo) / (hi - lo) * (B - T), f1 = v => v.toFixed(1), bw = Math.min(26, sw * .56);
   let g = ''; for (let v = lo; v <= hi; v += st) g += `<path class="kg" d="M${l} ${f1(Y(v))}H${W}"/><text class="kv" x="${l - 8}" y="${f1(Y(v) + 4)}">${v}</text>`;
   p.forEach((x, i) => { const q = new Date(noon(x.d)); g += `<text class="kd" x="${f1(X(i))}" y="${B + 18}">${q.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</text><text class="kt" x="${f1(X(i))}" y="${B + 34}" font-size="${f1(Math.min(11.5, sw * .28))}">${q.getDate()}.${q.getMonth() + 1}.</text>`; });
