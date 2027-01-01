@@ -73,7 +73,7 @@ Object.assign(views, {
     const wk = avgTab === 'week', { list, n, avg } = L.eatenAvg(S, L.day(), wk);
     return `<div class="narrow">${headBack('Gegessene Kalorien', 'toFood')}<div class="aims sw" role="group" aria-label="Zeitraum">${[['last', 'Letzte 7 Tage'], ['week', 'Aktuelle Woche']].map(([k, t]) => `<button data-a="avgTab" data-id="${k}" aria-pressed="${k === avgTab}">${t}</button>`).join('')}</div>
       ${avg == null ? `<p class="soft avg">${list.length ? 'Keine Einträge in diesem Zeitraum' : 'Diese Woche ist noch kein Tag abgeschlossen'}</p>` : `<div class="avg"><p class="big">${int(avg)} kcal</p><p class="soft">Durchschnitt aus ${n === list.length ? n : `${n} von ${list.length}`} ${list.length === 1 ? 'Tag' : 'Tagen'}</p></div>`}
-      ${list.length ? `<div class="bare rows">${list.map(x => `<div class="avr"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span><b>${x.kcal == null ? '–' : int(x.kcal)}</b></div>`).join('')}</div>` : ''}</div>`;
+      ${list.length ? `<div class="bare rows">${list.map(x => `<div class="avr"><span>${new Date(noon(x.d)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span><b>${x.kcal == null ? '–' : int(x.kcal)}</b></div>`).join('')}</div>` : ''}${avg == null ? '' : `<div class="kct"><div class="aims sw" role="group" aria-label="Diagramm">${[['bar', 'Balken', '<path d="M5 20v-8M12 20V4M19 20v-11"/>'], ['line', 'Linie', '<path d="M3 16l6-7 5 5 7-9"/>']].map(([k, t, p]) => `<button data-a="kcalChart" data-id="${k}" aria-label="${t}" aria-pressed="${k === chartKind()}">${ICON(p)}</button>`).join('')}</div><span class="soft"><svg class="dash" viewBox="0 0 23 2" aria-hidden="true"><path d="M0 1h23"/></svg>Durchschnitt</span></div><svg id="kch" class="kch" role="img" aria-label="Gegessene Kalorien je Tag, Durchschnitt ${int(avg)} kcal"></svg>`}</div>`;
   },
   goals() {
     const today = L.day(), k = L.kcalDay(S, V.d), now = S.phases[S.phases.length - 1];
@@ -211,6 +211,24 @@ function aimPick(d) {
   return `<div class="aims sw" role="group" aria-label="Ernährungsziel">${['cut', 'maintain', 'bulk'].map(k => `<button data-a="aim" data-id="${k}" aria-pressed="${cur?.aim === k}">${AIM[k]}</button>`).join('')}</div>`;
 }
 
+// Gegessene Kalorien je Tag als Balken oder Linie, gestrichelt der Durchschnitt
+function drawKcal(c) {
+  const { list, avg } = L.eatenAvg(S, L.day(), avgTab === 'week'), line = chartKind() === 'line', p = [...list].reverse(), vs = p.filter(x => x.kcal != null).map(x => x.kcal), mn = line ? Math.min(...vs) : 0, mx = Math.max(...vs, 100);
+  // Balken beginnen immer bei 0, die Linie zeigt den Ausschnitt rund um die Werte
+  const st = [50, 100, 200, 500, 1000, 2000, 5000, 10000].find(q => Math.ceil(mx / q) - Math.floor(mn / q) <= 4) || 50000, lo = Math.floor(mn / st) * st, hi = Math.ceil(mx / st) * st;
+  const W = c.clientWidth || 351, H = 230, l = 44, T = 10, B = H - 42, sw = (W - l) / p.length, X = i => l + sw * (i + .5), Y = v => B - (v - lo) / (hi - lo) * (B - T), f1 = v => v.toFixed(1), bw = Math.min(26, sw * .56);
+  let g = ''; for (let v = lo; v <= hi; v += st) g += `<path class="kg" d="M${l} ${f1(Y(v))}H${W}"/><text class="kv" x="${l - 8}" y="${f1(Y(v) + 4)}">${v}</text>`;
+  p.forEach((x, i) => { const q = new Date(noon(x.d)); g += `<text class="kd" x="${f1(X(i))}" y="${B + 18}">${q.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</text><text class="kt" x="${f1(X(i))}" y="${B + 34}" font-size="${f1(Math.min(11.5, sw * .28))}">${q.getDate()}.${q.getMonth() + 1}.</text>`; });
+  if (line) {
+    const all = [[]]; p.forEach((x, i) => x.kcal == null ? all.push([]) : all[all.length - 1].push([f1(X(i)), f1(Y(x.kcal))])); const on = all.filter(s => s.length);
+    on.forEach((s, i) => { const d = 'M' + s.map(a => a.join(' ')).join('L'), e = s[s.length - 1], n = on[i + 1]?.[0]; if (s.length > 1) g += `<path class="ka" d="${d}L${e[0]} ${B}L${s[0][0]} ${B}Z"/><path class="kl" d="${d}"/>`; if (n) g += `<path class="kgap" d="M${e.join(' ')}L${n.join(' ')}"/>`; });
+    g += `<path class="km" d="M${l} ${f1(Y(avg))}H${W}"/>` + on.flat().map(a => `<circle cx="${a[0]}" cy="${a[1]}" r="5"/>`).join('');
+  } else {
+    p.forEach((x, i) => { const h = x.kcal == null ? 0 : B - Y(x.kcal), r = Math.min(4, h); if (h > 0) g += `<path class="kb" d="M${f1(X(i) - bw / 2)} ${B}v${f1(r - h)}q0 ${f1(-r)} 4 ${f1(-r)}h${f1(bw - 8)}q4 0 4 ${f1(r)}v${f1(h - r)}Z"/>`; });
+    g += `<path class="km" d="M${l} ${f1(Y(avg))}H${W}"/>`;
+  }
+  c.setAttribute('viewBox', `0 0 ${W} ${H}`); c.innerHTML = g;
+}
 // Gewichtsverlauf: weiche Linie mit Farbverlauf, Farbe je Ernährungsphase, schmales Phasenband über der Zeitachse
 function drawFine(c) {
   const { pts, from, to, spans } = V.chart, W = c.clientWidth, H = 230, l = 6, r = 38, t = 14, b = 38, e = pts[pts.length - 1], vs = pts.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs);
@@ -428,8 +446,10 @@ const refocus = (a, id) => [...document.querySelectorAll(`[data-a=${a}]`)].find(
 const field = id => num($('#' + id).value.trim() || '0');
 
 let avgTab = 'last'; // gewählter Zeitraum beim Durchschnitt
+const chartKind = () => drafts.get('chart') === 'line' ? 'line' : 'bar'; // Balken oder Linie, bleibt auf dem Gerät gemerkt
 Object.assign(actions, {
   eaten: () => go({ tab: 'food', view: 'eaten', d: V.d }),
+  kcalChart(d) { drafts.set('chart', d.id === 'line' ? 'line' : null); render(true); refocus('kcalChart', d.id); },
   avgTab(d) { avgTab = d.id; render(true); refocus('avgTab', d.id); },
   day(d) { const n = L.shift(V.d, +d.n); if (n <= lastDay()) { V.d = n; render(); } },
   toFood: () => go({ tab: 'food', d: V.d }),

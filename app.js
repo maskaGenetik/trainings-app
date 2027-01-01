@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'trainings-app:v1', VERSION = '3.23.1';
+const KEY = 'trainings-app:v1', VERSION = '3.24.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 $('#ver').textContent = `Version ${VERSION}`;
@@ -212,7 +212,7 @@ function hits() {
   const f = allEx().filter(e => !e.gone && !taken.includes(e.id) && (t => q.every(w => t.includes(w)))(`${e.name} ${e.art || ''} ${L.EXOLD[e.id] || ''} ${e.group} ${L.groupName(e.group)}`.toLowerCase()));
   return L.GROUPS.map(g => { const x = f.filter(e => e.group === g); return x.length ? `<h3>${esc(L.groupName(g))}</h3><div class="xrows">${x.map(e => `<button data-a="take" data-id="${esc(e.id)}">${exPic(e.id)}<span>${esc(e.name)}${artTag(e)}</span></button>`).join('')}</div>` : ''; }).join('') || '<p class="soft">Nichts gefunden.</p>';
 }
-function draw() { const c = $('#chart'); if (c && V.chart) drawFine(c); }
+function draw() { const c = $('#chart'); if (c && V.chart) drawFine(c); const k = $('#kch'); if (k) drawKcal(k); }
 // Tippen oder Ziehen im Diagramm zeigt den nächstgelegenen Wert.
 const peek = e => { if (V.chart) peekFine(e, e.target.closest?.('#chart')); };
 document.addEventListener('pointerdown', peek); document.addEventListener('pointermove', peek);
@@ -404,7 +404,7 @@ const actions = {
   async export() { const t = Date.now(); if (await deliver(JSON.stringify({ ...S, backup: t }, null, 1), `Trainings-Backup-${L.day()}.json`)) { S.backup = t; save(); render(true); } },
   raw: () => deliver(localStorage.getItem(KEY) || '', `Trainings-Rohdaten-${L.day()}.json`),
   import() { if (broken) return toast('Sichere zuerst die Rohdatei und beginne dann neu.'); $('#file').value = ''; $('#file').click(); },
-  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Skincare, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'weg']]) !== 'ja') return; if (S.share && !await leave()) return toast('Du bist noch mit Freunden verbunden. Dafür braucht es kurz Internet.'); broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); S = L.empty(); save(); go({ tab: 'over' }); }
+  async wipe() { if (await ask('Alle Daten löschen?', 'Routinen, Trainings, Ernährung, Skincare, Körpergewicht und Profil werden von diesem Gerät gelöscht. Ohne Backup sind sie endgültig weg.', [['ja', 'Alles löschen', 'weg']]) !== 'ja') return; if (S.share && !await leave()) return toast('Du bist noch mit Freunden verbunden. Dafür braucht es kurz Internet.'); broken = false; draft = null; drafts.set('workout', null); drafts.set('profil', null); drafts.set('chart', null); S = L.empty(); save(); go({ tab: 'over' }); }
 };
 async function load(text) {
   let d; try { d = L.clean(JSON.parse(text)); } catch (e) { return toast(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); }
