@@ -268,7 +268,8 @@ function pie(a, name, icon, part, note) {
 const exPic = id => FIGUR.hat(id) ? `<span class="expic" data-fig="${id}" aria-hidden="true"></span>` : `<span class="expic none" aria-hidden="true">${ICON(MOVES.train[1])}</span>`;
 const figs = () => document.querySelectorAll('#v [data-fig]').forEach((e, nr) => FIGUR.beleben(e, e.dataset.fig, { klein: true, nr }));
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24); return m < 1 ? 'gerade eben' : h < 1 ? `vor ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : d < 1 ? `vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}` : `vor ${d} ${d === 1 ? 'Tag' : 'Tagen'}`; };
-const placeBtn = x => `<button class="quiet place${x.place ? '' : ' hot'}" data-a="place" data-id="${esc(x.id)}"${x.place ? ` aria-label="Ort: ${esc(x.place)}, ändern"` : ''}>${ICON('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>')}${x.place ? esc(x.place) : 'Ort eintragen'}</button>`;
+const PIN = () => ICON('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'); // Ortssymbol, auch bei Freunden
+const placeBtn = x => `<button class="quiet place${x.place ? '' : ' hot'}" data-a="place" data-id="${esc(x.id)}"${x.place ? ` aria-label="Ort: ${esc(x.place)}, ändern"` : ''}>${PIN()}${x.place ? esc(x.place) : 'Ort eintragen'}</button>`;
 // Zeit, Volumen und Rekorde eines Trainings
 const lasted = x => { const min = x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : 0; return !min ? '–' : min < 60 ? min + ' min' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`; };
 function trainVals(x, full, all = S.sessions) {
